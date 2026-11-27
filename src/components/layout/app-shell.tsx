@@ -156,13 +156,21 @@ function ContextSwitch() {
     { v: "transferencia", l: "Transferencia" },
   ];
   return (
-    <div role="radiogroup" aria-label="Contexto de operación" title="Contexto de operación" className="hidden items-center rounded-lg border border-line bg-white p-0.5 lg:inline-flex">
+    <>
+    <label className="sr-only" htmlFor="ctx-mobile">Contexto de operación</label>
+    <select id="ctx-mobile" value={prefs.context} onChange={(e) => setPrefs({ context: e.target.value as ContextFilter })} className="h-9 max-w-[118px] rounded-lg border border-line bg-white px-2 text-[12.5px] font-medium text-ink xl:hidden">
+      {opts.map((o) => (
+        <option key={o.v} value={o.v}>{o.l}</option>
+      ))}
+    </select>
+    <div role="radiogroup" aria-label="Contexto de operación" title="Contexto de operación" className="hidden items-center rounded-lg border border-line bg-white p-0.5 xl:inline-flex">
       {opts.map((o) => (
         <button key={o.v} type="button" role="radio" aria-checked={prefs.context === o.v} onClick={() => setPrefs({ context: o.v })} className={cn("h-7 rounded-md px-2.5 text-[12.5px] font-medium transition-colors", prefs.context === o.v ? "bg-petrol-900 text-white" : "text-ink-2 hover:bg-canvas")}>
           {o.l}
         </button>
       ))}
     </div>
+    </>
   );
 }
 
@@ -299,7 +307,7 @@ function Alerts() {
         <Bell size={18} strokeWidth={1.9} />
         <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary ring-2 ring-white" aria-hidden />
       </button>
-      <Popover open={open} onClose={() => setOpen(false)} className="w-[340px]">
+      <Popover open={open} onClose={() => setOpen(false)} className="w-[min(340px,calc(100vw-24px))] max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[66px] max-sm:w-auto">
         <div className="border-b border-line px-4 py-3">
           <p className="text-[14px] font-semibold text-ink">Alertas internas</p>
           <p className="text-[12px] text-muted">Avisos de demostración, no se envían al cliente.</p>
@@ -325,7 +333,7 @@ function Alerts() {
 function Help() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative">
+    <div className="relative hidden sm:block">
       <button type="button" aria-label="Ayuda" title="Ayuda" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-canvas hover:text-ink">
         <CircleHelp size={18} strokeWidth={1.9} />
       </button>
@@ -431,7 +439,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex h-[62px] shrink-0 items-center gap-3 border-b border-line bg-white/85 px-4 backdrop-blur xl:px-6">
+        <header className="no-print flex h-[62px] shrink-0 items-center gap-1.5 border-b border-line bg-white/85 px-3 backdrop-blur sm:gap-3 sm:px-4 xl:px-6">
           <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-canvas lg:hidden" aria-label="Abrir menú" onClick={() => setMobileOpen(true)}>
             <Menu size={19} />
           </button>
@@ -441,6 +449,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="hidden h-6 w-px bg-line md:block" aria-hidden />
           <div className="min-w-0 flex-1">
             <Breadcrumbs />
+            <Link href="/dashboard" className="flex items-center gap-2 md:hidden" aria-label="Apsara — inicio">
+              <span className="font-serif text-[18px] font-semibold text-ink">Apsara</span>
+            </Link>
           </div>
           <ContextSwitch />
           <button type="button" onClick={() => setSearch(true)} className="hidden h-9 w-[220px] items-center gap-2 rounded-lg border border-line bg-canvas/60 px-3 text-[13px] text-muted hover:border-[#c5d1d5] md:flex 2xl:w-[280px]" aria-label="Buscar en Apsara (Ctrl+K)">
@@ -459,7 +470,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <UserMenu />
         </header>
         <main id="contenido" className="print-area min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1680px] px-4 py-5 xl:px-6 xl:py-6">{children}</div>
+          <div className="mx-auto w-full max-w-[1680px] px-3 py-4 sm:px-4 sm:py-5 xl:px-6 xl:py-6">{children}</div>
         </main>
       </div>
       <SearchPalette open={search} onClose={() => setSearch(false)} />

@@ -71,7 +71,7 @@ export default function DocumentPreviewPage() {
           </div>
           <Notice className="mt-3">Esqueleto visual. Los textos legales definitivos provienen de las plantillas autorizadas de Apsara.</Notice>
         </Card>
-        <div className="min-w-0 overflow-x-auto rounded-xl bg-[#e7ecee] p-4 print:bg-white print:p-0">
+        <div className="sheet-wrap min-w-0 overflow-x-auto rounded-xl bg-[#e7ecee] p-2 sm:p-4 print:bg-white print:p-0">
           <DocumentSheet state={state} type={type} sourceId={sourceId} />
         </div>
       </div>

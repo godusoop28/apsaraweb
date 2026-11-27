@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, ListChecks, Receipt, Search, Sparkles, Wallet } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Printer, ChevronDown, ChevronUp, ClipboardList, ListChecks, Receipt, Search, Sparkles, Wallet } from "lucide-react";
 import { Modal, useToast } from "@/components/overlay";
 import { Badge, Button, Card, ChannelBadge, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Segmented, Select, SelectField, StatusBadge } from "@/components/ui";
 import { ToneLegend } from "@/features/credits/installments-table";
@@ -115,6 +115,9 @@ export default function NuevoCobroPage() {
             <LinkButton href={`/cobranza/${done}`} variant="primary" icon={Receipt}>
               Ver recibo
             </LinkButton>
+            <LinkButton href={`/documentos/recibo-cobro--${done}`} icon={Printer}>
+              Láser (imprimir recibo)
+            </LinkButton>
             <LinkButton href={`/creditos/${credit?.id}?tab=estado-cuenta`}>Ver estado de cuenta</LinkButton>
             {effMethod === "efectivo" && <LinkButton href="/caja">Ver caja</LinkButton>}
             <Button onClick={() => router.push("/cobranza")}>Volver a cobranza</Button>
@@ -125,7 +128,7 @@ export default function NuevoCobroPage() {
           <div className="min-w-0 space-y-4">
             {/* Cabecera de captura */}
             <Card className="p-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Field label="Folio (provisional)">
                   <Input value={provisional} readOnly disabled className="font-semibold" />
                 </Field>
@@ -142,7 +145,7 @@ export default function NuevoCobroPage() {
                 </Field>
                 <SelectField
                   label="Cliente · crédito"
-                  className="sm:col-span-2"
+                  className="col-span-2"
                   value={q.credito}
                   onChange={(e) => {
                     reset();
@@ -211,6 +214,9 @@ export default function NuevoCobroPage() {
                       Cargar ejemplo de la guía ($3,100)
                     </Button>
                   )}
+                  <Button size="sm" icon={Printer} disabled title="Disponible después de confirmar el cobro">
+                    Láser
+                  </Button>
                   <Button size="sm" variant="primary" icon={Search} disabled={!credit} onClick={() => setRevealed(true)}>
                     Consultar saldos pendientes
                   </Button>
@@ -309,7 +315,7 @@ export default function NuevoCobroPage() {
             </Card>
 
             {/* Pie de pago */}
-            <Card className="sticky bottom-0 z-10 p-4 shadow-[0_-8px_24px_rgba(7,26,34,0.06)]">
+            <Card className="z-10 p-4 lg:sticky lg:bottom-0 lg:shadow-[0_-8px_24px_rgba(7,26,34,0.06)]">
               <div className="grid gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))_auto] lg:grid-cols-[repeat(3,minmax(0,140px))_minmax(0,1fr)_auto]">
                 <div className="rounded-lg bg-petrol-900 px-3 py-2 text-white">
                   <p className="text-[11.5px] text-white/60">Pago total</p>

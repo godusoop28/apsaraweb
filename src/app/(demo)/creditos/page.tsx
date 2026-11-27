@@ -253,11 +253,32 @@ export default function CreditosPage() {
             setSelected(s.credit.id);
             setQuick(s);
           }}
-          rowClassName={(s) => (s.status === "Liquidado" ? "text-muted" : undefined)}
+          rowClassName={(s) => (s.status === "Liquidado" ? "!text-ok" : s.status === "En mora" ? "!text-bad" : undefined)}
           initialSort={{ key: "key", dir: "asc" }}
           maxHeight="calc(100vh - 360px)"
         />
-        <p className="mt-2 text-[12px] text-muted">Clic en una fila para vista rápida · doble acción “Ver expediente” para el detalle completo. Columnas basadas en la tabla de clientes/créditos del sistema actual.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {[
+            ["Monto total", totals.principal, 100],
+            ["Préstamo (saldo total)", totals.pending, null],
+            ["Pago de capital", totals.capPaid, totals.principal ? (totals.capPaid / totals.principal) * 100 : 0],
+            ["Saldo de capital", totals.balance, totals.principal ? (totals.balance / totals.principal) * 100 : 0],
+            ["Pago de interés", totals.intPaid, null],
+            ["Pago total", totals.totalPaid, null],
+          ].map(([l, v, p]) => (
+            <div key={String(l)} className="rounded-lg border border-line bg-canvas/60 px-3 py-2">
+              <p className="text-[11px] text-muted">{l}</p>
+              <p className="tnum text-[13.5px] font-semibold">{money(Number(v))}</p>
+              {p !== null && <p className="tnum text-[11px] text-ink-2">Part. {pct(Number(p))} del monto</p>}
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-bad" aria-hidden /> En mora (texto rojo)</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-ok" aria-hidden /> Liquidado (texto verde)</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-ink" aria-hidden /> Activo</span>
+          <span>· Clic en una fila para vista rápida. Columnas y colores tomados de la tabla de clientes del sistema actual.</span>
+        </div>
       </Card>
 
       <Drawer

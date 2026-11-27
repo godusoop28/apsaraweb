@@ -2,6 +2,7 @@
 
 import { Monogram } from "@/components/layout/logo";
 import { CreditStatementTable } from "@/features/credits/statement";
+import { InvestmentScheduleTable } from "@/features/investments/schedule-table";
 import { CUTOFF, cn, fdate, fdateLong, money, rateLabel } from "@/lib/format";
 import { MODE_LABEL } from "@/lib/schedule";
 import { collectionToBalance, collectionToLate, collectionTotal, dayCashSummary, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
@@ -93,6 +94,26 @@ function Grid({ items, cols = 2 }: { items: [string, string][]; cols?: 2 | 3 }) 
         </div>
       ))}
     </dl>
+  );
+}
+
+function Blocks({ cols }: { cols: { title: string; items: [string, string][] }[] }) {
+  return (
+    <div className="mt-5 grid grid-cols-3 gap-5 text-[10.5px]">
+      {cols.map((c) => (
+        <div key={c.title}>
+          <p className="mb-1.5 font-bold text-[#09242B]">{c.title}</p>
+          <dl className="space-y-1">
+            {c.items.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-2">
+                <dt className="font-semibold uppercase tracking-[0.02em] text-[#52656C]">{k}</dt>
+                <dd className="tnum text-right text-[#12252E]">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -206,8 +227,14 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
     } else {
       body = (
         <>
-          <Header title="Estado de cuenta" folio={`EC-${credit.key}`} date={CUTOFF} />
-          <Grid cols={3} items={[["Cliente", client.name], ["Clave", `${client.key} · ${credit.key}`], ["Fecha de corte", fdate(CUTOFF)], ["Monto", money(credit.principalCents)], ["Plazo", `${credit.term} meses`], ["Tasa", rateLabel(credit.rate)], ["Saldo de capital", money(sum.capitalBalance)], ["Saldo vencido", money(sum.overdue)], ["Moratorios", money(sum.lateFee)], ["Pagos realizados", money(sum.totalPaid)], ["Próximo pago", sum.nextDue ? `${fdate(sum.nextDue.date)} · ${money(sum.nextDue.amount)}` : "—"], ["Liquidación (ejemplo)", money(sum.liquidation)]]} />
+          <Header title="Crédito · Estado de cuenta" folio={`EC-${credit.key}`} date={CUTOFF} />
+          <Blocks
+            cols={[
+              { title: "Datos del cliente", items: [["Clave", credit.key], ["Nombre", client.name], ["Dirección", client.address.street], ["Colonia", client.address.colony], ["Municipio", `${client.address.municipality}, ${client.address.state}`], ["Teléfono", client.contact.mobile]] },
+              { title: "Datos del préstamo", items: [["Fecha de emisión", fdate(credit.startDate)], ["Monto inicial", money(credit.principalCents)], ["Plazo", `${credit.term} meses`], ["Tasa de interés", rateLabel(credit.rate)], ["Interés moratorio", rateLabel(credit.lateRate)], ["Interés mensual", money(sum.monthlyPayment)], ["Gastos apertura", "—"]] },
+              { title: "Situación actual", items: [["Fecha del reporte", fdate(CUTOFF)], ["Aumento capital", money(0)], ["Disminución capital", money(sum.capitalPaid)], ["Saldo capital", money(sum.capitalBalance)], ["Intereses vencidos", money(Math.max(0, sum.overdue - sum.rows.filter((r) => r.kind === "capital" && r.dueDate < CUTOFF).reduce((x, r) => x + Math.max(0, r.originalCents - r.paidCents), 0)))], ["Moratorios", money(sum.lateFee)], ["Gastos diversos", money(0)], ["Pago requerido", money(sum.overdue + sum.lateFee + (sum.nextDue && sum.nextDue.date === CUTOFF ? sum.nextDue.amount : 0))]] },
+            ]}
+          />
           <div className="mt-4">
             <CreditStatementTable summary={sum} collections={state.collections} compact linkReceipts={false} />
           </div>
@@ -260,8 +287,15 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
     } else {
       body = (
         <>
-          <Header title="Estado de cuenta de inversión" folio={`EI-${inv.key}`} date={CUTOFF} />
-          <Grid cols={3} items={[["Inversionista", investor.name], ["Inversión", inv.key], ["Fecha de corte", fdate(CUTOFF)], ["Inicio", fdate(inv.startDate)], ["Vencimiento", fdate(inv.dueDate)], ["Tasa (ejemplo)", rateLabel(inv.rate)], ["Aportaciones", money(sum.contributed)], ["Retiros de capital", money(sum.withdrawn)], ["Capital vigente", money(sum.capital)], ["Rendimientos pagados", money(sum.yieldsPaid)], ["Frecuencia", inv.frequency], ["Próximo rendimiento", sum.nextYield ? `${fdate(sum.nextYield.date)}` : "—"]]} />
+          <Header title="Inversión · Estado de cuenta" folio={`EI-${inv.key}`} date={CUTOFF} />
+          <Blocks
+            cols={[
+              { title: "Datos del inversor", items: [["Clave", investor.key], ["Nombre", investor.name], ["Teléfono", investor.contact.mobile]] },
+              { title: "Datos de la inversión", items: [["Fecha de emisión", fdate(inv.startDate)], ["Monto inicial", money(inv.principalCents)], ["Plazo", `${inv.term} meses`], ["Tasa de rend.", rateLabel(inv.rate)], ["Rend. mensual", sum.nextYield ? money(sum.nextYield.amount) : "—"]] },
+              { title: "Situación actual", items: [["Fecha del reporte", fdate(CUTOFF)], ["Aumento capital", money(sum.contributed - inv.principalCents)], ["Disminución capital", money(sum.withdrawn)], ["Saldo capital", money(sum.capital)], ["Rend. pagados", money(sum.yieldsPaid)]] },
+            ]}
+          />
+          <InvestmentScheduleTable inv={inv} movements={sum.movements} capital={sum.capital} compact />
           {(() => {
             let cap = 0;
             const rows = sum.movements.map((m) => {
@@ -269,7 +303,7 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
               if (m.type === "Retiro de capital") cap -= m.amountCents;
               return [`${m.folio} · ${m.type}`, fdate(m.paidAt), m.type === "Aportación" ? money(m.amountCents) : "", m.type === "Retiro de capital" ? money(m.amountCents) : "", m.type === "Rendimiento" ? money(m.amountCents) : "", money(cap)];
             });
-            return <SimpleTable head={["Movimiento", "Fecha", "Aportación", "Retiro", "Rendimiento", "Saldo de capital"]} rows={rows} foot={["Totales", "", money(sum.contributed), money(sum.withdrawn), money(sum.yieldsPaid), money(sum.capital)]} />;
+            return <><p className="mt-5 text-[10.5px] font-bold text-[#09242B]">Movimientos registrados</p><SimpleTable head={["Movimiento", "Fecha", "Aportación", "Retiro", "Rendimiento", "Saldo de capital"]} rows={rows} foot={["Totales", "", money(sum.contributed), money(sum.withdrawn), money(sum.yieldsPaid), money(sum.capital)]} /></>;
           })()}
         </>
       );

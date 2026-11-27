@@ -20,6 +20,7 @@ export const REPORTS: ReportDef[] = [
   { slug: "inversiones", title: "Inversiones recibidas por mes", desc: "Aportaciones de inversionistas agrupadas por mes.", sums: "Suma: capital recibido", usesDates: true },
   { slug: "rendimientos", title: "Rendimientos y retiros", desc: "Pagos de rendimiento y retiros de capital por inversionista.", sums: "Suma: egresos a inversionistas", usesDates: true },
   { slug: "movimientos", title: "Movimientos por contexto", desc: "Cobros, desembolsos y movimientos de inversión por canal.", sums: "Entradas y salidas por separado", usesDates: true },
+  { slug: "intereses", title: "Intereses pendientes de cobro", desc: "Matriz por cliente y mes (ene–dic) con importe y fecha de vencimiento, como en el sistema actual.", sums: "Suma: intereses pendientes del año", usesDates: false },
   { slug: "corte", title: "Corte diario", desc: "Saldo inicial, entradas, salidas y saldo esperado por día.", sums: "Sin suma acumulada (saldos diarios)", usesDates: true },
 ];
 
@@ -133,3 +134,32 @@ export function runReport(s: DemoState, slug: string, f: { from: string; to: str
 }
 
 export { summarizeInvestment };
+
+export interface InterestMatrixRow {
+  creditId: string;
+  key: string;
+  client: string;
+  cells: ({ amount: number; due: string; state: "pagado" | "vencido" | "pendiente" } | null)[];
+  pending: number;
+}
+
+/** Intereses programados por mes del año indicado (pagados, vencidos y pendientes). */
+export function interestMatrix(s: DemoState, year: string, ctx: ContextFilter): InterestMatrixRow[] {
+  const out: InterestMatrixRow[] = [];
+  for (const c of s.credits) {
+    if (!matchContext(ctx, c.channel)) continue;
+    const rows = s.installments.filter((r) => r.creditId === c.id && r.kind === "interes" && r.dueDate.startsWith(year));
+    if (!rows.length) continue;
+    const cells: InterestMatrixRow["cells"] = Array(12).fill(null);
+    let pending = 0;
+    for (const r of rows) {
+      const m = Number(r.dueDate.slice(5, 7)) - 1;
+      const bal = balanceOf(r);
+      const state = bal <= 0 ? "pagado" : r.dueDate < CUTOFF ? "vencido" : "pendiente";
+      if (state !== "pagado") pending += bal;
+      cells[m] = { amount: r.originalCents, due: r.dueDate, state };
+    }
+    out.push({ creditId: c.id, key: c.key, client: s.clients.find((x) => x.id === c.clientId)!.name, cells, pending });
+  }
+  return out;
+}

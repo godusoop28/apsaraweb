@@ -12,6 +12,7 @@ import { summarizeInvestment } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import type { Channel, InvestmentMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
+import { InvestmentScheduleTable } from "@/features/investments/schedule-table";
 
 type Kind = "Rendimiento" | "Retiro de capital";
 
@@ -20,7 +21,7 @@ export default function InvestmentDetailPage() {
   const router = useRouter();
   const toast = useToast();
   const { state, actions } = useDemo();
-  const [q, setQ] = useQueryState({ tab: "estado-cuenta" });
+  const [q, setQ] = useQueryState({ tab: "rendimientos" });
   const [modal, setModal] = useState<Kind | null>(null);
   const [step, setStep] = useState<"form" | "review">("form");
   const [form, setForm] = useState({ date: CUTOFF, amount: "", method: "transferencia" as Channel, reference: "", notes: "" });
@@ -37,16 +38,6 @@ export default function InvestmentDetailPage() {
   const investor = state.investors.find((x) => x.id === inv.investorId)!;
   const amount = parseMoney(form.amount);
   const overCap = modal === "Retiro de capital" && amount > s.capital;
-
-  // Calendario de rendimientos (muestra): pagados + programados
-  const step0 = inv.frequency === "Mensual" ? 1 : inv.frequency === "Trimestral" ? 3 : inv.term;
-  const schedule: { date: string; concept: string; expected: number; paid?: InvestmentMovement }[] = [];
-  const paidYields = s.movements.filter((m) => m.type === "Rendimiento");
-  for (let k = step0, i = 0; k <= inv.term; k += step0, i++) {
-    const d = addMonths(inv.startDate, k);
-    const paid = paidYields.find((m) => m.paidAt === d) ?? (d <= CUTOFF ? paidYields[i] : undefined);
-    schedule.push({ date: d, concept: `Rendimiento ${i + 1}`, expected: paid?.amountCents ?? s.nextYield?.amount ?? 0, paid });
-  }
 
   const openModal = (k: Kind) => {
     setModal(k);
@@ -100,6 +91,28 @@ export default function InvestmentDetailPage() {
           )
         }
       />
+      <div className="mb-4 grid gap-4 xl:grid-cols-2">
+        <Card className="p-4">
+          <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Inversor</p>
+          <DefList cols={2} items={[["Nombre", investor.name], ["Clave", investor.key], ["Tipo de persona", investor.personType], ["Celular", investor.contact.mobile]]} />
+        </Card>
+        <Card className="p-4">
+          <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Inversión</p>
+          <DefList
+            cols={2}
+            items={[
+              ["Fecha", fdate(inv.startDate)],
+              ["Plan de inv.", inv.frequency === "Al vencimiento" ? "PV" : "PF"],
+              ["Monto", money(inv.principalCents)],
+              ["Plazo", `${inv.term} meses`],
+              ["Fecha 1er pago", fdate(addMonths(inv.startDate, inv.frequency === "Mensual" ? 1 : inv.frequency === "Trimestral" ? 3 : inv.term))],
+              ["Tasa de rend.", rateLabel(inv.rate)],
+              ["Rend. mensual", s.nextYield ? money(s.nextYield.amount) : "—"],
+              ["Pago rend.", inv.frequency === "Al vencimiento" ? "Al vencimiento" : "Periódico"],
+            ]}
+          />
+        </Card>
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {[
           ["Capital aportado", s.contributed, ""],
@@ -121,10 +134,10 @@ export default function InvestmentDetailPage() {
             value={q.tab as "estado-cuenta" | "rendimientos" | "movimientos" | "documentos"}
             onChange={(v) => setQ({ tab: v })}
             tabs={[
+              { value: "rendimientos", label: "Cuotas y venc." },
               { value: "estado-cuenta", label: "Estado de cuenta" },
-              { value: "rendimientos", label: "Rendimientos" },
-              { value: "movimientos", label: "Movimientos", count: s.movements.length },
-              { value: "documentos", label: "Documentos" },
+              { value: "movimientos", label: "Mvtos realizados", count: s.movements.length },
+              { value: "documentos", label: "Contratos y recibos" },
             ]}
           />
           <div className="mt-4">
@@ -176,38 +189,7 @@ export default function InvestmentDetailPage() {
                 <p className="mt-2 text-[12px] text-muted">Los rendimientos se muestran separados del capital; no modifican el saldo de capital.</p>
               </>
             )}
-            {q.tab === "rendimientos" && (
-              <div className="max-h-[480px] overflow-auto rounded-lg border border-line">
-                <table className="w-full text-[12.5px]">
-                  <caption className="sr-only">Calendario de rendimientos</caption>
-                  <thead className="sticky top-0 bg-[#f6f8f9] text-[12px] text-ink-2">
-                    <tr>
-                      {["Fecha prevista", "Concepto", "Monto de muestra", "Fecha de pago", "Importe pagado", "Estado"].map((h, i) => (
-                        <th key={h} scope="col" className={cn("whitespace-nowrap px-3 py-2.5 font-semibold", i === 2 || i === 4 ? "text-right" : "text-left")}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {schedule.map((r) => {
-                      const pending = !r.paid;
-                      const late = pending && r.date < CUTOFF;
-                      return (
-                        <tr key={r.date} className={cn("border-t border-line-soft", pending && !late && r.date <= addMonths(CUTOFF, 1) && "bg-warn-bg/50 font-semibold", late && "bg-bad-bg/50")}>
-                          <td className="px-3 py-2">{fdate(r.date)}</td>
-                          <td className="px-3 py-2">{r.concept}</td>
-                          <td className="tnum px-3 py-2 text-right">{money(r.expected)}</td>
-                          <td className="px-3 py-2">{r.paid ? fdate(r.paid.paidAt) : "—"}</td>
-                          <td className="tnum px-3 py-2 text-right">{r.paid ? money(r.paid.amountCents) : "—"}</td>
-                          <td className="px-3 py-2">{r.paid ? <StatusBadge status="Pagada" /> : late ? <StatusBadge status="Vencida" label="Pendiente" /> : r.date <= addMonths(CUTOFF, 1) ? <StatusBadge status="Próxima" /> : <StatusBadge status="Programada" />}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            {q.tab === "rendimientos" && <InvestmentScheduleTable inv={inv} movements={s.movements} capital={s.capital} />}
             {q.tab === "movimientos" && (
               <DataTable<InvestmentMovement>
                 caption="Movimientos de la inversión"

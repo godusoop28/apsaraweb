@@ -184,13 +184,17 @@ export default function CobranzaPage() {
             onRowClick={(c) => router.push(`/cobranza/${c.id}`)}
             columns={[
               { key: "fo", header: "Folio", sort: (c) => c.folio, render: (c) => <span className="font-semibold text-primary">{c.folio}</span>, footer: `${integer(collections.length)} cobros` },
+              { key: "fr", header: "Fecha reg.", render: (c) => fdate(c.recordedAt) },
               { key: "fp", header: "Fecha de pago", sort: (c) => c.paidAt, render: (c) => fdate(c.paidAt) },
-              { key: "cr", header: "Crédito", render: (c) => credit(c).key },
+              { key: "cr", header: "Clave", render: (c) => credit(c).key },
               { key: "cl", header: "Cliente", render: (c) => <span className="block max-w-[200px] truncate">{clientOf(c)}</span> },
+              { key: "mc", header: "Crédito", align: "right", render: (c) => money(credit(c).principalCents) },
+              { key: "pl", header: "Plazo", align: "right", render: (c) => credit(c).term },
+              { key: "ps", header: "Pago saldo", align: "right", render: (c) => money(collectionTotal(c) - collectionToLate(c)), footer: money(collections.reduce((x, c) => x + collectionTotal(c) - collectionToLate(c), 0)) },
               { key: "fm", header: "Forma de pago", render: (c) => <ChannelBadge channel={c.method} /> },
               { key: "ref", header: "Referencia", render: (c) => <span className="text-ink-2">{c.reference ?? "—"}</span> },
-              { key: "mor", header: "Moratorio", align: "right", render: (c) => money(collectionToLate(c)) },
-              { key: "tot", header: "Total", align: "right", sort: (c) => collectionTotal(c), render: (c) => <b>{money(collectionTotal(c))}</b>, footer: money(collections.reduce((x, c) => x + collectionTotal(c), 0)) },
+              { key: "mor", header: "Pago morat.", align: "right", render: (c) => money(collectionToLate(c)), footer: money(collections.reduce((x, c) => x + collectionToLate(c), 0)) },
+              { key: "tot", header: "Pago total", align: "right", sort: (c) => collectionTotal(c), render: (c) => <b>{money(collectionTotal(c))}</b>, footer: money(collections.reduce((x, c) => x + collectionTotal(c), 0)) },
               { key: "st", header: "Estatus", render: (c) => <StatusBadge status={c.status} /> },
             ]}
           />

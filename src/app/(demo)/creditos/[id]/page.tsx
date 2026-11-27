@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useMemo } from "react";
-import { AlertTriangle, ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, Layers, ListChecks, MessageSquareText, Pencil, Printer, Receipt, ScrollText, ShieldCheck, User, UserCheck, Users, Wallet } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, ArrowLeft, BellRing, Percent, RefreshCw, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, Layers, ListChecks, MessageSquareText, Pencil, Printer, Receipt, ScrollText, ShieldCheck, User, UserCheck, Users, Wallet } from "lucide-react";
 import { DataTable } from "@/components/data-table";
-import { useToast } from "@/components/overlay";
+import { Modal, useToast } from "@/components/overlay";
 import { Avatar, Badge, Button, Card, ChannelBadge, DefList, EmptyState, LinkButton, Money, Notice, StatusBadge, Tabs } from "@/components/ui";
 import { CuotasPanel } from "@/features/credits/cuotas-panel";
 import { CreditStatementTable } from "@/features/credits/statement";
@@ -43,6 +43,7 @@ export default function CreditDetailPage() {
   const toast = useToast();
   const { state } = useDemo();
   const [q, setQ] = useQueryState({ tab: "registro" });
+  const [modal, setModal] = useState<"recordatorio" | "ajuste" | null>(null);
   const tab = q.tab as Tab;
 
   const credit = state.credits.find((c) => c.id === id);
@@ -125,6 +126,15 @@ export default function CreditDetailPage() {
               </Link>
             ) : null}
           </div>
+          <Button icon={RefreshCw} onClick={() => toast({ title: "Expediente actualizado", body: "Saldos recalculados con los datos de la demostración.", tone: "info" })}>
+            Actualizar
+          </Button>
+          <Button icon={BellRing} onClick={() => setModal("recordatorio")}>
+            Recordatorio
+          </Button>
+          <Button icon={Percent} onClick={() => setModal("ajuste")}>
+            Ajuste de intereses
+          </Button>
           <Button icon={Pencil} onClick={() => toast({ title: "Vista de demostración", body: "La edición de expedientes se habilitará en el sistema definitivo.", tone: "info" })}>
             Editar (demo)
           </Button>
@@ -391,6 +401,21 @@ export default function CreditDetailPage() {
               <p className="mt-2 text-[12px] text-muted">Documentos de muestra con datos ficticios. Las plantillas Word actuales se migrarán en el sistema definitivo.</p>
             </Card>
           )}
+          {/* Barra de saldos del sistema actual */}
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-white p-2 shadow-[var(--shadow-card)] sm:grid-cols-5 lg:sticky lg:bottom-0 lg:z-10" aria-label="Resumen de saldos">
+            {[
+              ["Saldo inicial", sum.rows.reduce((x, r) => x + r.originalCents, 0), ""],
+              ["Pagado", sum.totalPaid, "ok"],
+              ["Saldo pendiente", sum.pendingTotal, ""],
+              ["Saldo vencido", sum.overdue, sum.overdue ? "bad" : ""],
+              ["Moratorios", sum.lateFee, sum.lateFee ? "warn" : ""],
+            ].map(([l, v, t]) => (
+              <div key={String(l)} className={`rounded-lg px-3 py-2 ${t === "bad" ? "bg-bad-bg" : t === "warn" ? "bg-warn-bg" : t === "ok" ? "bg-ok-bg" : "bg-canvas"}`}>
+                <p className={`text-[11px] font-semibold uppercase tracking-[0.04em] ${t === "bad" ? "text-bad" : t === "warn" ? "text-warn" : t === "ok" ? "text-ok" : "text-muted"}`}>{l}</p>
+                <p className="tnum text-[15px] font-semibold text-ink">{money(Number(v))}</p>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Rail de resumen */}
@@ -468,6 +493,24 @@ export default function CreditDetailPage() {
           </Card>
         </aside>
       </div>
+
+      <Modal open={modal === "recordatorio"} onOpenChange={(o) => !o && setModal(null)} title="Recordatorio de pago" description={`${credit.key} · ${client.name}`} size="sm" footer={<><LinkButton href="/mejoras">Ver propuesta WhatsApp</LinkButton><Button variant="primary" onClick={() => { setModal(null); toast({ title: "Recordatorio interno creado (demo)", body: "Se agregó a las alertas internas; no se envía al cliente." }); }}>Crear recordatorio interno</Button></>}>
+        <div className="space-y-3 text-[13px]">
+          <p className="text-ink-2">Próximo vencimiento: <b>{sum.nextDue ? `${fdate(sum.nextDue.date)} · ${money(sum.nextDue.amount)}` : "Sin vencimientos"}</b>{sum.overdue ? <> · saldo vencido <b className="text-bad">{money(sum.overdue)}</b></> : null}</p>
+          <div className="rounded-xl bg-[#ece5dd] p-3">
+            <div className="ml-auto max-w-[92%] rounded-lg rounded-tr-none bg-[#d9fdd3] px-3 py-2 text-[13px] text-[#111b21]">Hola, {client.name.split(" ")[0]}. Te recordamos que tu pago de {sum.nextDue ? money(sum.nextDue.amount) : "tu crédito"} vence el {sum.nextDue ? fdate(sum.nextDue.date) : "—"}. Apsara.</div>
+          </div>
+          <Notice tone="warn">El envío automático por WhatsApp está por definir y no forma parte de la cotización actual.</Notice>
+        </div>
+      </Modal>
+
+      <Modal open={modal === "ajuste"} onOpenChange={(o) => !o && setModal(null)} title="Ajuste de intereses" description={`${credit.key} · tasa ${rateLabel(credit.rate)}`} size="sm" footer={<><Button onClick={() => setModal(null)}>Cerrar</Button><Button variant="primary" onClick={() => { setModal(null); setQ({ tab: "cuotas" }); }}>Abrir cuotas y vencimientos</Button></>}>
+        <div className="space-y-3 text-[13px] text-ink-2">
+          <p>En el sistema actual este botón recalcula intereses de un crédito a medida. En la versión nueva se conservará, con bitácora de quién y cuándo hizo el ajuste.</p>
+          <DefList items={[["Interés mensual / pago fijo", money(sum.monthlyPayment)], ["Intereses pagados", money(sum.interestPaid)], ["Moratorios pendientes", money(sum.lateFee)]]} />
+          <Notice>Vista ilustrativa: las reglas de recálculo se validarán contra Access antes de implementarse.</Notice>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -102,7 +102,7 @@ export function CuotasPanel({ credit, rows }: { credit: Credit; rows: Installmen
 
         <div className="mt-5">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-[13px] font-semibold text-ink">Conceptos adicionales</p>
+            <p className="text-[13px] font-semibold text-ink">Conceptos a generar</p>
             <Button
               size="sm"
               variant="ghost"
@@ -115,22 +115,32 @@ export function CuotasPanel({ credit, rows }: { credit: Credit; rows: Installmen
               Añadir concepto
             </Button>
           </div>
-          <div className="overflow-hidden rounded-lg border border-line">
-            <table className="w-full text-[12.5px]">
-              <caption className="sr-only">Conceptos adicionales del crédito</caption>
-              <thead className="bg-[#f6f8f9] text-[12px] text-ink-2">
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full min-w-[560px] text-[12.5px]">
+              <caption className="sr-only">Conceptos a generar en el plan</caption>
+              <thead className="bg-[#f6f8f9] text-[11.5px] text-ink-2">
                 <tr>
                   <th scope="col" className="px-3 py-2 text-left font-semibold">Concepto</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">Importe</th>
+                  <th scope="col" className="px-2 py-2 text-right font-semibold">Pagos</th>
+                  <th scope="col" className="px-2 py-2 text-left font-semibold">Frec</th>
+                  <th scope="col" className="px-2 py-2 text-left font-semibold">Fcha pag</th>
+                  <th scope="col" className="px-2 py-2 text-right font-semibold">Tasa int</th>
+                  <th scope="col" className="px-2 py-2 text-right font-semibold">Int morat</th>
                   <th scope="col" className="w-10 px-2 py-2"><span className="sr-only">Quitar</span></th>
                 </tr>
               </thead>
               <tbody>
-                {concepts.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="px-3 py-4 text-center text-muted">Sin conceptos adicionales (GPS, seguro, etc.)</td>
-                  </tr>
-                )}
+                <tr className="border-t border-line-soft bg-primary-soft/40 font-medium">
+                  <td className="px-3 py-2">Capital</td>
+                  <td className="tnum px-3 py-2 text-right">{money(parseMoney(params.importe))}</td>
+                  <td className="tnum px-2 py-2 text-right">{params.pagos}</td>
+                  <td className="px-2 py-2">{params.frecuencia}</td>
+                  <td className="whitespace-nowrap px-2 py-2">{fdate(params.inicio)}</td>
+                  <td className="tnum px-2 py-2 text-right">{params.tasa}%{params.periodo === "anual" ? " a" : " m"}</td>
+                  <td className="tnum px-2 py-2 text-right">{params.morat}%</td>
+                  <td />
+                </tr>
                 {concepts.map((c) => (
                   <tr key={c.id} className="border-t border-line-soft">
                     <td className="px-2 py-1.5">
@@ -139,6 +149,11 @@ export function CuotasPanel({ credit, rows }: { credit: Credit; rows: Installmen
                     <td className="px-2 py-1.5">
                       <input aria-label={`Importe de ${c.label}`} inputMode="decimal" defaultValue={centsToInput(c.cents)} onBlur={(e) => setConcepts((cs) => cs.map((x) => (x.id === c.id ? { ...x, cents: parseMoney(e.target.value) } : x)))} className="tnum h-8 w-full rounded-md border border-transparent px-2 text-right hover:border-line focus:border-primary focus:outline-none" />
                     </td>
+                    <td className="tnum px-2 py-1.5 text-right text-ink-2">1</td>
+                    <td className="px-2 py-1.5 text-ink-2">Único</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-ink-2">{fdate(params.inicio)}</td>
+                    <td className="px-2 py-1.5 text-right text-ink-2">—</td>
+                    <td className="px-2 py-1.5 text-right text-ink-2">—</td>
                     <td className="px-2 py-1.5 text-center">
                       <button type="button" aria-label={`Quitar ${c.label}`} onClick={() => setToRemove(c)} className="rounded p-1 text-muted hover:bg-bad-bg hover:text-bad">
                         <Trash2 size={14} />
@@ -149,9 +164,9 @@ export function CuotasPanel({ credit, rows }: { credit: Credit; rows: Installmen
               </tbody>
               <tfoot className="bg-[#eef3f2] font-semibold">
                 <tr>
-                  <td className="px-3 py-2">Total conceptos</td>
+                  <td className="px-3 py-2">Total conceptos adicionales</td>
                   <td className="tnum px-3 py-2 text-right">{money(concepts.reduce((x, c) => x + c.cents, 0))}</td>
-                  <td />
+                  <td colSpan={6} />
                 </tr>
               </tfoot>
             </table>

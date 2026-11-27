@@ -79,7 +79,7 @@ body {
 }
 
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0.35; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes slide-in-right {
@@ -105,6 +105,17 @@ body {
   padding: 0.6in 0.65in;
   box-shadow: var(--shadow-pop);
   position: relative;
+}
+
+/* Hoja carta escalada en pantallas pequeñas (no afecta impresión) */
+@media screen and (max-width: 1023px) {
+  .sheet-wrap .sheet { zoom: 0.8; }
+}
+@media screen and (max-width: 767px) {
+  .sheet-wrap .sheet { zoom: 0.5; }
+}
+@media screen and (max-width: 420px) {
+  .sheet-wrap .sheet { zoom: 0.42; }
 }
 
 @media print {

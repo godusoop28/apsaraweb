@@ -87,16 +87,16 @@ export default function VencimientosPage() {
                 {overdueBefore.length} vencimientos de meses anteriores siguen pendientes · {money(overdueBefore.reduce((x, d) => x + d.amount, 0))}
               </Notice>
             )}
-            <div className="grid grid-cols-7 gap-1.5 text-center text-[11.5px] font-semibold uppercase tracking-wide text-muted">
+            <div className="grid grid-cols-7 gap-1 text-center sm:gap-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-muted">
               {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
                 <div key={d} className="py-1">
                   {d}
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {cells.map((c, i) => {
-                if (!c) return <div key={i} className="h-[92px] rounded-lg bg-canvas/40" />;
+                if (!c) return <div key={i} className="h-[56px] rounded-lg bg-canvas/40 sm:h-[92px]" />;
                 const list = byDay.get(c) ?? [];
                 const overdue = list.some((d) => d.status === "Vencida");
                 const amt = list.reduce((x, d) => x + d.amount, 0);
@@ -109,15 +109,15 @@ export default function VencimientosPage() {
                     onClick={() => setDay(c)}
                     aria-pressed={isSel}
                     aria-label={`${fdate(c)}: ${list.length} vencimientos`}
-                    className={cn("flex h-[92px] flex-col rounded-lg border p-2 text-left transition-colors", isSel ? "border-primary bg-primary-soft" : "border-line bg-white hover:border-[#c5d1d5]", c < CUTOFF && !list.length && "bg-canvas/50")}
+                    className={cn("flex h-[56px] flex-col rounded-lg border p-1 text-left transition-colors sm:h-[92px] sm:p-2", isSel ? "border-primary bg-primary-soft" : "border-line bg-white hover:border-[#c5d1d5]", c < CUTOFF && !list.length && "bg-canvas/50")}
                   >
                     <span className={cn("flex h-6 w-6 items-center justify-center rounded-full text-[12.5px] font-semibold", isToday ? "bg-petrol-900 text-white" : "text-ink")}>{Number(c.slice(8))}</span>
                     {list.length > 0 && (
                       <span className="mt-auto">
-                        <span className={cn("inline-flex rounded-full px-1.5 text-[11px] font-semibold", overdue ? "bg-bad-bg text-bad" : c <= addMonths(CUTOFF, 0) || c.slice(0, 7) === CUTOFF.slice(0, 7) ? "bg-warn-bg text-warn" : "bg-[#eef2f5] text-future")}>
-                          {list.length} {list.length === 1 ? "crédito" : "créditos"}
+                        <span className={cn("inline-flex rounded-full px-1.5 text-[10px] font-semibold sm:text-[11px]", overdue ? "bg-bad-bg text-bad" : c <= addMonths(CUTOFF, 0) || c.slice(0, 7) === CUTOFF.slice(0, 7) ? "bg-warn-bg text-warn" : "bg-[#eef2f5] text-future")}>
+                          {list.length}<span className="hidden sm:inline">&nbsp;{list.length === 1 ? "crédito" : "créditos"}</span>
                         </span>
-                        <span className="tnum mt-0.5 block truncate text-[11px] text-ink-2">{money(amt)}</span>
+                        <span className="tnum mt-0.5 hidden truncate text-[11px] text-ink-2 sm:block">{money(amt)}</span>
                       </span>
                     )}
                   </button>

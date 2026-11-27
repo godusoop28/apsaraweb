@@ -9,6 +9,7 @@ import { useToast } from "@/components/overlay";
 import { Badge, Button, Card, EmptyState, LinkButton, Segmented } from "@/components/ui";
 import { Monogram } from "@/components/layout/logo";
 import { REPORTS, runReport } from "@/features/reports/reports";
+import { InterestMatrix } from "@/features/reports/interest-matrix";
 import { CUTOFF, CUTOFF_LABEL, cn, fdate, integer, monthLabel } from "@/lib/format";
 import { exportCsv } from "@/lib/export";
 import { useDemo } from "@/lib/store";
@@ -20,7 +21,7 @@ export default function ReportPage() {
   const { state, prefs } = useDemo();
   const toast = useToast();
   const def = REPORTS.find((r) => r.slug === tipo);
-  const [f, setF, clear] = useQueryState({ desde: "2026-06-01", hasta: CUTOFF, contexto: "", estatus: "", agrupar: "mes" });
+  const [f, setF, clear] = useQueryState({ desde: "2026-06-01", hasta: CUTOFF, contexto: "", estatus: "", agrupar: "mes", anio: "2026" });
   const ctx = (f.contexto || prefs.context) as ContextFilter;
   const result = useMemo(() => (def ? runReport(state, def.slug, { from: def.usesDates ? f.desde : "", to: def.usesDates ? f.hasta : "", ctx, status: f.estatus }) : null), [state, def, f.desde, f.hasta, ctx, f.estatus]);
 
@@ -29,6 +30,28 @@ export default function ReportPage() {
       <Card className="mt-8">
         <EmptyState icon={AlertTriangle} title="Reporte no encontrado" action={<LinkButton href="/reportes" variant="primary">Ver catálogo</LinkButton>} />
       </Card>
+    );
+
+  if (def.slug === "intereses")
+    return (
+      <div className="anim-fade">
+        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link href="/reportes" aria-label="Volver al catálogo" className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-ink-2 hover:bg-canvas">
+              <ArrowLeft size={17} />
+            </Link>
+            <div>
+              <h1 className="font-serif text-[24px] font-semibold leading-tight sm:text-[28px]">{def.title}</h1>
+              <p className="text-[13px] text-ink-2">{def.desc}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <MiniSelect label="Año" value={f.anio} onChange={(v) => setF({ anio: v })} options={[{ value: "2025", label: "2025" }, { value: "2026", label: "2026" }, { value: "2027", label: "2027" }]} />
+            <MiniSelect label="Contexto" value={f.contexto} onChange={(v) => setF({ contexto: v })} options={[{ value: "", label: "Global" }, { value: "todas", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
+          </div>
+        </div>
+        <InterestMatrix state={state} year={f.anio} ctx={ctx} />
+      </div>
     );
 
   const grouped = f.agrupar === "mes" && result.rows.some((r) => r.month);
@@ -51,7 +74,7 @@ export default function ReportPage() {
             <ArrowLeft size={17} />
           </Link>
           <div>
-            <h1 className="font-serif text-[28px] font-semibold leading-tight">{def.title}</h1>
+            <h1 className="font-serif text-[24px] font-semibold leading-tight sm:text-[28px]">{def.title}</h1>
             <p className="text-[13px] text-ink-2">{def.desc}</p>
           </div>
         </div>

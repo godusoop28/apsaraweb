@@ -81,11 +81,11 @@ export function SectionCard({ title, subtitle, icon: Icon, actions, className, b
 /* ---------- Encabezado de página ---------- */
 export function PageHeader({ title, subtitle, actions, meta, back }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; meta?: React.ReactNode; back?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
+      <div className="min-w-0 max-w-full">
         <div className="flex items-center gap-3">
           {back}
-          <h1 className="font-serif text-[30px] font-semibold leading-tight tracking-[-0.01em] text-ink xl:text-[32px]">{title}</h1>
+          <h1 className="font-serif text-[24px] font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-[30px] xl:text-[32px]">{title}</h1>
         </div>
         {subtitle && <p className="mt-1 text-sm text-ink-2">{subtitle}</p>}
         {meta && <div className="mt-2.5 flex flex-wrap items-center gap-2">{meta}</div>}
@@ -275,7 +275,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 /* ---------- Segmentado / Tabs ---------- */
 export function Segmented<T extends string>({ value, onChange, options, label, size = "md" }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode }[]; label: string; size?: "sm" | "md" }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-line bg-white p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-white p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -283,7 +283,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn("rounded-md font-medium transition-colors", size === "sm" ? "h-7 px-2.5 text-[12.5px]" : "h-8 px-3 text-[13px]", value === o.value ? "bg-petrol-900 text-white" : "text-ink-2 hover:bg-canvas")}
+          className={cn("shrink-0 whitespace-nowrap rounded-md font-medium transition-colors", size === "sm" ? "h-7 px-2.5 text-[12.5px]" : "h-8 px-3 text-[13px]", value === o.value ? "bg-petrol-900 text-white" : "text-ink-2 hover:bg-canvas")}
         >
           {o.label}
         </button>

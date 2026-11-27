@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BarChart3, CalendarClock, Coins, FileSpreadsheet, Layers, Scale, ArrowLeftRight, AlertTriangle } from "lucide-react";
+import { ArrowRight, BarChart3, Grid3x3, CalendarClock, Coins, FileSpreadsheet, Layers, Scale, ArrowLeftRight, AlertTriangle } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
 import { REPORTS } from "@/features/reports/reports";
 
-const ICONS = { cartera: Layers, vencidos: AlertTriangle, cobros: BarChart3, vencimientos: CalendarClock, inversiones: FileSpreadsheet, rendimientos: Coins, movimientos: ArrowLeftRight, corte: Scale } as const;
+const ICONS = { cartera: Layers, vencidos: AlertTriangle, cobros: BarChart3, vencimientos: CalendarClock, inversiones: FileSpreadsheet, rendimientos: Coins, movimientos: ArrowLeftRight, corte: Scale, intereses: Grid3x3 } as const;
 
 export default function ReportesPage() {
   return (

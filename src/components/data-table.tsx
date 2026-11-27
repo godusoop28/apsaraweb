@@ -80,7 +80,7 @@ export function DataTable<T>({
 
   return (
     <div className="flex min-w-0 flex-col">
-      <div className="relative min-w-0 overflow-auto rounded-lg border border-line" style={maxHeight ? { maxHeight } : undefined}>
+      <div className={cn("relative min-w-0 overflow-auto rounded-lg border border-line", maxHeight && "lg:max-h-[var(--mh)]")} style={maxHeight ? ({ "--mh": maxHeight } as React.CSSProperties) : undefined}>
         <table className="w-full border-collapse text-[12.5px]">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 z-10">
@@ -126,13 +126,13 @@ export function DataTable<T>({
                 <tr
                   key={k}
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
-                  className={cn("group border-b border-line-soft last:border-0 transition-colors", onRowClick && "cursor-pointer", sel ? "bg-primary-soft" : "bg-white hover:bg-[#f7faf9]", rowClassName?.(r))}
+                  className={cn("group border-b border-line-soft text-ink last:border-0 transition-colors", onRowClick && "cursor-pointer", sel ? "bg-primary-soft" : "bg-white hover:bg-[#f7faf9]", rowClassName?.(r))}
                 >
                   {columns.map((c) => (
                     <td
                       key={c.key}
                       className={cn(
-                        "whitespace-nowrap px-3 text-ink",
+                        "whitespace-nowrap px-3",
                         cellPad,
                         c.align === "right" ? "tnum text-right" : c.align === "center" ? "text-center" : "text-left",
                         c.sticky && cn("sticky left-0 z-[1] shadow-[1px_0_0_var(--color-line)]", sel ? "bg-primary-soft" : "bg-white group-hover:bg-[#f7faf9]"),
