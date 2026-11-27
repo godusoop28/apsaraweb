@@ -76,7 +76,7 @@ export default function MejorasPage() {
             <Tag />
           </div>
           <p className="mt-3 font-serif text-[20px] font-semibold">Avisos de vencimiento por WhatsApp</p>
-          <p className="mt-1 text-[13px] text-ink-2">Recordatorio desde cuotas y vencimientos, solicitado en la reunión.</p>
+          <p className="mt-1 text-[13px] text-ink-2">Botón en cuotas y vencimientos para avisar al cliente de su próximo pago, solicitado en la reunión. También se mencionó explorar un asistente de WhatsApp con IA.</p>
           <div className="mt-4 rounded-xl bg-[#ece5dd] p-4">
             <div className="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#d9fdd3] px-3 py-2 text-[13px] text-[#111b21] shadow-sm">
               Hola, Cliente Demo. Tu cuota de ejemplo vence el 27/11/2026. Consulta los detalles con Apsara.

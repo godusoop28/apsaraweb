@@ -83,13 +83,13 @@ export default function GarantiasPage() {
             { key: "tipo", header: "Tipo", sort: (g) => g.type, render: (g) => g.type },
             { key: "desc", header: "Descripción", render: (g) => <span className="block max-w-[220px] truncate">{g.description}</span> },
             { key: "val", header: "Valor de referencia", align: "right", sort: (g) => g.valueCents, render: (g) => money(g.valueCents), footer: money(total) },
-            { key: "pres", header: "Préstamo asociado", align: "right", render: (g) => money(info(g).credit.principalCents) },
-            { key: "rel", header: "Relación (ejemplo)", title: "Valor de garantía ÷ monto original del préstamo", align: "right", render: (g) => `${(g.valueCents / info(g).credit.principalCents).toFixed(2)}×` },
+            { key: "pres", header: "Préstamo (saldo)", align: "right", render: (g) => money(info(g).sum.pendingTotal) },
+            { key: "rel", header: "Aforo", title: "Valor de garantía ÷ préstamo (saldo total)", align: "right", render: (g) => (info(g).sum.pendingTotal ? `${(g.valueCents / info(g).sum.pendingTotal).toFixed(2)}×` : "Liquidado") },
             { key: "doc", header: "Documento", render: (g) => <span className="text-ink-2">{g.documentRef}</span> },
             { key: "st", header: "Estado", render: (g) => <StatusBadge status={g.status} /> },
           ]}
         />
-        <p className="mt-2 text-[12px] text-muted">Relación ilustrativa = valor de garantía ÷ monto original del préstamo. Definición de aforo por validar con Apsara.</p>
+        <p className="mt-2 text-[12px] text-muted">Aforo = valor de la garantía contra el préstamo (saldo total), como se explicó en la reunión. Valores ficticios.</p>
       </Card>
 
       <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)} title={sel?.key ?? ""} description={sel?.description} footer={sel && <LinkButton href={`/creditos/${sel.creditId}?tab=registro`} variant="primary">Ver crédito vinculado</LinkButton>}>
@@ -111,7 +111,7 @@ export default function GarantiasPage() {
                 ["Cliente", info(sel).client.name],
                 ["Monto original", money(info(sel).credit.principalCents)],
                 ["Saldo de capital", money(info(sel).sum.capitalBalance)],
-                ["Relación valor ÷ monto original", `${(sel.valueCents / info(sel).credit.principalCents).toFixed(2)}×`],
+                ["Aforo (valor ÷ préstamo)", info(sel).sum.pendingTotal ? `${(sel.valueCents / info(sel).sum.pendingTotal).toFixed(2)}×` : "Liquidado"],
               ]}
             />
             <div className="rounded-lg border border-dashed border-line bg-canvas p-4 text-center text-[12.5px] text-muted">Documento ficticio · {sel.documentRef}.pdf (vista no disponible en la demo)</div>

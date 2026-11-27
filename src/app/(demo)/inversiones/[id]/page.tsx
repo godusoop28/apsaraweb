@@ -109,6 +109,7 @@ export default function InvestmentDetailPage() {
               ["Tasa de rend.", rateLabel(inv.rate)],
               ["Rend. mensual", s.nextYield ? money(s.nextYield.amount) : "—"],
               ["Pago rend.", inv.frequency === "Al vencimiento" ? "Al vencimiento" : "Periódico"],
+              ["Asesor (demo)", state.promoters[Number(inv.id.replace(/\D/g, "")) % state.promoters.length].name],
             ]}
           />
         </Card>

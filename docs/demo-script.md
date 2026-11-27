@@ -13,3 +13,23 @@
 11. Si preguntan por WhatsApp, comisiones o integración administrativa, abre **Próximas mejoras**: no están incluidas en la cotización actual.
 
 Antes de presentar: avatar › *Restablecer demostración*.
+
+## Lo que pidieron en la reunión y dónde se ve en la demo
+
+| Lo que se dijo (25/11/2026) | Dónde mostrarlo |
+|---|---|
+| "Se vuelve súper lento cuando se carga de info"; el estado de cuenta "se tarda pensando" | Cambiar de expediente, pestaña o filtro es instantáneo, incluso en el estado de cuenta |
+| Para que la caja no se cargue "tendría que eliminar todo y guardar mi archivo cada mes"; el saldo diario tardaba tanto que se volvió un botón | **Caja › Histórico** y **Exportar periodo (respaldo)**: el historial se conserva y el saldo se calcula al instante |
+| Créditos en efectivo (módulo con caja) y créditos por transferencia (módulo sin caja, Apsara) | Selector **Todas / Efectivo / Transferencia**. Con *Transferencia*, Caja explica que no usa caja física |
+| Registro con generales, aval, garantías y promotores; sacar solicitud y pagaré con "el vaciado" desde los Word | **Expediente › Registro** y **Documentos › Generar documento desde plantilla** |
+| Aforo "de acuerdo al valor contra el préstamo" | Columna **Aforo** en Garantías y en el panel Garantías del expediente |
+| Estado de cuenta: capital, si pagó o se incrementó, vencido, moratorios y "cuánto se requiere" para pagar | **Estado de cuenta** (pantalla e impreso: Situación actual, pago requerido y liquidación de ejemplo) |
+| Inversiones: rendimientos, retiros de capital, estado de cuenta y recibo por cada pago | **Inversiones › INV-D001**: Cuotas y venc., retiro simulado, recibo |
+| Todo lo que se paga, se presta o se recibe "se manda a caja" para el corte diario | Cobro en efectivo, inversión en efectivo y **crédito otorgado en efectivo** generan movimiento en Caja; **Corte diario** |
+| Reportes por corte, por cuenta, por fechas; inversiones del mes para los socios; exportar a Excel | **Reportes** (incluye *Intereses pendientes de cobro* y *Inversiones recibidas por mes*) y el botón **Exportar CSV** |
+| Cobro: saldos pendientes, rojo lo vencido, negrita lo vigente, "puedo manipularlo", forma de pago | **Registrar cobro**: distribución manual, leyenda de colores, efectivo o transferencia con banco y referencia, botón Láser |
+| Cuotas: capturar condiciones (incluido GPS) y "generar la tabla" | **Cuotas y vencimientos › Generar tabla** y la rejilla de conceptos |
+| Botón para avisar por WhatsApp del vencimiento | Botones **Recordatorio** (expediente) y **Aviso de vencimiento** (cuotas), que llevan a **Próximas mejoras** porque está por definir |
+| Comisiones incompletas e integración administrativa | **Próximas mejoras** (fuera de la cotización actual) |
+| No recapturar, validar recálculos, intereses y prorrateos; código y credenciales para Apsara | **Configuración › Respaldo**: Control de la información y Plan de migración |
+| Ale se conecta desde España por VPN | Sistema web con diseño responsivo: se abre desde cualquier computadora o celular |

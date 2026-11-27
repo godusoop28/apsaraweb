@@ -163,7 +163,7 @@ function ContextSwitch() {
         <option key={o.v} value={o.v}>{o.l}</option>
       ))}
     </select>
-    <div role="radiogroup" aria-label="Contexto de operación" title="Contexto de operación" className="hidden items-center rounded-lg border border-line bg-white p-0.5 xl:inline-flex">
+    <div role="radiogroup" aria-label="Contexto de operación" title="Efectivo: módulo con caja · Transferencia: módulo sin caja" className="hidden items-center rounded-lg border border-line bg-white p-0.5 xl:inline-flex">
       {opts.map((o) => (
         <button key={o.v} type="button" role="radio" aria-checked={prefs.context === o.v} onClick={() => setPrefs({ context: o.v })} className={cn("h-7 rounded-md px-2.5 text-[12.5px] font-medium transition-colors", prefs.context === o.v ? "bg-petrol-900 text-white" : "text-ink-2 hover:bg-canvas")}>
           {o.l}
@@ -343,7 +343,7 @@ function Help() {
           <li>
             <kbd className="rounded border border-line px-1 text-[11px]">Ctrl</kbd> + <kbd className="rounded border border-line px-1 text-[11px]">K</kbd> abre la búsqueda global.
           </li>
-          <li>El selector Todas / Efectivo / Transferencia filtra los módulos compatibles.</li>
+          <li>El selector Todas / Efectivo / Transferencia une en un solo sistema los dos módulos actuales: créditos en efectivo (con caja) y créditos por transferencia (sin caja).</li>
           <li>Los expedientes conservan sus cinco pestañas: Registro, Cuotas, Estado de cuenta, Movimientos y Contratos.</li>
           <li>Toda acción financiera es una simulación local; nada se envía ni se guarda en servidores.</li>
           <li>Desde el avatar puedes restablecer la demostración.</li>

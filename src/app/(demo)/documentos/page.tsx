@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
-import { FileSignature, FileSpreadsheet, FileText, Receipt, ScrollText, Wallet, Landmark } from "lucide-react";
+import { useMemo, useState } from "react";
+import { FilePlus2, FileSignature, FileSpreadsheet, FileText, Receipt, ScrollText, Wallet, Landmark } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
-import { Badge, Card, LinkButton, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { Badge, Button, Card, LinkButton, Notice, PageHeader, StatusBadge, Tabs } from "@/components/ui";
+import { MiniSelect as GenSelect } from "@/components/filters";
 import { DOC_LABEL, docEntity } from "@/features/documents/sheet";
 import { CUTOFF, addDays, fdate } from "@/lib/format";
 import { useDemo } from "@/lib/store";
@@ -28,6 +29,12 @@ export default function DocumentosPage() {
   const [f, setF] = useQueryState({ tab: "plantillas", q: "", tipo: "", periodo: "" });
   const lastCol = state.collections[state.collections.length - 1];
   const lastRend = [...state.investmentMovements].reverse().find((m) => m.type !== "Aportación");
+  const [gen, setGen] = useState<{ type: DocType; source: string }>({ type: "solicitud", source: "cr01" });
+  const forInvestment = gen.type === "estado-inversion";
+  const sources = forInvestment
+    ? state.investments.map((i) => ({ value: i.id, label: `${i.key} · ${state.investors.find((x) => x.id === i.investorId)?.name}` }))
+    : state.credits.map((c) => ({ value: c.id, label: `${c.key} · ${state.clients.find((x) => x.id === c.clientId)?.name}` }));
+  const sourceOk = sources.some((x) => x.value === gen.source);
 
   const rows = useMemo(() => {
     const t = f.q.toLowerCase();
@@ -37,6 +44,31 @@ export default function DocumentosPage() {
   return (
     <div className="anim-fade">
       <PageHeader title="Documentos" subtitle="Plantillas internas y documentos de ejemplo generados con datos ficticios" />
+      <Card className="mb-4 p-4">
+        <div className="flex items-center gap-2">
+          <FilePlus2 size={18} className="text-primary" aria-hidden />
+          <h2 className="text-[15px] font-semibold">Generar documento desde plantilla</h2>
+        </div>
+        <p className="mt-0.5 text-[12.5px] text-muted">Como en el sistema actual: se elige la plantilla (Word) y el registro, y el sistema hace el vaciado de los datos del cliente y del crédito.</p>
+        <div className="mt-3 flex flex-wrap items-end gap-2.5">
+          <GenSelect
+            label="Plantilla"
+            value={gen.type}
+            onChange={(v) => setGen({ type: v as DocType, source: v === "estado-inversion" ? "in01" : "cr01" })}
+            options={[
+              { value: "solicitud", label: DOC_LABEL.solicitud },
+              { value: "pagare", label: DOC_LABEL.pagare },
+              { value: "estado-credito", label: DOC_LABEL["estado-credito"] },
+              { value: "estado-inversion", label: DOC_LABEL["estado-inversion"] },
+            ]}
+          />
+          <GenSelect className="min-w-[240px] flex-1" label={forInvestment ? "Inversión" : "Crédito"} value={sourceOk ? gen.source : sources[0]?.value ?? ""} onChange={(v) => setGen({ ...gen, source: v })} options={sources} />
+          <Button variant="primary" icon={FilePlus2} onClick={() => router.push(`/documentos/${gen.type}--${sourceOk ? gen.source : sources[0]?.value}`)}>
+            Generar vista previa
+          </Button>
+        </div>
+        <Notice className="mt-3">Los textos legales de solicitud y pagaré se tomarán de las plantillas Word actuales de Apsara; aquí se muestran como esqueleto con datos ficticios.</Notice>
+      </Card>
       <Card className="p-4">
         <Tabs
           value={f.tab as "plantillas" | "generados"}

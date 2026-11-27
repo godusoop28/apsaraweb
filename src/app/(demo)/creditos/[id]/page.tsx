@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowLeft, BellRing, Percent, RefreshCw, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, Layers, ListChecks, MessageSquareText, Pencil, Printer, Receipt, ScrollText, ShieldCheck, User, UserCheck, Users, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Camera, BellRing, Percent, RefreshCw, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, Layers, ListChecks, MessageSquareText, Pencil, Printer, Receipt, ScrollText, ShieldCheck, User, UserCheck, Users, Wallet } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { Modal, useToast } from "@/components/overlay";
-import { Avatar, Badge, Button, Card, ChannelBadge, DefList, EmptyState, LinkButton, Money, Notice, StatusBadge, Tabs } from "@/components/ui";
+import { Badge, Button, Card, ChannelBadge, DefList, EmptyState, LinkButton, Money, Notice, StatusBadge, Tabs } from "@/components/ui";
 import { CuotasPanel } from "@/features/credits/cuotas-panel";
 import { CreditStatementTable } from "@/features/credits/statement";
 import { CUTOFF, CUTOFF_LABEL, diffDays, fdate, initials, money, rateLabel } from "@/lib/format";
@@ -155,7 +155,10 @@ export default function CreditDetailPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="p-4">
               <div className="flex items-start gap-3.5">
-                <Avatar text={initials(client.name)} className="h-14 w-14 text-[17px]" />
+                <div className="flex h-[72px] w-[62px] shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-line bg-canvas text-muted" title="Foto del cliente (opcional, como en el sistema actual)">
+                  <span className="text-[15px] font-semibold text-primary">{initials(client.name)}</span>
+                  <span className="mt-0.5 flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-wide"><Camera size={11} aria-hidden /> Foto</span>
+                </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted">Cliente</p>
                   <Link href={`/clientes/${client.id}`} className="block truncate text-[16px] font-semibold text-ink hover:text-primary hover:underline">
@@ -272,7 +275,7 @@ export default function CreditDetailPage() {
                   items={[
                     ["Préstamo (saldo total)", money(sum.pendingTotal)],
                     ["Valor garantía", money(gValue)],
-                    ["Relación (valor ÷ préstamo)", sum.pendingTotal && gValue ? `${(gValue / sum.pendingTotal).toFixed(2)}×` : "—"],
+                    ["Aforo (valor ÷ préstamo)", sum.pendingTotal && gValue ? `${(gValue / sum.pendingTotal).toFixed(2)}×` : "—"],
                     ["Riesgo (dato demo)", guarantees[0]?.risk ?? "—"],
                   ]}
                 />
@@ -305,7 +308,7 @@ export default function CreditDetailPage() {
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-2 text-[11.5px] text-muted">Definición de aforo por validar.</p>
+                <p className="mt-2 text-[11.5px] text-muted">Aforo: valor de la garantía contra el préstamo, como en el sistema actual.</p>
               </Panel>
               <Panel title="Promotores" icon={Users}>
                 <DefList

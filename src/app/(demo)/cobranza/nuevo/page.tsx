@@ -19,6 +19,9 @@ const UNSCHEDULED: ExtraConcept[] = [
   { id: "u3", label: "Estacionamiento (ejemplo)", cents: 10000 },
   { id: "u4", label: "Comisión por apertura (informativa)", cents: 130000 },
   { id: "u5", label: "Gastos varios (ejemplo)", cents: 51000 },
+  { id: "u6", label: "Intereses prorrateados 16–31 oct (ejemplo)", cents: 74100 },
+  { id: "u7", label: "Placas, mantenimiento y limpieza (ejemplo)", cents: 138700 },
+  { id: "u8", label: "Comisión del vendedor (informativa)", cents: 500000 },
 ];
 const BANKS = ["Banco Demo Uno", "Banco Demo Dos", "Banco Demo Tres"];
 
@@ -33,6 +36,9 @@ export default function NuevoCobroPage() {
   const [revealed, setRevealed] = useState(false);
   const [alloc, setAlloc] = useState<Record<string, { bal: string; late: string }>>({});
   const [extras, setExtras] = useState<string[]>([]);
+  const [custom, setCustom] = useState<ExtraConcept[]>([]);
+  const [newConcept, setNewConcept] = useState({ label: "", amount: "" });
+  const allConcepts = [...UNSCHEDULED, ...custom];
   const [method, setMethod] = useState<Channel | null>(null);
   const [bank, setBank] = useState(BANKS[0]);
   const [reference, setReference] = useState("");
@@ -51,7 +57,7 @@ export default function NuevoCobroPage() {
   const errors = rows.filter((r) => val(r.id, "bal") > balanceOf(r) || val(r.id, "late") > lateOf(r)).map((r) => r.id);
   const toBalance = rows.reduce((x, r) => x + val(r.id, "bal"), 0);
   const toLate = rows.reduce((x, r) => x + val(r.id, "late"), 0);
-  const extrasTotal = UNSCHEDULED.filter((u) => extras.includes(u.id)).reduce((x, u) => x + u.cents, 0);
+  const extrasTotal = allConcepts.filter((u) => extras.includes(u.id)).reduce((x, u) => x + u.cents, 0);
   const total = toBalance + toLate + extrasTotal;
   const canConfirm = !!credit && total > 0 && errors.length === 0 && (effMethod === "efectivo" || reference.trim().length > 2) && !done;
 
@@ -86,7 +92,7 @@ export default function NuevoCobroPage() {
       bank: effMethod === "transferencia" ? bank : undefined,
       reference: effMethod === "transferencia" ? reference : undefined,
       allocations: rows.map((r) => ({ installmentId: r.id, concept: r.concept, dueDate: r.dueDate, toBalanceCents: val(r.id, "bal"), toLateFeeCents: val(r.id, "late") })),
-      extras: UNSCHEDULED.filter((u) => extras.includes(u.id)),
+      extras: allConcepts.filter((u) => extras.includes(u.id)),
       notes,
     });
     setDone(id);
@@ -367,7 +373,7 @@ export default function NuevoCobroPage() {
               <p className="text-[14px] font-semibold text-ink">Conceptos no programados</p>
               <p className="mt-0.5 text-[12px] text-muted">Selección opcional · conceptos demo</p>
               <ul className="mt-3 space-y-1.5">
-                {UNSCHEDULED.map((u) => {
+                {allConcepts.map((u) => {
                   const on = extras.includes(u.id);
                   return (
                     <li key={u.id}>
@@ -380,11 +386,29 @@ export default function NuevoCobroPage() {
                   );
                 })}
               </ul>
+              <div className="mt-2 flex gap-1.5">
+                <label className="sr-only" htmlFor="nc-label">Nuevo concepto</label>
+                <input id="nc-label" placeholder="Otro concepto…" value={newConcept.label} onChange={(e) => setNewConcept({ ...newConcept, label: e.target.value })} className="h-8 min-w-0 flex-1 rounded-md border border-line px-2 text-[12.5px] focus:border-primary focus:outline-none" />
+                <label className="sr-only" htmlFor="nc-amt">Importe</label>
+                <input id="nc-amt" inputMode="decimal" placeholder="0.00" value={newConcept.amount} onChange={(e) => setNewConcept({ ...newConcept, amount: e.target.value.replace(/[^0-9.]/g, "") })} className="tnum h-8 w-[80px] rounded-md border border-line px-2 text-right text-[12.5px] focus:border-primary focus:outline-none" />
+                <Button
+                  size="sm"
+                  disabled={!newConcept.label.trim() || parseMoney(newConcept.amount) <= 0}
+                  onClick={() => {
+                    const id = `c${custom.length + 1}`;
+                    setCustom((c) => [...c, { id, label: `${newConcept.label.trim()} (demo)`, cents: parseMoney(newConcept.amount) }]);
+                    setExtras((x) => [...x, id]);
+                    setNewConcept({ label: "", amount: "" });
+                  }}
+                >
+                  Agregar
+                </Button>
+              </div>
               <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[13px]">
                 <span className="text-ink-2">Total seleccionado</span>
                 <span className="tnum font-semibold">{money(extrasTotal)}</span>
               </div>
-              <Notice className="mt-3">La comisión por apertura es informativa; no se calculan comisiones nuevas.</Notice>
+              <Notice className="mt-3">Comisiones (apertura, vendedor) son informativas; no se calculan comisiones nuevas. El prorrateo mostrado es un ejemplo, la regla real se validará.</Notice>
               {credit && (
                 <Link href={`/creditos/${credit.id}`} className="mt-3 block text-[12.5px] font-medium text-primary hover:underline">
                   Abrir expediente de {credit.key}

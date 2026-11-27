@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarRange, Eye, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { BellRing, CalendarRange, Eye, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { ConfirmDialog, useToast } from "@/components/overlay";
-import { Badge, Button, Card, Field, Input, Notice, Select, Tabs } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, LinkButton, Notice, Select, Tabs } from "@/components/ui";
 import { addMonths, centsToInput, cn, fdate, money, parseMoney, rateLabel } from "@/lib/format";
 import { buildSchedule, MODE_LABEL, MODE_SHORT } from "@/lib/schedule";
 import type { Credit, ExtraConcept, Installment, PlanMode } from "@/lib/types";
@@ -182,7 +182,7 @@ export function CuotasPanel({ credit, rows }: { credit: Credit; rows: Installmen
         {dirty && <Notice tone="warn" className="mt-3">Vista previa ilustrativa; reglas por validar. Los cambios no modifican el crédito.</Notice>}
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="primary" icon={Eye} onClick={doPreview}>
-            Previsualizar tabla
+            Generar tabla
           </Button>
           {preview && (
             <Button
@@ -204,7 +204,12 @@ export function CuotasPanel({ credit, rows }: { credit: Credit; rows: Installmen
             <CalendarRange size={17} className="text-primary" aria-hidden />
             <h3 className="text-[15px] font-semibold">Plan de pagos y vencimientos</h3>
           </div>
-          {isIllustrative ? <Badge tone="warn">Escenario ilustrativo</Badge> : <Badge tone="ok">Plan registrado · {credit.planCode}</Badge>}
+          <div className="flex flex-wrap items-center gap-2">
+            {isIllustrative ? <Badge tone="warn">Escenario ilustrativo</Badge> : <Badge tone="ok">Plan registrado · {credit.planCode}</Badge>}
+            <LinkButton size="sm" href="/mejoras" icon={BellRing}>
+              Aviso de vencimiento (WhatsApp · por definir)
+            </LinkButton>
+          </div>
         </div>
         <Tabs
           value={resultTab}

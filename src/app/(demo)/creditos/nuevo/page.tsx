@@ -39,6 +39,7 @@ interface Draft {
   extras: ExtraConcept[];
   promoterId: string;
   notes: string;
+  cashOut: boolean;
 }
 
 const EMPTY: Draft = {
@@ -66,6 +67,7 @@ const EMPTY: Draft = {
   extras: [],
   promoterId: "",
   notes: "",
+  cashOut: true,
 };
 
 export default function NuevoCreditoPage() {
@@ -163,6 +165,7 @@ export default function NuevoCreditoPage() {
         .map((g) => ({ type: g.type, description: g.description, identifier: "Por capturar", valueCents: parseMoney(g.value), appraisalDate: CUTOFF, documentRef: g.ref || "—", status: "En revisión" as const, risk: "Medio" as const, notes: "Alta desde la demostración." })),
       extras: d.extras,
       gpsCents: parseMoney(d.gps) || undefined,
+      cashDisbursement: d.channel === "efectivo" && d.cashOut,
     });
     try {
       localStorage.removeItem(DRAFT_KEY);
@@ -222,6 +225,12 @@ export default function NuevoCreditoPage() {
                 <Field label="Contexto de operación">
                   <Segmented label="Contexto" value={d.channel} onChange={(v) => set({ channel: v })} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
                 </Field>
+                {d.channel === "efectivo" && (
+                  <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-ink-2 sm:col-span-3">
+                    <input type="checkbox" checked={d.cashOut} onChange={(e) => set({ cashOut: e.target.checked })} className="h-4 w-4 accent-[#087F65]" />
+                    Registrar el desembolso como salida de caja (crédito otorgado en efectivo)
+                  </label>
+                )}
                 <SelectField label="Plan / modalidad" value={d.mode} onChange={(e) => set({ mode: e.target.value as PlanMode })}>
                   {Object.entries(MODE_LABEL).map(([v, l]) => (
                     <option key={v} value={v}>
@@ -401,7 +410,7 @@ export default function NuevoCreditoPage() {
 
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Guardar crédito de demostración" confirmLabel="Guardar simulación" onConfirm={finish}>
         Se creará el crédito para <b>{clientLabel}</b> por <b>{money(principal)}</b> como plantilla demo en este navegador. No se realizará ninguna operación real.
-        <span className="mt-2 block text-[12px] text-muted">{centsToInput(principal) !== "0.00" && `Desembolso ${d.channel === "efectivo" ? "en efectivo (no se registra salida de caja en la demo)" : "por transferencia"}.`}</span>
+        <span className="mt-2 block text-[12px] text-muted">{centsToInput(principal) !== "0.00" && `Desembolso ${d.channel === "efectivo" ? (d.cashOut ? "en efectivo: se registrará una salida en la caja demo" : "en efectivo sin movimiento de caja") : "por transferencia (no afecta caja física)"}.`}</span>
       </ConfirmDialog>
     </div>
   );

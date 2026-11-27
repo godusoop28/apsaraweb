@@ -327,10 +327,10 @@ export default function CreditosPage() {
                 ["Siguiente vencimiento", q.nextDue ? `${fdate(q.nextDue.date)} · ${money(q.nextDue.amount)}` : "—"],
                 ["Moratorios", <Money key="m" cents={q.lateFee} />],
                 ["Garantías", qGuar.length ? `${qGuar.length} · ${money(qGuarVal)}` : "Sin garantías"],
-                ["Relación garantía / préstamo", qGuarVal ? `${(qGuarVal / q.credit.principalCents).toFixed(2)}×` : "—"],
+                ["Aforo (garantía ÷ préstamo)", qGuarVal && q.pendingTotal ? `${(qGuarVal / q.pendingTotal).toFixed(2)}×` : "—"],
               ]}
             />
-            <Notice>Relación ilustrativa = valor de garantías ÷ monto original. Definición de aforo por validar con Apsara.</Notice>
+            <Notice>Aforo = valor de las garantías contra el préstamo (saldo total), como se mostró en la reunión. Cifras ficticias.</Notice>
           </div>
         )}
       </Drawer>

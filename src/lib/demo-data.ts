@@ -305,7 +305,7 @@ function buildGuarantees(credits: Credit[]): Guarantee[] {
     documentRef: type === "Inmueble" ? `ESC-D${300 + i}` : type === "Vehículo" ? `FAC-D${500 + i}` : `DOC-D${700 + i}`,
     status,
     risk,
-    notes: "Valor de referencia ficticio. Definición de aforo por validar.",
+    notes: "Valor de referencia ficticio. Aforo = valor de la garantía contra el préstamo.",
   }));
 }
 

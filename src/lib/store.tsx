@@ -129,6 +129,7 @@ function makeActions(set: (fn: (s: DemoState) => DemoState) => void, get: () => 
       guarantees: Omit<Guarantee, "id" | "key" | "creditId">[];
       extras: ExtraConcept[];
       gpsCents?: number;
+      cashDisbursement?: boolean;
     }): string {
       let id = "";
       set((s0) => {
@@ -162,6 +163,10 @@ function makeActions(set: (fn: (s: DemoState) => DemoState) => void, get: () => 
           guarantees: [...s.guarantees, ...guarantees],
           guarantors: input.guarantor ? [...s.guarantors, { ...input.guarantor, id: `av-${id}`, creditId: id }] : s.guarantors,
         };
+        if (credit.channel === "efectivo" && input.cashDisbursement) {
+          const client = s.clients.find((c) => c.id === credit.clientId);
+          s = addCash(s, { date: credit.startDate, time: "17:00", direction: "salida", origin: "Desembolso", concept: `Desembolso ${key}`, party: client?.name ?? "", reference: key, sourceType: "credit", sourceId: id, amountCents: credit.principalCents, operator: "Operador demo" });
+        }
         return audit(s, { actor: "Operador Demo", module: "Créditos", action: "Alta de crédito (demo)", folio: key, detail: `${credit.channel === "efectivo" ? "Efectivo" : "Transferencia"} · plantilla demo`, result: "Simulación" });
       });
       return id;

@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Banknote, Calculator, Landmark, Scale, Wallet } from "lucide-react";
+import { Download, ArrowDownLeft, ArrowUpRight, Banknote, Calculator, Landmark, Scale, Wallet } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { Drawer } from "@/components/overlay";
-import { Badge, Card, DefList, EmptyState, KpiCard, LinkButton, Money, Notice, PageHeader, Segmented } from "@/components/ui";
+import { Badge, Button, Card, DefList, EmptyState, KpiCard, LinkButton, Money, Notice, PageHeader, Segmented } from "@/components/ui";
 import { addDays, CUTOFF, CUTOFF_LABEL, fdate, money } from "@/lib/format";
 import { cashBalanceAt, cashWithRunning } from "@/lib/selectors";
 import { CASH_HISTORY_START } from "@/lib/demo-data";
 import { useDemo } from "@/lib/store";
 import type { CashMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
+import { exportCsv } from "@/lib/export";
+import { useToast } from "@/components/overlay";
 
 type Row = CashMovement & { after: number };
 
@@ -20,6 +22,7 @@ export default function CajaPage() {
   const { state, prefs } = useDemo();
   const [f, setF] = useQueryState({ rango: "hoy", tipo: "", origen: "", q: "", desde: "", hasta: "" });
   const [sel, setSel] = useState<Row | null>(null);
+  const toast = useToast();
 
   const range = useMemo(() => {
     if (f.rango === "hoy") return { from: CUTOFF, to: CUTOFF, label: CUTOFF_LABEL };
@@ -64,7 +67,20 @@ export default function CajaPage() {
             <Badge tone="neutral">Corte {CUTOFF_LABEL}</Badge>
           </>
         }
-        actions={<LinkButton href="/caja/corte" variant="primary" icon={Calculator}>Corte diario</LinkButton>}
+        actions={
+          <>
+            <Button
+              icon={Download}
+              onClick={() => {
+                exportCsv(`caja-${range.from}-a-${range.to}-demo`, ["Folio", "Fecha", "Hora", "Tipo", "Origen", "Concepto", "Cliente / inversionista", "Referencia", "Importe", "Saldo posterior"], inRange.map((r) => [r.folio, r.date, r.time, r.direction, r.origin, r.concept, r.party, r.reference, (r.amountCents / 100).toFixed(2), (r.after / 100).toFixed(2)]));
+                toast({ title: "Respaldo del periodo exportado", body: "Los movimientos siguen en el historial; ya no es necesario borrarlos cada mes." });
+              }}
+            >
+              Exportar periodo (respaldo)
+            </Button>
+            <LinkButton href="/caja/corte" variant="primary" icon={Calculator}>Corte diario</LinkButton>
+          </>
+        }
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented
@@ -92,8 +108,13 @@ export default function CajaPage() {
         <KpiCard label="Saldo inicial del periodo" value={money(opening)} sub={`Al cierre del ${fdate(addDays(range.from, -1))}`} icon={Wallet} tone="info" />
         <KpiCard label="Entradas" value={money(inC)} sub={`${inRange.filter((r) => r.direction === "entrada").length} movimientos`} icon={ArrowDownLeft} tone="ok" />
         <KpiCard label="Salidas" value={money(outC)} sub={`${inRange.filter((r) => r.direction === "salida").length} movimientos`} icon={ArrowUpRight} tone="warn" />
-        <KpiCard label="Saldo final" value={money(closing)} sub="Inicial + entradas − salidas" icon={Scale} tone="ok" />
+        <KpiCard label="Saldo final" value={money(closing)} sub="Inicial + entradas − salidas · al instante, sin botón de cálculo" icon={Scale} tone="ok" />
       </div>
+      {closing < 0 && (
+        <Notice tone="warn" className="mb-4">
+          El saldo de caja del periodo es negativo por un desembolso simulado en efectivo. En la operación real se registraría un fondeo de caja.
+        </Notice>
+      )}
       <Card className="p-4">
         <FilterBar className="mb-4">
           <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Folio, concepto, cliente o referencia…" />
