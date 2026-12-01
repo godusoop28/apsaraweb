@@ -8,10 +8,11 @@ import { Badge, Button, Card, Notice, PageHeader, SelectField, StatusBadge, Text
 import { ROLES_LIST } from "@/lib/demo-data";
 import { fdate } from "@/lib/format";
 import { useDemo } from "@/lib/store";
-import type { DemoUser, Role } from "@/lib/types";
+import type { CompanyId, DemoUser, Role } from "@/lib/types";
+import { CompanyBadge } from "@/components/company";
 
 export default function UsuariosPage() {
-  const { state, actions } = useDemo();
+  const { fullState: state, actions } = useDemo();
   const toast = useToast();
   const [edit, setEdit] = useState<Partial<DemoUser> | null>(null);
   const [tried, setTried] = useState(false);
@@ -20,7 +21,7 @@ export default function UsuariosPage() {
   const save = () => {
     setTried(true);
     if (!edit?.name || !edit.username || !edit.email?.endsWith("@example.com")) return;
-    actions.upsertUser({ id: edit.id, name: edit.name, username: edit.username, email: edit.email, role: (edit.role ?? "Consulta/Dirección") as Role, status: edit.status ?? "Activo" });
+    actions.upsertUser({ id: edit.id, name: edit.name, username: edit.username, email: edit.email, role: (edit.role ?? "Consulta") as Role, status: edit.status ?? "Activo", companies: edit.companies ?? ["apsara"], consolidatedAccess: edit.consolidatedAccess ?? false });
     toast({ title: "Simulación completada", body: "Usuario guardado en la demostración (sin contraseñas)." });
     setEdit(null);
     setTried(false);
@@ -30,10 +31,10 @@ export default function UsuariosPage() {
     <div className="anim-fade">
       <PageHeader
         title="Usuarios"
-        subtitle="Administración de usuarios de ejemplo"
+        subtitle="Usuarios ficticios con empresas asignadas · sin contraseñas"
         meta={<Badge tone="warn">Roles de ejemplo por validar</Badge>}
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => setEdit({ role: "Operación", status: "Activo", email: "@example.com" })}>
+          <Button variant="primary" icon={Plus} onClick={() => setEdit({ role: "Cobranza", status: "Activo", email: "@example.com", companies: ["apsara"], consolidatedAccess: false })}>
             Nuevo usuario
           </Button>
         }
@@ -49,6 +50,8 @@ export default function UsuariosPage() {
               { key: "u", header: "Usuario", render: (u) => <span className="font-semibold">{u.username}</span> },
               { key: "n", header: "Nombre", render: (u) => u.name },
               { key: "r", header: "Rol", render: (u) => <Badge tone="info">{u.role}</Badge> },
+              { key: "emp", header: "Empresas", render: (u) => <span className="flex gap-1">{u.companies.map((c) => <CompanyBadge key={c} id={c} />)}</span> },
+              { key: "con", header: "Consolidado", render: (u) => (u.consolidatedAccess ? <Badge tone="neutral">Consulta</Badge> : "—") },
               { key: "e", header: "Correo", render: (u) => <span className="text-ink-2">{u.email}</span> },
               { key: "s", header: "Estado", render: (u) => <StatusBadge status={u.status} /> },
               { key: "c", header: "Alta", render: (u) => fdate(u.createdAt) },
@@ -69,7 +72,7 @@ export default function UsuariosPage() {
             {Object.entries(state.permissions[viewRole]).map(([mod, p]) => (
               <li key={mod} className="flex items-center justify-between rounded-lg bg-canvas px-3 py-1.5">
                 <span>{mod}</span>
-                <span className="text-muted">{p.ver ? [p.crear && "crear", p.editar && "editar", p.exportar && "exportar", p.configurar && "configurar"].filter(Boolean).join(" · ") || "solo ver" : "sin acceso"}</span>
+                <span className="text-right text-muted">{p.consultar ? [p.crear && "crear", p.editar && "editar", p.registrar && "registrar", p.autorizar && "autorizar", p.cancelar && "cancelar", p.exportar && "exportar", p.administrar && "administrar"].filter(Boolean).join(" · ") || "sólo consultar" : "sin acceso"}</span>
               </li>
             ))}
           </ul>
@@ -103,7 +106,20 @@ export default function UsuariosPage() {
               <option>Activo</option>
               <option>Suspendido</option>
             </SelectField>
-            <Notice>Roles de ejemplo por validar; no representan los roles vigentes de Apsara.</Notice>
+            <fieldset className="flex flex-wrap gap-3 text-[13px]">
+              <legend className="mb-1 text-[12.5px] font-medium text-ink-2">Empresas que puede operar</legend>
+              {(["apsara", "ashir"] as CompanyId[]).map((c) => (
+                <label key={c} className="flex items-center gap-1.5">
+                  <input type="checkbox" className="h-4 w-4 accent-[#087F65]" checked={(edit.companies ?? []).includes(c)} onChange={(e) => setEdit({ ...edit, companies: e.target.checked ? [...(edit.companies ?? []), c] : (edit.companies ?? []).filter((x) => x !== c) })} />
+                  <CompanyBadge id={c} />
+                </label>
+              ))}
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" className="h-4 w-4 accent-[#087F65]" checked={!!edit.consolidatedAccess} onChange={(e) => setEdit({ ...edit, consolidatedAccess: e.target.checked })} />
+                Consulta consolidada
+              </label>
+            </fieldset>
+            <Notice>Roles propuestos, no perfiles definitivos confirmados. No se usan contraseñas heredadas ni datos de personal real.</Notice>
           </div>
         )}
       </Drawer>

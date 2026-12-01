@@ -18,12 +18,13 @@ import { useQueryState } from "@/lib/use-query-state";
 
 export default function ReportPage() {
   const { tipo } = useParams<{ tipo: string }>();
-  const { state, prefs } = useDemo();
+  const { state, prefs, fullState, company } = useDemo();
+  const companyLabel = tipo === "comparativo" ? "APSARA y ASHIR (comparativo)" : company ? company.shortName : "Consolidado APSARA + ASHIR";
   const toast = useToast();
   const def = REPORTS.find((r) => r.slug === tipo);
   const [f, setF, clear] = useQueryState({ desde: "2026-06-01", hasta: CUTOFF, contexto: "", estatus: "", agrupar: "mes", anio: "2026" });
   const ctx = (f.contexto || prefs.context) as ContextFilter;
-  const result = useMemo(() => (def ? runReport(state, def.slug, { from: def.usesDates ? f.desde : "", to: def.usesDates ? f.hasta : "", ctx, status: f.estatus }) : null), [state, def, f.desde, f.hasta, ctx, f.estatus]);
+  const result = useMemo(() => (def ? runReport(state, def.slug, { from: def.usesDates ? f.desde : "", to: def.usesDates ? f.hasta : "", ctx, status: f.estatus, full: fullState }) : null), [state, fullState, def, f.desde, f.hasta, ctx, f.estatus]);
 
   if (!def || !result)
     return (
@@ -47,7 +48,7 @@ export default function ReportPage() {
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <MiniSelect label="Año" value={f.anio} onChange={(v) => setF({ anio: v })} options={[{ value: "2025", label: "2025" }, { value: "2026", label: "2026" }, { value: "2027", label: "2027" }]} />
-            <MiniSelect label="Contexto" value={f.contexto} onChange={(v) => setF({ contexto: v })} options={[{ value: "", label: "Global" }, { value: "todas", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
+            <MiniSelect label="Forma de pago" value={f.contexto} onChange={(v) => setF({ contexto: v })} options={[{ value: "", label: "Filtro global" }, { value: "todas", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
           </div>
         </div>
         <InterestMatrix state={state} year={f.anio} ctx={ctx} />
@@ -62,7 +63,7 @@ export default function ReportPage() {
   }
 
   const doExport = () => {
-    exportCsv(`reporte-${def.slug}-demo-${CUTOFF}`, result.headers.map((h) => h.label), result.rows.map((r) => r.csv));
+    exportCsv(`reporte-${def.slug}-${prefs.company}-${CUTOFF}`, ["Empresa (contexto)", ...result.headers.map((h) => h.label)], result.rows.map((r) => [companyLabel, ...r.csv]));
     toast({ title: "Exportación generada", body: `Archivo CSV (UTF-8, compatible con Excel) con ${result.count} filas ficticias.` });
   };
 
@@ -90,7 +91,7 @@ export default function ReportPage() {
       <Card className="no-print mb-4 p-4">
         <FilterBar>
           {def.usesDates && <DateRange label="Periodo" from={f.desde} to={f.hasta} onChange={(a, b) => setF({ desde: a, hasta: b })} />}
-          <MiniSelect label="Contexto" value={f.contexto} onChange={(v) => setF({ contexto: v })} options={[{ value: "", label: `Global (${prefs.context === "todas" ? "Todas" : prefs.context})` }, { value: "todas", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
+          <MiniSelect label="Forma de pago" value={f.contexto} onChange={(v) => setF({ contexto: v })} options={[{ value: "", label: `Filtro global (${prefs.context === "todas" ? "Todas" : prefs.context})` }, { value: "todas", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
           {def.usesStatus && <MiniSelect label="Estatus" value={f.estatus} onChange={(v) => setF({ estatus: v })} options={[{ value: "", label: "Todos" }, ...def.usesStatus.map((s) => ({ value: s, label: s }))]} />}
           <div className="flex flex-col gap-1">
             <span className="text-[11.5px] font-medium text-muted">Agrupación</span>
@@ -109,7 +110,7 @@ export default function ReportPage() {
             <div>
               <p className="font-serif text-[20px] font-semibold">{def.title}</p>
               <p className="text-[12.5px] text-muted">
-                {def.usesDates ? `${fdate(f.desde)} – ${fdate(f.hasta)}` : `Al ${CUTOFF_LABEL}`} · Contexto: {ctx === "todas" ? "Todas las operaciones" : ctx === "efectivo" ? "Efectivo" : "Transferencia"}
+                Empresa: <b className="text-ink">{companyLabel}</b> · Fecha de corte {CUTOFF_LABEL} · {def.usesDates ? `Rango ${fdate(f.desde)} – ${fdate(f.hasta)}` : "Sin rango de fechas"} · Forma de pago: {ctx === "todas" ? "Todas" : ctx === "efectivo" ? "Efectivo" : "Transferencia"}{def.usesStatus && f.estatus ? ` · Estatus: ${f.estatus}` : ""}
               </p>
             </div>
           </div>
@@ -126,7 +127,7 @@ export default function ReportPage() {
         </div>
         <p className="mt-2 text-[11.5px] text-muted">{def.sums}. Datos ficticios de demostración.</p>
         {result.count === 0 ? (
-          <EmptyState title="Sin datos para estos filtros" description="Amplía el periodo o cambia el contexto." action={<Button size="sm" onClick={clear}>Restablecer filtros</Button>} />
+          <EmptyState title="Sin datos para estos filtros" description={def.needsCash && company && !company.cashEnabled ? `${company.shortName} no tiene caja física habilitada.` : "Amplía el periodo o cambia la forma de pago o la empresa."} action={<Button size="sm" onClick={clear}>Restablecer filtros</Button>} />
         ) : (
           <div className="mt-4 overflow-x-auto rounded-lg border border-line">
             <table className="w-full text-[12.5px]">
@@ -160,12 +161,23 @@ export default function ReportPage() {
                   ))}
                 </tbody>
               ))}
+              {result.foot && (
+                <tfoot>
+                  <tr className="border-t-2 border-line bg-[#eef3f2] font-semibold">
+                    {result.foot.map((c, j) => (
+                      <td key={j} className={cn("whitespace-nowrap px-3 py-2", result.headers[j]?.align === "right" && "tnum text-right")}>
+                        {c}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         )}
         <div className="mt-4 flex items-center justify-between text-[11px] text-muted">
           <span>Generado en el entorno de demostración · corte {CUTOFF_LABEL}</span>
-          <Badge tone="warn">Sin validez operativa</Badge>
+          <Badge tone="warn">Demostración · sin validez operativa</Badge>
         </div>
       </Card>
     </div>

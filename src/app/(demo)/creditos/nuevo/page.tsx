@@ -9,6 +9,7 @@ import { InstallmentsTable } from "@/features/credits/installments-table";
 import { addMonths, centsToInput, CUTOFF, cn, fdate, money, parseMoney } from "@/lib/format";
 import { buildSchedule, MODE_LABEL } from "@/lib/schedule";
 import { useDemo } from "@/lib/store";
+import { useQueryState } from "@/lib/use-query-state";
 import type { Channel, ExtraConcept, GuaranteeType, PlanMode } from "@/lib/types";
 
 const STEPS = ["Cliente y operación", "Condiciones", "Aval, garantías y conceptos", "Cuotas y revisión"];
@@ -71,7 +72,9 @@ const EMPTY: Draft = {
 };
 
 export default function NuevoCreditoPage() {
-  const { state, actions } = useDemo();
+  const { state, actions, company } = useDemo();
+  const companyId = company?.id ?? "apsara";
+  const cashAllowed = !!company?.cashEnabled;
   const router = useRouter();
   const toast = useToast();
   const [step, setStep] = useState(0);
@@ -79,13 +82,22 @@ export default function NuevoCreditoPage() {
   const [tried, setTried] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [qp] = useQueryState({ cliente: "" });
+  useEffect(() => {
+    if (qp.cliente && state.clients.some((c) => c.id === qp.cliente)) setD((x) => ({ ...x, clientMode: "existente", clientId: qp.cliente }));
+  }, [qp.cliente, state.clients]);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw) setD({ ...EMPTY, ...(JSON.parse(raw) as Partial<Draft>) });
+      const base = { ...EMPTY, channel: (company?.defaultPaymentMethod ?? "efectivo") as Channel };
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Draft> & { companyId?: string };
+        // Un borrador de otra empresa no se carga: evita mezclar clientes entre empresas.
+        setD(parsed.companyId === company?.id ? { ...base, ...parsed } : base);
+      } else setD(base);
     } catch {}
-  }, []);
+  }, [company?.id, company?.defaultPaymentMethod]);
 
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const principal = parseMoney(d.amount);
@@ -107,8 +119,8 @@ export default function NuevoCreditoPage() {
   }, [step, d, principal]);
 
   const preview = useMemo(
-    () => buildSchedule({ creditId: "nuevo", mode: d.mode, principalCents: principal, term, rate: { value: Number(d.rate) || 0, period: d.ratePeriod }, startDate: d.start, gps: parseMoney(d.gps) ? { label: "GPS (ejemplo)", cents: parseMoney(d.gps) } : undefined }),
-    [d.mode, principal, term, d.rate, d.ratePeriod, d.start, d.gps],
+    () => buildSchedule({ creditId: "nuevo", companyId, mode: d.mode, principalCents: principal, term, rate: { value: Number(d.rate) || 0, period: d.ratePeriod }, startDate: d.start, gps: parseMoney(d.gps) ? { label: "GPS (ejemplo)", cents: parseMoney(d.gps) } : undefined }),
+    [companyId, d.mode, principal, term, d.rate, d.ratePeriod, d.start, d.gps],
   );
 
   const next = () => {
@@ -120,7 +132,7 @@ export default function NuevoCreditoPage() {
 
   const saveDraft = () => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, companyId }));
     } catch {}
     toast({ title: "Borrador guardado", body: "Se guardó localmente en este navegador.", tone: "info" });
   };
@@ -165,7 +177,7 @@ export default function NuevoCreditoPage() {
         .map((g) => ({ type: g.type, description: g.description, identifier: "Por capturar", valueCents: parseMoney(g.value), appraisalDate: CUTOFF, documentRef: g.ref || "—", status: "En revisión" as const, risk: "Medio" as const, notes: "Alta desde la demostración." })),
       extras: d.extras,
       gpsCents: parseMoney(d.gps) || undefined,
-      cashDisbursement: d.channel === "efectivo" && d.cashOut,
+      cashDisbursement: d.channel === "efectivo" && d.cashOut && cashAllowed,
     });
     try {
       localStorage.removeItem(DRAFT_KEY);
@@ -222,10 +234,10 @@ export default function NuevoCreditoPage() {
               )}
               {err("clientId") && <p className="text-[12px] text-bad">{err("clientId")}</p>}
               <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Contexto de operación">
-                  <Segmented label="Contexto" value={d.channel} onChange={(v) => set({ channel: v })} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
+                <Field label="Forma de pago del desembolso">
+                  <Segmented label="Forma de pago" value={d.channel} onChange={(v) => set({ channel: v })} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
                 </Field>
-                {d.channel === "efectivo" && (
+                {d.channel === "efectivo" && cashAllowed && (
                   <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-ink-2 sm:col-span-3">
                     <input type="checkbox" checked={d.cashOut} onChange={(e) => set({ cashOut: e.target.checked })} className="h-4 w-4 accent-[#087F65]" />
                     Registrar el desembolso como salida de caja (crédito otorgado en efectivo)
@@ -322,7 +334,7 @@ export default function NuevoCreditoPage() {
                 <TextField label="Cargo GPS (ejemplo)" inputMode="decimal" value={d.gps} onChange={(e) => set({ gps: e.target.value })} hint="Se agrega como concepto al plan." />
                 <SelectField label="Promotor (informativo)" value={d.promoterId} onChange={(e) => set({ promoterId: e.target.value })} hint="No calcula comisiones.">
                   <option value="">Sin promotor</option>
-                  {state.promoters.map((p) => (
+                  {state.promoters.filter((p) => p.scope === "Créditos").map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -388,7 +400,8 @@ export default function NuevoCreditoPage() {
           <dl className="mt-3 space-y-2.5 text-[13px]">
             {[
               ["Cliente", clientLabel],
-              ["Contexto", d.channel === "efectivo" ? "Efectivo" : "Transferencia"],
+              ["Empresa", company?.shortName ?? "—"],
+              ["Forma de pago", d.channel === "efectivo" ? "Efectivo" : "Transferencia"],
               ["Modalidad", MODE_LABEL[d.mode]],
               ["Monto", money(principal)],
               ["Plazo", `${term} meses`],
@@ -410,7 +423,7 @@ export default function NuevoCreditoPage() {
 
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Guardar crédito de demostración" confirmLabel="Guardar simulación" onConfirm={finish}>
         Se creará el crédito para <b>{clientLabel}</b> por <b>{money(principal)}</b> como plantilla demo en este navegador. No se realizará ninguna operación real.
-        <span className="mt-2 block text-[12px] text-muted">{centsToInput(principal) !== "0.00" && `Desembolso ${d.channel === "efectivo" ? (d.cashOut ? "en efectivo: se registrará una salida en la caja demo" : "en efectivo sin movimiento de caja") : "por transferencia (no afecta caja física)"}.`}</span>
+        <span className="mt-2 block text-[12px] text-muted">{centsToInput(principal) !== "0.00" && `Desembolso ${d.channel === "efectivo" ? (d.cashOut ? "en efectivo: se registrará una salida en la caja de la empresa" : "en efectivo sin movimiento de caja") : "por transferencia (no afecta caja física)"}.`}</span>
       </ConfirmDialog>
     </div>
   );

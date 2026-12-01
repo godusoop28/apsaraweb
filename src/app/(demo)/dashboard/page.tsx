@@ -1,294 +1,300 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, CalendarClock, CalendarDays, ChartPie, Layers, PiggyBank, TrendingUp, Wallet } from "lucide-react";
-import { Bars, DonutChart, TrendArea } from "@/components/charts";
-import { Badge, ChannelBadge, DemoChip, EmptyState, Input, KpiCard, Money, PageHeader, Segmented, SectionCard, Button } from "@/components/ui";
-import { addDays, addMonths, CUTOFF, CUTOFF_LABEL, diffDays, fdate, integer, money, moneyShort, monthShort, pct } from "@/lib/format";
-import { unifiedMovements } from "@/lib/movements";
-import { balanceOf, collectionTotal, matchContext, portfolioAt, summarizeAll, summarizeInvestment } from "@/lib/selectors";
+import { ArrowLeftRight, BarChart3, CalendarClock, CalendarDays, ChartPie, Coins, PiggyBank, TrendingUp, Activity, Building2 } from "lucide-react";
+import { Bars, DonutChart, PairBars, TrendArea } from "@/components/charts";
+import { COMPANY_COLOR, CompanyBadge } from "@/components/company";
+import { Badge, DemoChip, EmptyState, Input, PageHeader, SectionCard, Segmented, StatusBadge } from "@/components/ui";
+import { addDays, addMonths, CUTOFF, CUTOFF_LABEL, cn, diffDays, fdate, money, moneyShort, monthShort, pct } from "@/lib/format";
+import { financialMovements } from "@/lib/movements";
+import { MODE_SHORT } from "@/lib/schedule";
+import { balanceOf, cashBalanceAt, collectionBreakdown, investmentSchedule, isVoid, matchContext, portfolioAt, scopeState, summarizeAll, summarizeInvestment } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
+import type { CompanyId, DemoState } from "@/lib/types";
 
 type Period = "mes" | "6m" | "custom";
 
+/** Indicador con definición explícita y enlace al módulo/reporte. */
+function Kpi({ label, value, def, href, tone }: { label: string; value: string; def: string; href: string; tone?: "bad" | "ok" | "warn" }) {
+  return (
+    <Link href={href} title={def} className={cn("group block rounded-xl border bg-white px-3 py-2.5 transition-shadow hover:shadow-[var(--shadow-pop)]", tone === "bad" ? "border-bad/25" : "border-line")}>
+      <p className="truncate text-[11.5px] font-medium text-ink-2">{label}</p>
+      <p className={cn("tnum mt-0.5 truncate text-[17px] font-semibold leading-tight", tone === "bad" ? "text-bad" : tone === "ok" ? "text-ok" : "text-ink")}>{value}</p>
+      <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-muted">{def}</p>
+    </Link>
+  );
+}
+
+function metrics(s: DemoState, ctx: "todas" | "efectivo" | "transferencia", from: string, to: string) {
+  const sums = summarizeAll(s).filter((x) => matchContext(ctx, x.credit.channel));
+  const active = sums.filter((x) => x.status !== "Liquidado");
+  const cols = s.collections.filter((c) => !isVoid(c.status) && c.paidAt >= from && c.paidAt <= to && matchContext(ctx, c.method));
+  const invs = s.investments.filter((i) => matchContext(ctx, i.channel)).map((i) => summarizeInvestment(i, s.investmentMovements));
+  const fm = financialMovements(s).filter((m) => m.date >= from && m.date <= to && matchContext(ctx, m.method));
+  return {
+    sums,
+    active,
+    cols,
+    invs,
+    placed: sums.reduce((a, x) => a + x.credit.principalCents, 0),
+    vigente: active.filter((x) => x.status === "Activo").reduce((a, x) => a + x.capitalBalance, 0),
+    capital: active.reduce((a, x) => a + x.capitalBalance, 0),
+    vencida: active.reduce((a, x) => a + x.overdue, 0),
+    intPend: active.reduce((a, x) => a + x.interestPending, 0),
+    morPend: active.reduce((a, x) => a + x.lateFee, 0),
+    invRecv: s.investmentMovements.filter((m) => m.type === "Aportación" && !isVoid(m.status) && matchContext(ctx, m.method)).reduce((a, m) => a + m.amountCents, 0),
+    invCap: invs.reduce((a, x) => a + x.capital, 0),
+    rendPend: invs.reduce((a, x) => a + x.yieldsPending, 0),
+    colTotal: cols.reduce((a, c) => a + collectionBreakdown(c, s.installments).total, 0),
+    capRec: cols.reduce((a, c) => a + collectionBreakdown(c, s.installments).capital, 0),
+    inC: fm.reduce((a, m) => a + m.inCents, 0),
+    outC: fm.reduce((a, m) => a + m.outCents, 0),
+  };
+}
+
 export default function DashboardPage() {
-  const { state, prefs } = useDemo();
-  const router = useRouter();
+  const { state, fullState, prefs, company } = useDemo();
   const ctx = prefs.context;
+  const consolidated = prefs.company === "consolidado";
   const [period, setPeriod] = useState<Period>("mes");
   const [custom, setCustom] = useState({ from: "2026-11-01", to: CUTOFF });
-
   const range = period === "mes" ? { from: "2026-11-01", to: CUTOFF } : period === "6m" ? { from: "2026-06-01", to: CUTOFF } : custom;
   const periodLabel = period === "mes" ? "noviembre 2026" : period === "6m" ? "jun – nov 2026" : `${fdate(range.from)} – ${fdate(range.to)}`;
-  const ctxLabel = ctx === "todas" ? "Todas las operaciones" : ctx === "efectivo" ? "Solo efectivo" : "Solo transferencia";
 
-  const data = useMemo(() => {
-    const sums = summarizeAll(state).filter((s) => matchContext(ctx, s.credit.channel));
-    const active = sums.filter((s) => s.status !== "Liquidado");
-    const mora = sums.filter((s) => s.status === "En mora");
-    const capital = active.reduce((x, s) => x + s.capitalBalance, 0);
-    const alCorriente = active.filter((s) => s.status === "Activo").reduce((x, s) => x + s.capitalBalance, 0);
-    const capVencido = mora.reduce((x, s) => x + s.rows.filter((r) => r.kind === "capital" && r.dueDate < CUTOFF).reduce((y, r) => y + balanceOf(r), 0), 0);
-    const moraNoVencido = mora.reduce((x, s) => x + s.capitalBalance, 0) - capVencido;
+  const m = useMemo(() => metrics(state, ctx, range.from, range.to), [state, ctx, range.from, range.to]);
+  const perCompany = useMemo(() => (consolidated ? (["apsara", "ashir"] as CompanyId[]).map((cid) => ({ cid, m: metrics(scopeState(fullState, cid), ctx, range.from, range.to) })) : []), [consolidated, fullState, ctx, range.from, range.to]);
 
-    const cols = state.collections.filter((c) => c.paidAt >= range.from && c.paidAt <= range.to && matchContext(ctx, c.method) && c.status !== "Cancelado (demo)");
-    const colTotal = cols.reduce((x, c) => x + collectionTotal(c), 0);
-
-    const invs = state.investments.filter((i) => matchContext(ctx, i.channel)).map((i) => summarizeInvestment(i, state.investmentMovements)).filter((i) => i.status === "Vigente");
-
-    const months = Array.from({ length: 6 }, (_, k) => {
-      const mStart = addMonths("2026-06-01", k);
-      const end = k === 5 ? CUTOFF : addDays(addMonths(mStart, 1), -1);
-      return { label: monthShort(mStart.slice(0, 7)), full: k === 5 ? `Al ${CUTOFF_LABEL}` : `Cierre ${fdate(end)}`, value: portfolioAt(state, end, ctx) };
+  const charts = useMemo(() => {
+    const months = Array.from({ length: 6 }, (_, k) => addMonths("2026-06-01", k));
+    const end = (k: number, mStart: string) => (k === 5 ? CUTOFF : addDays(addMonths(mStart, 1), -1));
+    const trend = months.map((ms, k) => ({ label: monthShort(ms.slice(0, 7)), full: k === 5 ? `Al ${CUTOFF_LABEL}` : `Cierre ${fdate(end(k, ms))}`, value: portfolioAt(state, end(k, ms), ctx) }));
+    const allCols = state.collections.filter((c) => !isVoid(c.status) && matchContext(ctx, c.method));
+    const cobranza = months.map((ms) => {
+      const ym = ms.slice(0, 7);
+      const xs = allCols.filter((c) => c.paidAt.startsWith(ym));
+      return { label: monthShort(ym), full: `${monthShort(ym)} ${ym.slice(0, 4)}`, a: xs.reduce((a, c) => a + collectionBreakdown(c, state.installments).total, 0), b: xs.reduce((a, c) => a + collectionBreakdown(c, state.installments).capital, 0) };
     });
-
-    const upcoming = new Map<string, { creditId: string; date: string; amount: number }>();
+    const invMonthly = months.map((ms) => {
+      const ym = ms.slice(0, 7);
+      return { label: monthShort(ym), full: `${monthShort(ym)} ${ym.slice(0, 4)}`, value: state.investmentMovements.filter((x) => x.type === "Aportación" && !isVoid(x.status) && x.paidAt.startsWith(ym) && matchContext(ctx, x.method)).reduce((a, x) => a + x.amountCents, 0) };
+    });
+    const fm = financialMovements(state).filter((x) => matchContext(ctx, x.method) && x.entity !== "Caja");
+    const flows = months.map((ms) => {
+      const ym = ms.slice(0, 7);
+      const xs = fm.filter((x) => x.date.startsWith(ym));
+      return { label: monthShort(ym), full: `${monthShort(ym)} ${ym.slice(0, 4)}`, a: xs.reduce((a, x) => a + x.inCents, 0), b: xs.reduce((a, x) => a + x.outCents, 0) };
+    });
+    const dist = (["capital_total", "saldos_insolutos", "pago_fijo"] as const).map((mo, i) => ({ name: MODE_SHORT[mo], value: m.active.filter((x) => x.credit.mode === mo).reduce((a, x) => a + x.capitalBalance, 0), color: ["#087F65", "#2F5D8A", "#C9A76D"][i] }));
+    // Próximos vencimientos (créditos + rendimientos) 14 días
+    const up: { key: string; date: string; label: string; sub: string; amount: number; href: string; kind: "Crédito" | "Inversión"; cid: CompanyId }[] = [];
+    const grouped = new Map<string, number>();
     for (const r of state.installments) {
-      if (balanceOf(r) <= 0 || r.dueDate < CUTOFF || diffDays(r.dueDate, CUTOFF) > 7) continue;
-      const cr = state.credits.find((c) => c.id === r.creditId)!;
-      if (!matchContext(ctx, cr.channel)) continue;
+      if (balanceOf(r) <= 0 || r.dueDate < CUTOFF || diffDays(r.dueDate, CUTOFF) > 14) continue;
       const k = `${r.creditId}|${r.dueDate}`;
-      const cur = upcoming.get(k) ?? { creditId: r.creditId, date: r.dueDate, amount: 0 };
-      cur.amount += balanceOf(r);
-      upcoming.set(k, cur);
+      grouped.set(k, (grouped.get(k) ?? 0) + balanceOf(r));
     }
-    const upcomingList = Array.from(upcoming.values()).sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
-
-    const days = diffDays(range.to, range.from);
-    const byMonth = days > 45;
-    const buckets = new Map<string, number>();
-    if (!byMonth) for (let d = range.from; d <= range.to; d = addDays(d, 1)) buckets.set(d, 0);
-    else for (let mm = range.from.slice(0, 7) + "-01"; mm <= range.to; mm = addMonths(mm, 1)) buckets.set(mm.slice(0, 7), 0);
-    for (const c of cols) {
-      const k = byMonth ? c.paidAt.slice(0, 7) : c.paidAt;
-      buckets.set(k, (buckets.get(k) ?? 0) + collectionTotal(c));
+    for (const [k, amount] of grouped) {
+      const [cid, date] = k.split("|");
+      const cr = state.credits.find((c) => c.id === cid)!;
+      if (!matchContext(ctx, cr.channel)) continue;
+      up.push({ key: k, date, label: cr.key, sub: state.clients.find((c) => c.id === cr.clientId)!.name, amount, href: `/creditos/${cid}?tab=cuotas`, kind: "Crédito", cid: cr.companyId });
     }
-    const bars = Array.from(buckets.entries()).map(([k, v]) => ({ label: byMonth ? monthShort(k) : String(Number(k.slice(8))), full: byMonth ? monthShort(k) + " " + k.slice(0, 4) : fdate(k), value: v }));
+    for (const inv of state.investments) {
+      for (const r of investmentSchedule(inv, state.investmentMovements)) if (!r.paid && r.date >= CUTOFF && diffDays(r.date, CUTOFF) <= 14) up.push({ key: `${inv.id}-${r.n}`, date: r.date, label: inv.key, sub: state.investors.find((x) => x.id === inv.investorId)!.name, amount: r.amount, href: `/inversiones/${inv.id}?tab=cuotas`, kind: "Inversión", cid: inv.companyId });
+    }
+    up.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+    return { trend, cobranza, invMonthly, flows, dist, up };
+  }, [state, ctx, m.active]);
 
-    return {
-      activeCount: active.length,
-      capital,
-      moraCount: mora.length,
-      overdue: mora.reduce((x, s) => x + s.overdue, 0),
-      colTotal,
-      colCount: cols.length,
-      invCapital: invs.reduce((x, i) => x + i.capital, 0),
-      invCount: invs.length,
-      donut: [
-        { name: "Al corriente", value: alCorriente, color: "#087F65" },
-        { name: "En mora · capital no vencido", value: Math.max(0, moraNoVencido), color: "#E0A93B" },
-        { name: "Capital vencido", value: capVencido, color: "#B83A3F" },
-      ],
-      months,
-      upcoming: upcomingList,
-      bars,
-      byMonth,
-      movements: unifiedMovements(state, ctx, range.from, range.to),
-    };
-  }, [state, ctx, range.from, range.to]);
-
-  const growth = data.months[0].value ? ((data.months[5].value - data.months[0].value) / data.months[0].value) * 100 : 0;
-  const donutTotal = data.donut.reduce((x, d) => x + d.value, 0);
-  const clientName = (creditId: string) => state.clients.find((c) => c.id === state.credits.find((x) => x.id === creditId)!.clientId)!.name;
+  const recent = useMemo(() => state.audit.filter((e) => e.result !== "Consulta").slice(0, 7), [state.audit]);
+  const distTotal = charts.dist.reduce((a, d) => a + d.value, 0);
+  const cash = company?.cashEnabled ? cashBalanceAt(state, CUTOFF) : null;
 
   return (
     <div className="anim-fade">
       <PageHeader
         title="Panel ejecutivo"
-        subtitle="Resumen general de la operación"
+        subtitle={consolidated ? "Vista consolidada de consulta: totales diferenciados por empresa" : `Indicadores de ${company?.shortName}`}
         meta={
           <>
+            {company ? <CompanyBadge id={company.id} /> : <Badge tone="warn" icon={Building2}>APSARA + ASHIR (consulta)</Badge>}
             <Badge tone="neutral" icon={CalendarDays}>
-              Corte {CUTOFF_LABEL}
+              Fecha de corte {CUTOFF_LABEL}
             </Badge>
-            <Badge tone="info">{ctxLabel}</Badge>
+            {ctx !== "todas" && <Badge tone="info">Forma de pago: {ctx}</Badge>}
             <DemoChip />
           </>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Segmented
-              label="Periodo"
-              value={period}
-              onChange={setPeriod}
-              options={[
-                { value: "mes", label: "Este mes" },
-                { value: "6m", label: "Últimos 6 meses" },
-                { value: "custom", label: "Personalizado" },
-              ]}
-            />
+            <Segmented size="sm" label="Periodo" value={period} onChange={setPeriod} options={[{ value: "mes", label: "Este mes" }, { value: "6m", label: "6 meses" }, { value: "custom", label: "Personalizado" }]} />
             {period === "custom" && (
-              <div className="flex items-center gap-1.5">
-                <label className="sr-only" htmlFor="from">
-                  Desde
-                </label>
-                <Input id="from" type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value || c.from }))} className="h-9 w-[150px]" />
+              <div className="flex items-center gap-1">
+                <Input aria-label="Desde" type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value || c.from }))} className="h-8 w-[140px]" />
                 <span className="text-muted">–</span>
-                <label className="sr-only" htmlFor="to">
-                  Hasta
-                </label>
-                <Input id="to" type="date" value={custom.to} min={custom.from} max={CUTOFF} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value || c.to }))} className="h-9 w-[150px]" />
+                <Input aria-label="Hasta" type="date" value={custom.to} min={custom.from} max={CUTOFF} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value || c.to }))} className="h-8 w-[140px]" />
               </div>
             )}
           </div>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Créditos activos" value={integer(data.activeCount)} sub={<>Saldo de capital {money(data.capital)}</>} icon={Layers} tone="ok" href="/creditos?estatus=vigentes" />
-        <KpiCard label={period === "mes" ? "Cobranza del mes" : "Cobranza del periodo"} value={money(data.colTotal)} sub={`${integer(data.colCount)} cobros · ${periodLabel}`} icon={Wallet} tone="info" href="/cobranza?tab=cobros" />
-        <KpiCard label="Inversiones vigentes" value={money(data.invCapital)} sub={`${integer(data.invCount)} contratos de inversión`} icon={PiggyBank} tone="ok" href="/inversiones?tab=inversiones" />
-        <KpiCard label="Cartera vencida" value={integer(data.moraCount)} sub={<>Créditos en mora · saldo vencido {money(data.overdue)}</>} icon={AlertTriangle} tone="bad" href="/creditos?estatus=En%20mora" />
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
+        <Kpi label="Capital colocado" value={money(m.placed)} def="Suma del monto original de todos los créditos (incluye liquidados)." href="/reportes/cartera" />
+        <Kpi label="Cartera vigente (al corriente)" value={money(m.vigente)} def="Saldo de capital de créditos activos sin saldo vencido." href="/reportes/cartera-vigente" tone="ok" />
+        <Kpi label="Saldo de capital pendiente" value={money(m.capital)} def="Capital por cobrar de créditos activos y en mora. No incluye intereses." href="/creditos?estatus=vigentes" />
+        <Kpi label="Cartera vencida" value={money(m.vencida)} def="Partidas vencidas no pagadas (capital, interés y otros) al corte." href="/reportes/vencidos" tone={m.vencida ? "bad" : undefined} />
+        <Kpi label="Intereses pendientes" value={money(m.intPend)} def="Interés ordinario programado aún no cobrado. Excluye moratorios y GPS." href="/reportes/intereses" />
+        <Kpi label="Moratorios pendientes" value={money(m.morPend)} def="Moratorios ilustrativos pendientes; fórmula por validar." href="/reportes/moratorios" tone={m.morPend ? "warn" : undefined} />
+        <Kpi label="Capital recibido de inversionistas" value={money(m.invRecv)} def="Suma histórica de aportaciones de capital." href="/reportes/inversiones" />
+        <Kpi label="Capital vigente de inversiones" value={money(m.invCap)} def="Aportaciones menos retiros de inversiones no liquidadas." href="/reportes/capital-inversiones" />
+        <Kpi label="Rendimientos pendientes" value={money(m.rendPend)} def="Rendimientos vencidos sin pago (estimación ilustrativa)." href="/inversiones/rendimientos" tone={m.rendPend ? "bad" : undefined} />
+        <Kpi label={`Cobros del periodo`} value={money(m.colTotal)} def={`Total cobrado ${periodLabel}, sin revertidos. Capital recuperado: ${money(m.capRec)}.`} href="/reportes/cobros" />
+        <Kpi label="Entradas / salidas" value={`${moneyShort(m.inC)} / ${moneyShort(m.outC)}`} def={`Movimientos financieros del periodo (${periodLabel}); cada operación cuenta una vez.`} href="/tesoreria/movimientos" />
+        <Kpi label="Saldo de caja" value={cash === null ? "No aplica" : money(cash)} def={cash === null ? (consolidated ? "Consulta la caja por empresa; el consolidado no es saldo disponible." : "La empresa no tiene caja física habilitada.") : "Saldo de caja física al cierre del corte."} href="/caja" />
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-12">
-        <SectionCard className="xl:col-span-4" title="Cartera por estado" subtitle="Saldo de capital de créditos activos" icon={ChartPie}>
-          {donutTotal === 0 ? (
-            <EmptyState title="Sin cartera activa" description="No hay créditos activos en este contexto." />
+      {consolidated && (
+        <SectionCard className="mt-3" title="Comparativo entre empresas" subtitle="Totales diferenciados · sólo consulta · no representan saldos disponibles para operar" icon={Building2} actions={<Link href="/reportes/comparativo" className="text-[12.5px] font-semibold text-primary hover:underline">Reporte completo</Link>}>
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full text-[12.5px]">
+              <caption className="sr-only">Comparativo entre empresas</caption>
+              <thead className="bg-[#f6f8f9] text-[11.5px] text-ink-2">
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold">Indicador</th>
+                  {perCompany.map((p) => (
+                    <th key={p.cid} className="px-3 py-2 text-right font-semibold">
+                      <CompanyBadge id={p.cid} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["Capital colocado", "placed"],
+                    ["Saldo de capital pendiente", "capital"],
+                    ["Cartera vencida", "vencida"],
+                    ["Intereses pendientes", "intPend"],
+                    ["Moratorios pendientes", "morPend"],
+                    ["Cobros del periodo", "colTotal"],
+                    ["Capital vigente de inversiones", "invCap"],
+                    ["Rendimientos pendientes", "rendPend"],
+                  ] as [string, keyof ReturnType<typeof metrics>][]
+                ).map(([l, k]) => (
+                  <tr key={l} className="border-t border-line-soft">
+                    <td className="px-3 py-1.5">{l}</td>
+                    {perCompany.map((p) => (
+                      <td key={p.cid} className="tnum px-3 py-1.5 text-right">
+                        {money(p.m[k] as number)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <PairBars height={170} data={perCompany.length ? [{ label: "Saldo capital", a: perCompany[0].m.capital, b: perCompany[1].m.capital }, { label: "Vencido", a: perCompany[0].m.vencida, b: perCompany[1].m.vencida }, { label: "Cobros", a: perCompany[0].m.colTotal, b: perCompany[1].m.colTotal }, { label: "Inversiones", a: perCompany[0].m.invCap, b: perCompany[1].m.invCap }] : []} a={{ name: "APSARA", color: COMPANY_COLOR.apsara }} b={{ name: "ASHIR", color: COMPANY_COLOR.ashir }} />
+          </div>
+        </SectionCard>
+      )}
+
+      <div className="mt-3 grid gap-3 xl:grid-cols-12">
+        <SectionCard className="xl:col-span-5" title="Evolución de cartera" subtitle="Saldo de capital al cierre de cada mes" icon={TrendingUp}>
+          <TrendArea data={charts.trend} height={180} />
+        </SectionCard>
+        <SectionCard className="xl:col-span-4" title="Cobranza mensual y capital recuperado" subtitle="Total cobrado vs. porción aplicada a capital" icon={BarChart3}>
+          <PairBars height={180} data={charts.cobranza} a={{ name: "Total cobrado", color: "#087F65" }} b={{ name: "Capital recuperado", color: "#C9A76D" }} />
+        </SectionCard>
+        <SectionCard className="xl:col-span-3" title="Distribución de créditos" subtitle="Saldo de capital por modalidad" icon={ChartPie}>
+          {distTotal === 0 ? (
+            <EmptyState title="Sin cartera activa" />
           ) : (
-            <div className="flex flex-col items-center gap-5 sm:flex-row xl:flex-col 2xl:flex-row">
-              <DonutChart data={data.donut} centerValue={moneyShort(donutTotal)} centerLabel="Cartera activa" />
-              <ul className="w-full space-y-2.5">
-                {data.donut.map((d) => (
-                  <li key={d.name} className="flex items-center gap-2.5 text-[12.5px]">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: d.color }} aria-hidden />
-                    <span className="min-w-0 flex-1 text-ink-2">{d.name}</span>
-                    <span className="tnum w-12 text-right text-muted">{pct((d.value / donutTotal) * 100)}</span>
-                    <span className="tnum w-[104px] text-right font-semibold text-ink">{money(d.value)}</span>
+            <div className="flex flex-col items-center gap-3">
+              <DonutChart data={charts.dist} centerValue={moneyShort(distTotal)} centerLabel="Capital" />
+              <ul className="w-full space-y-1">
+                {charts.dist.map((d) => (
+                  <li key={d.name} className="flex items-center gap-2 text-[12px]">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: d.color }} aria-hidden />
+                    <span className="flex-1 text-ink-2">{d.name}</span>
+                    <span className="tnum text-muted">{pct((d.value / distTotal) * 100)}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
         </SectionCard>
+      </div>
 
-        <SectionCard
-          className="xl:col-span-5"
-          title="Evolución de cartera"
-          subtitle="Saldo de capital al cierre de cada mes (últimos 6 meses)"
-          icon={TrendingUp}
-          actions={<Badge tone={growth >= 0 ? "ok" : "bad"} icon={TrendingUp}>{`${growth >= 0 ? "+" : ""}${pct(growth)} vs. junio`}</Badge>}
-        >
-          <TrendArea data={data.months} />
+      <div className="mt-3 grid gap-3 xl:grid-cols-12">
+        <SectionCard className="xl:col-span-4" title="Inversiones recibidas por mes" subtitle="Aportaciones de capital" icon={PiggyBank}>
+          <Bars data={charts.invMonthly} height={170} seriesLabel="Aportaciones" color="#2F5D8A" />
         </SectionCard>
-
-        <SectionCard className="xl:col-span-3" title="Próximos vencimientos" subtitle="Siguientes 7 días" icon={CalendarClock} bodyClass="flex flex-col">
-          {data.upcoming.length === 0 ? (
-            <EmptyState title="Sin vencimientos" description="No hay cuotas por vencer en los próximos 7 días para este contexto." />
+        <SectionCard className="xl:col-span-4" title="Entradas y salidas" subtitle="Libro financiero (sin ajustes internos de caja)" icon={ArrowLeftRight}>
+          <PairBars height={170} data={charts.flows} a={{ name: "Entradas", color: "#087F65" }} b={{ name: "Salidas", color: "#B83A3F" }} />
+        </SectionCard>
+        <SectionCard className="xl:col-span-4" title="Próximos vencimientos" subtitle="Créditos e inversiones · 14 días" icon={CalendarClock} actions={<Link href="/vencimientos" className="text-[12px] font-semibold text-primary hover:underline">Agenda</Link>}>
+          {charts.up.length === 0 ? (
+            <EmptyState title="Sin vencimientos próximos" />
           ) : (
-            <ul className="flex-1 space-y-1">
-              {data.upcoming.slice(0, 4).map((u) => {
-                const cr = state.credits.find((c) => c.id === u.creditId)!;
-                return (
-                  <li key={u.creditId + u.date}>
-                    <Link href={`/creditos/${u.creditId}?tab=cuotas`} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-canvas">
-                      <span className="flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-lg bg-warn-bg text-warn">
-                        <span className="text-[13px] font-bold leading-none">{u.date.slice(8)}</span>
-                        <span className="text-[9.5px] font-semibold uppercase">{fdate(u.date).slice(3, 6)}</span>
+            <ul className="max-h-[190px] space-y-0.5 overflow-y-auto">
+              {charts.up.slice(0, 12).map((u) => (
+                <li key={u.key}>
+                  <Link href={u.href} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-canvas">
+                    <span className="w-[52px] shrink-0 text-[11.5px] font-semibold text-warn">{fdate(u.date).slice(0, 6)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px] font-semibold">
+                        {u.label} <span className="font-normal text-muted">· {u.kind}</span>
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-semibold text-ink">{cr.key}</span>
-                        <span className="block truncate text-[11.5px] text-muted">{clientName(u.creditId)}</span>
-                      </span>
-                      <span className="tnum text-[12.5px] font-semibold text-ink">{money(u.amount)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
+                      <span className="block truncate text-[11px] text-muted">{u.sub}</span>
+                    </span>
+                    {consolidated && <CompanyBadge id={u.cid} />}
+                    <span className="tnum text-[12px] font-semibold">{money(u.amount)}</span>
+                  </Link>
+                </li>
+              ))}
             </ul>
           )}
-          <Link href="/vencimientos" className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary-soft text-[13px] font-semibold text-primary hover:bg-[#d5ebe4]">
-            Ver todos los vencimientos <ArrowRight size={14} />
-          </Link>
         </SectionCard>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-12">
-        <SectionCard className="xl:col-span-4" title="Cobros recientes" subtitle={`${data.byMonth ? "Por mes" : "Por día"} · ${periodLabel}`} icon={BarChart3} actions={<Badge tone="ok">{money(data.colTotal)}</Badge>}>
-          {data.colTotal === 0 ? (
-            <EmptyState
-              title="Sin cobros en el periodo"
-              description="Cambia el periodo o el contexto de operación."
-              action={
-                <Button size="sm" onClick={() => setPeriod("mes")}>
-                  Restablecer filtros
-                </Button>
-              }
-            />
-          ) : (
-            <Bars data={data.bars} height={220} />
-          )}
-        </SectionCard>
-
-        <SectionCard
-          className="xl:col-span-8"
-          title="Últimos movimientos"
-          subtitle={`Operaciones registradas · ${periodLabel}`}
-          icon={ArrowLeftRight}
-          actions={
-            <Link href="/reportes/movimientos" className="text-[13px] font-semibold text-primary hover:underline">
-              Ver movimientos
-            </Link>
-          }
-        >
-          {data.movements.length === 0 ? (
-            <EmptyState
-              title="Sin movimientos"
-              description="No hay movimientos en el periodo y contexto seleccionados."
-              action={
-                <Button size="sm" onClick={() => setPeriod("mes")}>
-                  Restablecer filtros
-                </Button>
-              }
-            />
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-line">
-              <table className="w-full text-[12.5px]">
-                <caption className="sr-only">Últimos movimientos</caption>
-                <thead className="bg-[#f6f8f9] text-[12px] text-ink-2">
-                  <tr>
-                    {["Fecha / hora", "Tipo", "Folio", "Cliente / inversionista", "Concepto", "Canal", "Monto"].map((h, i) => (
-                      <th key={h} scope="col" className={`whitespace-nowrap px-3 py-2.5 font-semibold ${i === 6 ? "text-right" : "text-left"}`}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.movements.slice(0, 5).map((m) => (
-                    <tr key={m.id} onClick={() => router.push(m.href)} className="cursor-pointer border-t border-line-soft hover:bg-[#f7faf9]">
-                      <td className="whitespace-nowrap px-3 py-2.5 text-ink-2">
-                        {fdate(m.date)} <span className="text-muted">{m.time}</span>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <Badge tone={m.type === "Cobro" ? "ok" : m.type === "Desembolso" ? "info" : m.type === "Aportación" ? "primary" : "warn"}>{m.type}</Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
-                        <Link href={m.href} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-primary hover:underline">
-                          {m.folio}
-                        </Link>
-                      </td>
-                      <td className="max-w-[220px] truncate px-3 py-2.5 text-ink">{m.party}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-ink-2">{m.concept}</td>
-                      <td className="px-3 py-2.5">
-                        <ChannelBadge channel={m.channel} />
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-semibold">
-                        <Money cents={m.amountCents} dir={m.direction} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="border-t border-line-soft bg-[#fafbfb] px-3 py-2 text-[12px] text-muted">
-                Mostrando 5 de {integer(data.movements.length)} movimientos · entradas en verde, salidas en rojo
-              </p>
-            </div>
-          )}
-        </SectionCard>
-      </div>
+      <SectionCard className="mt-3" title="Actividad operativa reciente" subtitle="Últimas operaciones registradas en la bitácora de la demostración" icon={Activity} actions={<Link href="/configuracion/bitacora" className="text-[12px] font-semibold text-primary hover:underline">Ver bitácora</Link>}>
+        <div className="overflow-x-auto rounded-lg border border-line">
+          <table className="w-full text-[12.5px]">
+            <caption className="sr-only">Actividad reciente</caption>
+            <thead className="bg-[#f6f8f9] text-[11.5px] text-ink-2">
+              <tr>
+                {["Fecha / hora", "Usuario", "Empresa", "Módulo", "Acción", "Folio", "Detalle", "Resultado"].map((h) => (
+                  <th key={h} className="whitespace-nowrap px-3 py-2 text-left font-semibold">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map((e) => (
+                <tr key={e.id} className="border-t border-line-soft">
+                  <td className="tnum whitespace-nowrap px-3 py-1.5 text-ink-2">{e.at}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5">{e.actor}</td>
+                  <td className="px-3 py-1.5">{e.companyId === "apsara" || e.companyId === "ashir" ? <CompanyBadge id={e.companyId} /> : <Badge tone="neutral">{e.companyId}</Badge>}</td>
+                  <td className="px-3 py-1.5">{e.module}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 font-medium">{e.action}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5">{e.folio}</td>
+                  <td className="max-w-[280px] truncate px-3 py-1.5 text-ink-2">{e.detail}</td>
+                  <td className="px-3 py-1.5">
+                    <StatusBadge status={e.result} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-muted">
+          <Coins size={12} aria-hidden /> Capital, intereses, moratorios, impuestos y otros conceptos se presentan siempre por separado.
+        </p>
+      </SectionCard>
     </div>
   );
 }

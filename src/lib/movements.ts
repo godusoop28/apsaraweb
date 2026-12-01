@@ -1,41 +1,94 @@
 import { collectionTotal, matchContext } from "./selectors";
-import type { Channel, ContextFilter, DemoState } from "./types";
+import type { CompanyId, ContextFilter, DemoState, MovementStatus, PaymentMethod } from "./types";
 
-export interface UnifiedMovement {
+/**
+ * Libro de movimientos financieros DERIVADO de los registros de origen
+ * (cobros, desembolsos, movimientos de inversión, ajustes y traspasos de caja).
+ * Al derivarse, cada operación aparece exactamente una vez: no hay duplicados en totales.
+ */
+export type FinancialType = "Cobro" | "Reversa de cobro" | "Desembolso" | "Aportación" | "Rendimiento" | "Retiro de capital" | "Retiro total" | "Ajuste de caja" | "Traspaso caja/banco";
+
+export interface FinancialMovement {
   id: string;
+  companyId: CompanyId;
+  folio: string;
   date: string;
   time: string;
-  type: "Cobro" | "Desembolso" | "Aportación" | "Rendimiento" | "Retiro de capital";
+  dueDate?: string;
+  type: FinancialType;
+  concept: string;
+  method: PaymentMethod;
+  /** "caja-<empresa>" para efectivo; id de cuenta para transferencias. */
+  accountId?: string;
+  bank?: string;
+  reference?: string;
+  party: string;
+  entity: "Crédito" | "Cobro" | "Inversión" | "Caja";
+  key: string;
+  inCents: number;
+  outCents: number;
+  status: MovementStatus | "Aplicado (demo)";
+  href: string;
+}
+
+export function financialMovements(s: DemoState): FinancialMovement[] {
+  const out: FinancialMovement[] = [];
+  const credit = (id: string) => s.credits.find((x) => x.id === id);
+  const clientName = (creditId: string) => s.clients.find((x) => x.id === credit(creditId)?.clientId)?.name ?? "—";
+  const opAccount = (cid: CompanyId) => s.accounts.find((a) => a.companyId === cid && a.alias.startsWith("Operativa"));
+  const bankName = (accountId?: string) => s.banks.find((b) => b.id === s.accounts.find((a) => a.id === accountId)?.bankId)?.name;
+
+  for (const c of s.collections) {
+    if (c.status === "Borrador" || c.status === "Cancelado (demo)") continue;
+    const cr = credit(c.creditId);
+    if (!cr) continue;
+    const accountId = c.method === "efectivo" ? `caja-${c.companyId}` : c.accountId;
+    const total = collectionTotal(c);
+    out.push({ id: c.id, companyId: c.companyId, folio: c.folio, date: c.paidAt, time: c.time, dueDate: c.allocations[0]?.dueDate, type: "Cobro", concept: `${c.movementType} · ${cr.key}`, method: c.method, accountId, bank: c.bank ?? bankName(accountId), reference: c.reference, party: clientName(c.creditId), entity: "Cobro", key: cr.key, inCents: total, outCents: 0, status: c.status, href: `/cobranza/${c.id}` });
+    if (c.status === "Revertido (demo)" && c.reversedAt) {
+      out.push({ id: `${c.id}-rev`, companyId: c.companyId, folio: `${c.folio}-R`, date: c.reversedAt, time: "18:00", type: "Reversa de cobro", concept: `Reversa simulada de ${c.folio}`, method: c.method, accountId, bank: c.bank ?? bankName(accountId), reference: c.reference, party: clientName(c.creditId), entity: "Cobro", key: cr.key, inCents: 0, outCents: total, status: "Aplicado (demo)", href: `/cobranza/${c.id}` });
+    }
+  }
+  for (const cr of s.credits) {
+    const acc = cr.channel === "efectivo" ? `caja-${cr.companyId}` : opAccount(cr.companyId)?.id;
+    out.push({ id: `d-${cr.id}`, companyId: cr.companyId, folio: cr.key, date: cr.startDate, time: "12:30", type: "Desembolso", concept: "Desembolso de crédito", method: cr.channel, accountId: acc, bank: bankName(acc), reference: cr.channel === "transferencia" ? `SPEI-DEMO-${cr.key}` : cr.key, party: clientName(cr.id), entity: "Crédito", key: cr.key, inCents: 0, outCents: cr.principalCents, status: "Aplicado (demo)", href: `/creditos/${cr.id}` });
+  }
+  for (const m of s.investmentMovements) {
+    if (m.amountCents === 0 || m.status === "Borrador" || m.status === "Cancelado (demo)") continue;
+    const inv = s.investments.find((x) => x.id === m.investmentId);
+    if (!inv) continue;
+    const iv = s.investors.find((x) => x.id === inv.investorId);
+    const acc = m.method === "efectivo" ? `caja-${m.companyId}` : m.accountId;
+    const isIn = m.type === "Aportación";
+    if (m.type === "Vencimiento" || m.type === "Renovación (pendiente)") continue;
+    out.push({ id: m.id, companyId: m.companyId, folio: m.folio, date: m.paidAt, time: isIn ? "11:05" : "13:20", dueDate: m.dueDate, type: m.type as FinancialType, concept: `${m.type} · ${inv.key}`, method: m.method, accountId: acc, bank: m.bank ?? bankName(acc), reference: m.reference, party: iv?.name ?? "—", entity: "Inversión", key: inv.key, inCents: isIn ? m.amountCents : 0, outCents: isIn ? 0 : m.amountCents, status: m.status, href: `/inversiones/${inv.id}` });
+  }
+  for (const c of s.cashMovements) {
+    if (c.sourceType) continue; // ya representado por su registro de origen
+    out.push({ id: c.id, companyId: c.companyId, folio: c.folio, date: c.date, time: c.time, type: c.origin === "Traspaso" ? "Traspaso caja/banco" : "Ajuste de caja", concept: c.concept, method: "efectivo", accountId: `caja-${c.companyId}`, reference: c.reference, party: c.party, entity: "Caja", key: c.reference, inCents: c.direction === "entrada" ? c.amountCents : 0, outCents: c.direction === "salida" ? c.amountCents : 0, status: "Aplicado (demo)", href: `/caja?q=${encodeURIComponent(c.folio)}` });
+  }
+  return out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.folio.localeCompare(a.folio));
+}
+
+/* ---------- Compatibilidad con pantallas anteriores ---------- */
+export interface UnifiedMovement {
+  id: string;
+  companyId: CompanyId;
+  date: string;
+  time: string;
+  type: FinancialType;
   folio: string;
   party: string;
   concept: string;
-  channel: Channel;
+  channel: PaymentMethod;
   amountCents: number;
   direction: "in" | "out";
   href: string;
 }
 
-/** Movimientos operativos unificados (sin traspasos internos de caja). */
+/** Movimientos operativos (sin ajustes ni traspasos internos de caja) dentro de un rango. */
 export function unifiedMovements(s: DemoState, ctx: ContextFilter, from: string, to: string): UnifiedMovement[] {
-  const out: UnifiedMovement[] = [];
-  const clientOf = (creditId: string) => {
-    const c = s.credits.find((x) => x.id === creditId)!;
-    return s.clients.find((x) => x.id === c.clientId)!.name;
-  };
-  for (const c of s.collections) {
-    if (c.paidAt < from || c.paidAt > to || !matchContext(ctx, c.method) || c.status === "Cancelado (demo)") continue;
-    const cr = s.credits.find((x) => x.id === c.creditId)!;
-    out.push({ id: c.id, date: c.paidAt, time: c.method === "efectivo" ? "10:15" : "09:30", type: "Cobro", folio: c.folio, party: clientOf(c.creditId), concept: `Pago de cuota · ${cr.key}`, channel: c.method, amountCents: collectionTotal(c), direction: "in", href: `/cobranza/${c.id}` });
-  }
-  for (const cr of s.credits) {
-    if (cr.startDate < from || cr.startDate > to || !matchContext(ctx, cr.channel)) continue;
-    out.push({ id: `d-${cr.id}`, date: cr.startDate, time: "12:30", type: "Desembolso", folio: cr.key, party: clientOf(cr.id), concept: "Desembolso de crédito", channel: cr.channel, amountCents: cr.principalCents, direction: "out", href: `/creditos/${cr.id}` });
-  }
-  for (const m of s.investmentMovements) {
-    if (m.paidAt < from || m.paidAt > to || !matchContext(ctx, m.method)) continue;
-    const inv = s.investments.find((x) => x.id === m.investmentId)!;
-    const iv = s.investors.find((x) => x.id === inv.investorId)!;
-    out.push({ id: m.id, date: m.paidAt, time: m.type === "Aportación" ? "11:05" : "13:20", type: m.type, folio: m.folio, party: iv.name, concept: `${m.type} · ${inv.key}`, channel: m.method, amountCents: m.amountCents, direction: m.type === "Aportación" ? "in" : "out", href: `/inversiones/${inv.id}` });
-  }
-  return out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.folio.localeCompare(a.folio));
+  return financialMovements(s)
+    .filter((m) => m.entity !== "Caja" && m.date >= from && m.date <= to && matchContext(ctx, m.method))
+    .map((m) => ({ id: m.id, companyId: m.companyId, date: m.date, time: m.time, type: m.type, folio: m.folio, party: m.party, concept: m.concept, channel: m.method, amountCents: m.inCents || m.outCents, direction: m.inCents ? "in" : "out", href: m.href }));
 }

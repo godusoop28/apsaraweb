@@ -43,7 +43,7 @@ export default function InvMovimientosPage() {
   }, [state, prefs.context, f.q, f.mes, f.tipo, f.forma]);
 
   const entradas = rows.filter((m) => m.type === "Aportación").reduce((x, m) => x + m.amountCents, 0);
-  const salidasCap = rows.filter((m) => m.type === "Retiro de capital").reduce((x, m) => x + m.amountCents, 0);
+  const salidasCap = rows.filter((m) => m.type.startsWith("Retiro")).reduce((x, m) => x + m.amountCents, 0);
   const salidasRend = rows.filter((m) => m.type === "Rendimiento").reduce((x, m) => x + m.amountCents, 0);
 
   return (
@@ -81,7 +81,7 @@ export default function InvMovimientosPage() {
         <FilterBar className="mb-4">
           <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Folio, inversor o clave…" />
           <MiniSelect label="Mes" value={f.mes} onChange={(v) => setF({ mes: v })} options={[{ value: "", label: "Todos" }, ...months.map((m) => ({ value: m, label: monthLabel(m) }))]} />
-          <MiniSelect label="Concepto" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todos" }, { value: "Aportación", label: "Aportación" }, { value: "Rendimiento", label: "Rendimiento" }, { value: "Retiro de capital", label: "Retiro de capital" }]} />
+          <MiniSelect label="Concepto" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todos" }, { value: "Aportación", label: "Aportación" }, { value: "Rendimiento", label: "Rendimiento" }, { value: "Retiro de capital", label: "Retiro de capital" }, { value: "Retiro total", label: "Retiro total" }, { value: "Vencimiento", label: "Vencimiento" }]} />
           <MiniSelect label="Forma de pago" value={f.forma} onChange={(v) => setF({ forma: v })} options={[{ value: "", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
         </FilterBar>
         <DataTable<InvestmentMovement>
@@ -99,7 +99,7 @@ export default function InvMovimientosPage() {
             { key: "k", header: "Clave", render: (m) => info(m).investor.key },
             { key: "inv", header: "Inversión", render: (m) => <Link onClick={(e) => e.stopPropagation()} href={`/inversiones/${m.investmentId}`} className="text-primary hover:underline">{info(m).inv.key}</Link> },
             { key: "pl", header: "Plazo", render: (m) => `${info(m).inv.term} meses` },
-            { key: "c", header: "Concepto", render: (m) => <Badge tone={m.type === "Aportación" ? "ok" : m.type === "Retiro de capital" ? "bad" : "info"}>{m.type === "Retiro de capital" ? "Retiro (salida)" : m.type}</Badge> },
+            { key: "c", header: "Concepto", render: (m) => <Badge tone={m.type === "Aportación" ? "ok" : m.type.startsWith("Retiro") ? "bad" : m.type === "Vencimiento" ? "neutral" : "info"}>{m.type}</Badge> },
             { key: "a", header: "Pago / saldo", align: "right", sort: (m) => m.amountCents, render: (m) => <Money cents={m.amountCents} dir={m.type === "Aportación" ? "in" : "out"} />, footer: <span className="text-[11.5px]">Entradas {money(entradas)} · Salidas {money(salidasCap + salidasRend)}</span> },
             { key: "fm", header: "Forma de pago", render: (m) => <ChannelBadge channel={m.method} /> },
             { key: "r", header: "Referencia", render: (m) => <span className="text-ink-2">{m.reference ?? "—"}</span> },

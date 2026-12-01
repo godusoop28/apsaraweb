@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
+import { CompanyBadge, ConsolidatedNotice } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { Drawer, useToast } from "@/components/overlay";
@@ -23,7 +24,7 @@ interface Row {
 }
 
 export default function ClientesPage() {
-  const { state, actions } = useDemo();
+  const { state, actions, canWrite, prefs } = useDemo();
   const router = useRouter();
   const toast = useToast();
   const [f, setF] = useQueryState({ q: "", tipo: "", nuevo: "" });
@@ -44,11 +45,11 @@ export default function ClientesPage() {
           status: mine.some((s) => s.status === "En mora") ? "En mora" : mine.some((s) => s.status === "Activo") ? "Activo" : "Liquidado",
         } as Row;
       })
-      .filter((r) => (!t || r.client.name.toLowerCase().includes(t) || r.client.key.toLowerCase().includes(t)) && (!f.tipo || r.client.personType === f.tipo));
+      .filter((r) => (!t || r.client.name.toLowerCase().includes(t) || r.client.key.toLowerCase().includes(t) || r.client.rfc.toLowerCase().includes(t) || (r.client.legacyId ?? "").includes(t)) && (!f.tipo || r.client.personType === f.tipo));
   }, [state, f.q, f.tipo]);
 
   void collectionTotal;
-  const open = f.nuevo === "1";
+  const open = f.nuevo === "1" && canWrite;
   const [form, setForm] = useState({ name: "", personType: "Persona física" as PersonType, rfc: "", curp: "", mobile: "", email: "", street: "", colony: "", municipality: "", state: "Jalisco", zip: "", notes: "" });
   const [tried, setTried] = useState(false);
   const nameErr = tried && form.name.trim().length < 3 ? "Requerido (usa un nombre ficticio)." : undefined;
@@ -71,10 +72,11 @@ export default function ClientesPage() {
 
   return (
     <div className="anim-fade">
-      <PageHeader title="Clientes" subtitle="Directorio único: un cliente puede tener varios créditos" actions={<Button variant="primary" icon={Plus} onClick={() => setF({ nuevo: "1" })}>Nuevo cliente</Button>} />
+      <PageHeader title="Clientes" subtitle="Directorio por empresa: un cliente puede tener varios créditos. El mismo nombre en otra empresa es un expediente independiente." actions={canWrite ? <Button variant="primary" icon={Plus} onClick={() => setF({ nuevo: "1" })}>Nuevo cliente</Button> : undefined} />
+      <ConsolidatedNotice className="mb-3" />
       <Card className="p-4">
         <FilterBar className="mb-4">
-          <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Buscar por nombre o clave…" />
+          <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Nombre, clave, RFC o id. heredado…" />
           <MiniSelect label="Tipo de persona" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todas" }, { value: "Persona física", label: "Persona física" }, { value: "Persona moral", label: "Persona moral" }]} />
           <span className="ml-auto self-center text-[13px] text-ink-2">{integer(rows.length)} clientes</span>
         </FilterBar>
@@ -101,7 +103,10 @@ export default function ClientesPage() {
                 </div>
               ),
             },
+            ...(prefs.company === "consolidado" ? [{ key: "emp", header: "Empresa", sort: (r: Row) => r.client.companyId, render: (r: Row) => <CompanyBadge id={r.client.companyId} /> }] : []),
+            { key: "leg", header: "Id. heredado", title: "Ilustrativo; se repite entre empresas", sort: (r) => r.client.legacyId ?? "", render: (r) => <span className="text-muted">{r.client.legacyId ?? "—"}</span> },
             { key: "tipo", header: "Tipo de persona", sort: (r) => r.client.personType, render: (r) => r.client.personType },
+            { key: "docs", header: "Documentación", render: (r) => { const ok = r.client.documents.filter((d) => d.status === "Disponible" || d.status === "No aplica").length; return <span className={ok === r.client.documents.length ? "text-ok" : "text-warn"}>{ok}/{r.client.documents.length}</span>; } },
             { key: "cont", header: "Contacto", render: (r) => <span className="text-ink-2">{r.client.contact.mobile} · {r.client.contact.email}</span> },
             { key: "cred", header: "Créditos", align: "right", sort: (r) => r.credits, render: (r) => r.credits },
             { key: "saldo", header: "Saldo de capital", align: "right", sort: (r) => r.balance, render: (r) => <span className="font-semibold">{money(r.balance)}</span> },

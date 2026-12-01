@@ -13,10 +13,10 @@ export default function MejorasPage() {
   const [preview, setPreview] = useState(false);
   return (
     <div className="anim-fade">
-      <PageHeader title="Próximas mejoras" subtitle="Ideas fuera del alcance base. Se mostrarán como funciones solo cuando Apsara las confirme." />
+      <PageHeader title="Mejoras futuras" subtitle="Fuera del alcance contratado. No forman parte del flujo obligatorio ni se implementan como operaciones productivas." />
       <Notice className="mb-4">Estas tarjetas son conceptuales. No hay cálculo, integración ni envío conectados.</Notice>
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="flex flex-col p-5">
+        <Card id="comisiones" className="flex scroll-mt-4 flex-col p-5">
           <div className="flex items-start justify-between gap-2">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f3efe6] text-[#8b6d3a]">
               <Percent size={20} />
@@ -49,7 +49,7 @@ export default function MejorasPage() {
           <p className="mt-3 text-[12px] text-muted">Sin fórmula, cálculo ni pago.</p>
         </Card>
 
-        <Card className="flex flex-col p-5">
+        <Card id="integracion" className="flex scroll-mt-4 flex-col p-5">
           <div className="flex items-start justify-between gap-2">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-info-bg text-info">
               <Building2 size={20} />
@@ -68,7 +68,7 @@ export default function MejorasPage() {
           <p className="mt-3 text-[12px] text-muted">Alcance, requisitos contables y fiscales por definir con Apsara.</p>
         </Card>
 
-        <Card className="flex flex-col p-5">
+        <Card id="whatsapp" className="flex scroll-mt-4 flex-col p-5">
           <div className="flex items-start justify-between gap-2">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-ok-bg text-ok">
               <MessageCircle size={20} />

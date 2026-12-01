@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft } from "lucide-react";
-import { Card, ChannelBadge, EmptyState, LinkButton, PageHeader, Select, StatusBadge } from "@/components/ui";
+import { ArrowLeft } from "lucide-react";
+import { CompanyBadge, NotInCompany } from "@/components/company";
+import { ChannelBadge, PageHeader, Select, StatusBadge } from "@/components/ui";
+import { MODE_SHORT } from "@/lib/schedule";
 import { CuotasPanel } from "@/features/credits/cuotas-panel";
 import { summarizeCredit } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
@@ -14,19 +16,14 @@ export default function CuotasPage() {
   const router = useRouter();
   const { state } = useDemo();
   const credit = state.credits.find((c) => c.id === id);
-  if (!credit)
-    return (
-      <Card className="mt-8">
-        <EmptyState icon={AlertTriangle} title="Crédito no encontrado" action={<LinkButton href="/creditos" variant="primary">Volver a cartera</LinkButton>} />
-      </Card>
-    );
+  if (!credit) return <NotInCompany kind="credits" id={id} backHref="/creditos" backLabel="Volver a cartera" />;
   const sum = summarizeCredit(credit, state.installments);
   const client = state.clients.find((c) => c.id === credit.clientId)!;
   return (
     <div className="anim-fade">
       <PageHeader
         title="Cuotas y vencimientos"
-        subtitle="Configura condiciones a la izquierda y consulta el control de pagos a la derecha, como en el sistema actual."
+        subtitle="Equivale a la pestaña “Cuotas y venc.” de Access: condiciones a la izquierda, tabla generada a la derecha."
         back={
           <Link href={`/creditos/${credit.id}`} aria-label="Volver al expediente" className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-ink-2 hover:bg-canvas">
             <ArrowLeft size={17} />
@@ -38,6 +35,7 @@ export default function CuotasPage() {
               {credit.key}
             </Link>
             <span className="text-[13px] text-ink-2">{client.name}</span>
+            <CompanyBadge id={credit.companyId} />
             <StatusBadge status={sum.status} />
             <ChannelBadge channel={credit.channel} />
           </>
@@ -45,13 +43,14 @@ export default function CuotasPage() {
         actions={
           <div className="flex items-center gap-2">
             <label htmlFor="sel-cr" className="text-[12.5px] text-muted">
-              Crédito de ejemplo
+              Crédito
             </label>
             <Select id="sel-cr" className="h-9 w-[260px]" value={credit.id} onChange={(e) => router.push(`/creditos/${e.target.value}/cuotas`)}>
-              <option value="cr01">CR-D001 · Interés sobre capital total</option>
-              <option value="cr03">CR-D003 · Saldos insolutos</option>
-              <option value="cr02">CR-D002 · Pagos fijos</option>
-              {!["cr01", "cr02", "cr03"].includes(credit.id) && <option value={credit.id}>{credit.key}</option>}
+              {state.credits.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.key} · {MODE_SHORT[c.mode]}
+                </option>
+              ))}
             </Select>
           </div>
         }

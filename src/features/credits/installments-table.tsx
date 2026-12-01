@@ -1,7 +1,8 @@
 "use client";
 
-import { cn, fdate, money, rateLabel } from "@/lib/format";
-import { balanceOf, installmentStatus, lateOf } from "@/lib/selectors";
+import { CheckCircle2, AlertTriangle, CalendarClock, Clock } from "lucide-react";
+import { cn, CUTOFF, fdate, money } from "@/lib/format";
+import { balanceOf, installmentStatus, lateOf, vatOf } from "@/lib/selectors";
 import type { Credit, Installment } from "@/lib/types";
 import { StatusBadge } from "@/components/ui";
 
@@ -10,39 +11,62 @@ export function rowTone(r: Installment) {
   return st === "Vencida" ? "vencido" : st === "Pagada" ? "pagado" : st === "Programada" ? "futuro" : "vigente";
 }
 
+/** Leyenda: color + icono + texto (no depende sólo del color). */
 export function ToneLegend() {
   return (
     <div className="flex flex-wrap items-center gap-3 text-[11.5px] text-ink-2">
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-bad-bg ring-1 ring-bad/40" aria-hidden /> Vencido
+        <AlertTriangle size={12} className="text-bad" aria-hidden /> <span className="text-bad">Vencido</span>
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-white ring-1 ring-ink/40" aria-hidden /> <b>Vigente</b>
+        <CalendarClock size={12} className="text-ink" aria-hidden /> <b>Vigente / próximo</b>
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-[#eef2f5] ring-1 ring-future/40" aria-hidden /> Futuro
+        <Clock size={12} className="text-future" aria-hidden /> <span className="text-future">Programado</span>
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-ok-bg ring-1 ring-ok/40" aria-hidden /> Pagado
+        <CheckCircle2 size={12} className="text-ok" aria-hidden /> <span className="text-ok">Pagado</span>
       </span>
     </div>
   );
 }
 
-/** Tabla de control de pagos (vencimiento, concepto, importe, tasa, moratorio, pago, saldo, estatus). */
-export function InstallmentsTable({ credit, rows, maxHeight = "460px", showRate = true }: { credit: Credit; rows: Installment[]; maxHeight?: string; showRate?: boolean }) {
+/** Tabla generada de cuotas y vencimientos. */
+export function InstallmentsTable({ credit, rows, maxHeight = "460px", showVat = false, lockedIds }: { credit: Pick<Credit, "key">; rows: Installment[]; maxHeight?: string; showVat?: boolean; lockedIds?: Set<string>; showRate?: boolean }) {
   const tot = rows.reduce(
-    (a, r) => ({ orig: a.orig + r.originalCents, late: a.late + r.lateFeeCents, paid: a.paid + r.paidCents + r.lateFeePaidCents, bal: a.bal + balanceOf(r) + lateOf(r) }),
-    { orig: 0, late: 0, paid: 0, bal: 0 },
+    (a, r) => ({
+      orig: a.orig + r.originalCents,
+      bal: a.bal + balanceOf(r),
+      venc: a.venc + (r.dueDate < CUTOFF ? balanceOf(r) : 0),
+      late: a.late + lateOf(r),
+      vat: a.vat + (r.vatCents ?? 0),
+      paid: a.paid + r.paidCents + r.lateFeePaidCents + (r.vatPaidCents ?? 0),
+      rest: a.rest + balanceOf(r) + lateOf(r) + vatOf(r),
+    }),
+    { orig: 0, bal: 0, venc: 0, late: 0, vat: 0, paid: 0, rest: 0 },
   );
+  const heads: [string, string, boolean][] = [
+    ["Id. documento", "Identificador de documento ilustrativo", false],
+    ["Part.", "Número de partida", true],
+    ["Concepto", "", false],
+    ["Vencimiento", "", false],
+    ["Importe original", "", true],
+    ["Saldo pendiente", "", true],
+    ["Saldo vencido", "", true],
+    ["Moratorios", "Moratorio pendiente (ilustrativo)", true],
+    ...(showVat ? ([["IVA", "Campo opcional del perfil de empresa", true]] as [string, string, boolean][]) : []),
+    ["Pagos aplicados", "Saldo + moratorio + IVA pagados", true],
+    ["Saldo restante", "Saldo + moratorio + IVA pendientes", true],
+    ["Estatus", "", false],
+  ];
   return (
     <div className="overflow-auto rounded-lg border border-line" style={{ maxHeight }}>
-      <table className="w-full text-[12.5px]">
-        <caption className="sr-only">Plan de pagos de {credit.key}</caption>
-        <thead className="sticky top-0 z-10 bg-[#f6f8f9] text-[12px] text-ink-2">
+      <table className="w-full text-[12px]">
+        <caption className="sr-only">Cuotas y vencimientos de {credit.key}</caption>
+        <thead className="sticky top-0 z-10 bg-[#f6f8f9] text-[11px] text-ink-2">
           <tr>
-            {["Vencimiento", "Concepto", "Importe", ...(showRate ? ["Tasa"] : []), "Moratorio", "Pago aplicado", "Saldo", "Estatus"].map((h, i) => (
-              <th key={h} scope="col" className={cn("whitespace-nowrap border-b border-line px-3 py-2.5 font-semibold", i >= 2 && h !== "Estatus" && h !== "Tasa" ? "text-right" : "text-left")}>
+            {heads.map(([h, t, right]) => (
+              <th key={h} scope="col" title={t || undefined} className={cn("whitespace-nowrap border-b border-line px-2.5 py-2 font-semibold", right ? "text-right" : "text-left")}>
                 {h}
               </th>
             ))}
@@ -52,16 +76,24 @@ export function InstallmentsTable({ credit, rows, maxHeight = "460px", showRate 
           {rows.map((r) => {
             const tone = rowTone(r);
             const st = installmentStatus(r);
+            const paid = r.paidCents + r.lateFeePaidCents + (r.vatPaidCents ?? 0);
             return (
-              <tr key={r.id} className={cn("border-b border-line-soft last:border-0", tone === "vencido" && "bg-bad-bg/60 text-bad", tone === "futuro" && "text-future", tone === "pagado" && "text-ink-2", tone === "vigente" && "font-semibold text-ink")}>
-                <td className="whitespace-nowrap px-3 py-2">{fdate(r.dueDate)}</td>
-                <td className="whitespace-nowrap px-3 py-2">{r.concept}</td>
-                <td className="tnum px-3 py-2 text-right">{money(r.originalCents)}</td>
-                {showRate && <td className="whitespace-nowrap px-3 py-2 text-[12px]">{r.kind === "interes" ? rateLabel(credit.rate) : "—"}</td>}
-                <td className="tnum px-3 py-2 text-right">{r.lateFeeCents ? money(r.lateFeeCents) : "—"}</td>
-                <td className="tnum px-3 py-2 text-right">{r.paidCents + r.lateFeePaidCents ? money(r.paidCents + r.lateFeePaidCents) : "—"}</td>
-                <td className="tnum px-3 py-2 text-right">{money(balanceOf(r) + lateOf(r))}</td>
-                <td className="px-3 py-2">
+              <tr key={r.id} className={cn("border-b border-line-soft last:border-0", tone === "vencido" && "bg-bad-bg/60 text-bad", tone === "futuro" && "text-future", tone === "pagado" && "text-ok", tone === "vigente" && "font-semibold text-ink")}>
+                <td className="whitespace-nowrap px-2.5 py-1.5 font-mono text-[11px]">{r.docId ?? r.id}</td>
+                <td className="tnum px-2.5 py-1.5 text-right">{r.n}</td>
+                <td className="whitespace-nowrap px-2.5 py-1.5">
+                  {r.concept}
+                  {lockedIds?.has(r.id) && <span className="ml-1.5 rounded bg-warn-bg px-1 text-[10px] font-semibold text-warn">con pagos · no se modifica</span>}
+                </td>
+                <td className="whitespace-nowrap px-2.5 py-1.5">{fdate(r.dueDate)}</td>
+                <td className="tnum px-2.5 py-1.5 text-right">{money(r.originalCents)}</td>
+                <td className="tnum px-2.5 py-1.5 text-right">{balanceOf(r) ? money(balanceOf(r)) : "—"}</td>
+                <td className="tnum px-2.5 py-1.5 text-right">{r.dueDate < CUTOFF && balanceOf(r) ? money(balanceOf(r)) : "—"}</td>
+                <td className="tnum px-2.5 py-1.5 text-right">{lateOf(r) ? money(lateOf(r)) : "—"}</td>
+                {showVat && <td className="tnum px-2.5 py-1.5 text-right">{r.vatCents ? money(r.vatCents) : "—"}</td>}
+                <td className="tnum px-2.5 py-1.5 text-right">{paid ? money(paid) : "—"}</td>
+                <td className="tnum px-2.5 py-1.5 text-right">{money(balanceOf(r) + lateOf(r) + vatOf(r))}</td>
+                <td className="px-2.5 py-1.5">
                   <StatusBadge status={st} />
                 </td>
               </tr>
@@ -70,14 +102,16 @@ export function InstallmentsTable({ credit, rows, maxHeight = "460px", showRate 
         </tbody>
         <tfoot className="sticky bottom-0 bg-[#eef3f2] font-semibold">
           <tr>
-            <td className="px-3 py-2.5" colSpan={2}>
-              Total ({rows.length} conceptos)
+            <td className="px-2.5 py-2" colSpan={4}>
+              Total ({rows.length} partidas)
             </td>
-            <td className="tnum px-3 py-2.5 text-right">{money(tot.orig)}</td>
-            {showRate && <td />}
-            <td className="tnum px-3 py-2.5 text-right">{money(tot.late)}</td>
-            <td className="tnum px-3 py-2.5 text-right">{money(tot.paid)}</td>
-            <td className="tnum px-3 py-2.5 text-right">{money(tot.bal)}</td>
+            <td className="tnum px-2.5 py-2 text-right">{money(tot.orig)}</td>
+            <td className="tnum px-2.5 py-2 text-right">{money(tot.bal)}</td>
+            <td className="tnum px-2.5 py-2 text-right">{money(tot.venc)}</td>
+            <td className="tnum px-2.5 py-2 text-right">{money(tot.late)}</td>
+            {showVat && <td className="tnum px-2.5 py-2 text-right">{money(tot.vat)}</td>}
+            <td className="tnum px-2.5 py-2 text-right">{money(tot.paid)}</td>
+            <td className="tnum px-2.5 py-2 text-right">{money(tot.rest)}</td>
             <td />
           </tr>
         </tfoot>

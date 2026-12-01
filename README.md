@@ -1,70 +1,55 @@
-# Apsara — Gestión Financiera (prototipo visual)
+# Apsara Financiera V2 — prototipo visual multiempresa
 
-Demostración navegable de alta fidelidad para presentar a los socios de Apsara cómo se modernizaría su sistema actual en Microsoft Access.
+Demostración navegable de alta fidelidad que muestra cómo se modernizará el sistema financiero actual en Microsoft Access, para que directivos y operadores validen pantallas, campos, operaciones y reglas **antes** del desarrollo definitivo.
 
-> **Alcance:** solo frontend en Next.js con **datos 100 % ficticios**. No hay backend, base de datos, autenticación real, conexiones bancarias ni mensajería. Toda acción financiera es una **simulación local** en el navegador. La arquitectura definitiva que se ofreció comercialmente es **Flutter + Spring Boot + MySQL**. Este proyecto sirve para validar el diseño antes de ese desarrollo.
+> **Sólo prototipo.** Frontend Next.js con **datos 100 % sintéticos** creados desde cero. Sin backend, base de datos, autenticación real, conexiones bancarias, SPEI ni mensajería. Toda acción financiera es una **simulación local** en el navegador. La arquitectura contratada es **Flutter (escritorio Windows) + Spring Boot + MySQL**.
 
 ## Ejecutar
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000 (abre en /dashboard)
-npm run build    # build de producción
-npm run start
+npm run dev        # http://localhost:3000 (abre en /dashboard)
+npm run build
 npm run lint
-npx tsc --noEmit # verificación de tipos
+npx tsc --noEmit
+npm run verify     # 100 verificaciones de consistencia sobre los datos de la demo
 ```
 
 Requiere Node 20 o superior.
 
 ## Stack
+Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Radix Dialog · lucide-react · Recharts. Persistencia de la simulación en `localStorage` versionado (`apsara-demo-state-v4`). No se agregaron dependencias nuevas; `npm run verify` usa `jiti`, ya presente en la cadena de herramientas.
 
-Next.js 15 (App Router) · TypeScript estricto · Tailwind CSS v4 · Radix Dialog (modales y drawers accesibles) · lucide-react · Recharts. Las fuentes Lora e Inter se sirven desde el propio sitio con `next/font`, así que no dependen de un CDN durante la demo.
+## Multiempresa
+- Selector permanente **APSARA / ASHIR / Consolidado** en la barra superior; la empresa activa se ve en el menú lateral y en una franja de color.
+- `useDemo().state` entrega siempre el estado **filtrado por empresa** (`scopeState`), de modo que tablas, indicadores, alertas, búsqueda, formularios y reportes no mezclan registros.
+- **Consolidado** = sólo consulta: no se pueden crear créditos, registrar cobros, pagar rendimientos ni mover caja (bloqueado en UI, en rutas y en las acciones, con registro en bitácora).
+- Folios y claves con prefijo por empresa (`AP-`, `AS-`); `legacyId` ilustrativo que se repite entre empresas a propósito.
+- Perfil provisional por empresa (Catálogos › Empresas): caja física, campos de IVA y retención opcionales, factores ilustrativos. *Forma de pago* es un filtro aparte y no equivale a empresa.
 
 ## Rutas
 
-| Módulo | Rutas |
+| Área | Rutas |
 |---|---|
-| Acceso (opcional) | `/login` |
-| Panel ejecutivo | `/dashboard` |
-| Créditos | `/creditos`, `/creditos/nuevo`, `/creditos/[id]?tab=registro\|cuotas\|estado-cuenta\|movimientos\|contratos`, `/creditos/[id]/cuotas` |
-| Clientes | `/clientes` (`?nuevo=1` abre alta), `/clientes/[id]` |
-| Garantías | `/garantias` |
-| Cobranza | `/cobranza?tab=pendientes\|cobros`, `/cobranza/nuevo?credito=cr01`, `/cobranza/[id]`, `/vencimientos` |
-| Inversiones | `/inversiones?tab=inversionistas\|inversiones`, `/inversiones/nueva`, `/inversiones/[id]`, `/inversiones/movimientos` |
-| Caja | `/caja`, `/caja/corte?fecha=AAAA-MM-DD` |
-| Documentos | `/documentos`, `/documentos/[tipo]--[id]` (por ejemplo `estado-credito--cr01`) |
-| Reportes | `/reportes`, `/reportes/[cartera\|vencidos\|cobros\|vencimientos\|inversiones\|rendimientos\|movimientos\|intereses\|corte]` |
-| Configuración | `/configuracion/usuarios`, `/permisos`, `/bitacora`, `/respaldo` |
-| Fuera de alcance | `/mejoras` (comisiones, integración administrativa, WhatsApp) |
+| General | `/dashboard`, `/vencimientos` |
+| Créditos | `/clientes`, `/clientes/[id]`, `/creditos`, `/creditos/nuevo`, `/creditos/[id]?tab=registro\|cuotas\|estado-cuenta\|movimientos\|contratos`, `/creditos/[id]/cuotas`, `/garantias`, `/cobranza`, `/cobranza/nuevo`, `/cobranza/[id]` |
+| Inversiones | `/inversiones?tab=inversionistas\|inversiones`, `/inversionistas/[id]`, `/inversiones/nueva`, `/inversiones/[id]`, `/inversiones/rendimientos`, `/inversiones/pagos/nuevo`, `/inversiones/movimientos` |
+| Tesorería | `/tesoreria/bancos`, `/tesoreria/cuentas`, `/tesoreria/movimientos`, `/caja`, `/caja/corte` |
+| Documentación | `/documentos?cat=expedientes\|contratos\|recibos\|estados\|cortes`, `/documentos/[tipo]--[id]`, `/reportes`, `/reportes/[slug]` (25 reportes) |
+| Administración | `/configuracion/catalogos`, `/usuarios`, `/permisos`, `/bitacora`, `/respaldo`, `/migracion` |
+| Fuera de alcance | `/mejoras` (comisiones, WhatsApp, integración administrativa) |
 
-## Datos y estado
+## Datos de demostración
+APSARA: 18 clientes, 24 créditos, 15 garantías, 9 inversionistas, 12 inversiones, caja física con historial desde sep-2026. ASHIR: 8 clientes, 10 créditos, 6 garantías, 5 inversionistas, 6 inversiones, sin caja. Fecha de corte fija **25/11/2026**. Restablecer: avatar › *Restablecer demostración*.
 
-- Los fixtures son deterministas, con fecha de corte fija **25 nov 2026** (`src/lib/demo-data.ts`). Incluyen 24 créditos, 18 clientes, 13 garantías, 9 inversionistas, 12 inversiones y más de 100 cobros, además de caja, documentos y bitácora.
-- Los importes se guardan en centavos y se muestran con `Intl.NumberFormat('es-MX', MXN)`.
-- Los cobros, altas, retiros y cortes simulados se guardan en `localStorage` (clave `apsara-demo-state`, versionada).
-- **Restablecer la demo:** avatar «Operador demo» › *Restablecer demostración*.
-- Casos de ejemplo de la guía:
-  - **CR-D001:** capital vencido $5,000, interés vencido $2,000 y moratorio $300. Al aplicar el botón «Cargar ejemplo de la guía» se registra un cobro de $3,100 y el saldo de capital pasa de $90,000 a $88,000.
-  - **INV-D001:** $250,000 de capital inicial, retiro de $50,000, capital vigente de $200,000 y rendimiento de muestra de $3,500.
-  - **Caja 25/11:** saldo inicial $35,000, entradas $10,000 y salidas $5,000. Con el cobro en efectivo de $3,100 las entradas suben a $13,100 y el saldo final a $43,100.
+## Documentación
+- [`docs/scope.md`](docs/scope.md) — alcance, confirmados vs. propuestas vs. pendientes
+- [`docs/demo-script.md`](docs/demo-script.md) — guion para directivos (flujos A–H)
+- [`docs/matriz-pantallas.md`](docs/matriz-pantallas.md) — ruta, objetivo, campos, acciones, empresa, relación con Access
+- [`docs/modelo-conceptual.md`](docs/modelo-conceptual.md) — entidades propuestas
+- [`docs/reglas-financieras-pendientes.md`](docs/reglas-financieras-pendientes.md) — reglas por confirmar con evidencia y casos de prueba
+- [`docs/validacion-prototipo.md`](docs/validacion-prototipo.md) — verificaciones ejecutadas y pendientes
+- [`docs/plan-migracion.md`](docs/plan-migracion.md) — propuesta de diagnóstico, migración y conciliación
 
-## Fidelidad con el sistema actual (grabación del 25/11/2026)
-
-- **Tabla de clientes/créditos:** mismas columnas (clave, fecha, monto, plazo, tasa, int. mensual, vencimiento, renovación, préstamo, pagos de capital e interés, saldo), filas en rojo (mora) o verde (liquidado), totales y «Part. %».
-- **Expediente:** bloques Cliente y Crédito, botones Actualizar / Recordatorio / Ajuste de intereses, observaciones generales y de cobranza, las cinco pestañas y la barra de saldos (inicial, pagado, pendiente, vencido, moratorios).
-- **Cuotas y vencimientos:** rejilla de conceptos (concepto, importe, pagos, frec, fcha pag, tasa int, int morat) y las tres modalidades.
-- **Estado de cuenta impreso:** bloques Datos del cliente, Datos del préstamo y Situación actual.
-- **Cobro:** folio, fechas, estatus, saldos pendientes, conceptos no programados, forma de pago, banco, referencia y botón «Láser».
-- **Inversores:** expediente con bloques Inversor e Inversión, calendario Capital + Rend. 1…n con leyenda (pagados / vencidos / por pagar) y estado de cuenta impreso.
-- **Listados de cobros y pagos a inversionistas**, y el reporte «Intereses pendientes de cobro» en matriz mensual.
-
-## Responsivo
-
-El diseño se adapta a escritorio (1920, 1440 y 1280), tableta (1024 y 820) y celular (390). En celular el menú lateral pasa a un cajón, el contexto se elige con un selector, las tablas se desplazan dentro de su contenedor y los documentos tamaño carta se reducen para verse completos.
-
-## Acciones simuladas
-
-Registro de cobros (efectivo o transferencia), alta de crédito, cliente, garantía, inversionista e inversión, pago de rendimiento, retiro de capital, corte de caja, edición de permisos y usuarios, y exportación CSV (UTF-8 con BOM, compatible con Excel). Los documentos se imprimen con `@media print` en tamaño carta y llevan la marca «DOCUMENTO DE DEMOSTRACIÓN — SIN VALIDEZ».
-
-Más detalle en [`docs/scope.md`](docs/scope.md) y en el guion de presentación [`docs/demo-script.md`](docs/demo-script.md).
+## Seguridad del repositorio
+`.gitignore` excluye bases Access (`*.mdb`, `*.accdb`, `*.ldb`, `*.laccdb`), respaldos y volcados, exportaciones de datos reales, credenciales, archivos de entorno y documentos privados. No se agregan archivos confidenciales a `public`, `src` ni fixtures.

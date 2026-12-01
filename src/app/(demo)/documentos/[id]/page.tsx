@@ -4,32 +4,46 @@ import { useParams, useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, FileDown, Printer } from "lucide-react";
 import { useToast } from "@/components/overlay";
 import { Badge, Button, Card, DefList, EmptyState, LinkButton, Notice } from "@/components/ui";
-import { DOC_LABEL, DocumentSheet, docEntity, docExists, parseDocId } from "@/features/documents/sheet";
+import { CompanyBadge } from "@/components/company";
+import { DEMO_MARK, DOC_LABEL, DocumentSheet, docCompany, docEntity, docExists, parseDocId } from "@/features/documents/sheet";
 import { useDemo } from "@/lib/store";
 
 export default function DocumentPreviewPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { state } = useDemo();
+  const { state, fullState, setPrefs } = useDemo();
   const parsed = parseDocId(id);
-  if (!parsed || !docExists(state, parsed.type, parsed.sourceId))
+  if (!parsed || !docExists(state, parsed.type, parsed.sourceId)) {
+    const other = parsed && docExists(fullState, parsed.type, parsed.sourceId) ? docCompany(fullState, parsed.type, parsed.sourceId) : undefined;
     return (
       <Card className="mt-8">
-        <EmptyState icon={AlertTriangle} title="Documento no encontrado" description="El documento no existe en los datos de demostración." action={<LinkButton href="/documentos" variant="primary">Volver a documentos</LinkButton>} />
+        <EmptyState
+          icon={AlertTriangle}
+          title={other ? "Documento de otra empresa" : "Documento no encontrado"}
+          description={other ? `Pertenece a ${other.toUpperCase()}. Por aislamiento no se muestra en la empresa activa.` : "El documento no existe en los datos de demostración."}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              {other && <Button variant="primary" onClick={() => setPrefs({ company: other })}>Cambiar a {other.toUpperCase()}</Button>}
+              <LinkButton href="/documentos">Volver a documentos</LinkButton>
+            </div>
+          }
+        />
       </Card>
     );
+  }
   const { type, sourceId } = parsed;
+  const cid = docCompany(state, type, sourceId);
   const related =
-    type === "solicitud" || type === "pagare" || type === "estado-credito"
+    type === "solicitud" || type === "pagare" || type === "estado-credito" || type === "contrato-credito" || type === "expediente"
       ? `/creditos/${sourceId}`
       : type === "recibo-cobro"
         ? `/cobranza/${sourceId}`
-        : type === "estado-inversion"
+        : type === "estado-inversion" || type === "contrato-inversion"
           ? `/inversiones/${sourceId}`
           : type === "recibo-inversion"
             ? `/inversiones/${state.investmentMovements.find((m) => m.id === sourceId)?.investmentId}`
-            : `/caja/corte?fecha=${sourceId}`;
+            : `/caja/corte?fecha=${sourceId.split("~").pop()}`;
 
   return (
     <div className="anim-fade">
@@ -40,7 +54,7 @@ export default function DocumentPreviewPage() {
           </button>
           <div>
             <h1 className="font-serif text-[26px] font-semibold leading-tight">{DOC_LABEL[type]}</h1>
-            <p className="text-[13px] text-ink-2">{docEntity(state, type, sourceId)}</p>
+            <p className="flex items-center gap-2 text-[13px] text-ink-2">{cid && <CompanyBadge id={cid} />} {docEntity(state, type, sourceId)}</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -66,10 +80,10 @@ export default function DocumentPreviewPage() {
             ]}
           />
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <Badge tone="warn">Sin validez</Badge>
+            <Badge tone="bad">{DEMO_MARK}</Badge>
             <Badge>Datos ficticios</Badge>
           </div>
-          <Notice className="mt-3">Esqueleto visual. Los textos legales definitivos provienen de las plantillas autorizadas de Apsara.</Notice>
+          <Notice className="mt-3">Plantilla visual. La redacción definitiva usará los documentos que el cliente autorice y valide.</Notice>
         </Card>
         <div className="sheet-wrap min-w-0 overflow-x-auto rounded-xl bg-[#e7ecee] p-2 sm:p-4 print:bg-white print:p-0">
           <DocumentSheet state={state} type={type} sourceId={sourceId} />

@@ -1,102 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { addMonths, CUTOFF, cn, fdate, money, monthlyRate } from "@/lib/format";
+import { StatusBadge } from "@/components/ui";
+import { cn, fdate, money } from "@/lib/format";
+import { investmentSchedule } from "@/lib/selectors";
 import type { Investment, InvestmentMovement } from "@/lib/types";
 
-export interface InvRow {
-  key: string;
-  due: string;
-  concept: string;
-  amount: number;
-  balance: number;
-  overdue: number;
-  paid?: InvestmentMovement;
-  state: "pagado" | "vencido" | "por-pagar";
-}
-
-/** Calendario de la inversión como en el sistema actual: CAPITAL + REND 1…n. */
-export function investmentSchedule(inv: Investment, movements: InvestmentMovement[], capital: number): InvRow[] {
-  const step = inv.frequency === "Mensual" ? 1 : inv.frequency === "Trimestral" ? 3 : inv.term;
-  const yields = movements.filter((m) => m.type === "Rendimiento").sort((a, b) => a.paidAt.localeCompare(b.paidAt));
-  const rows: InvRow[] = [];
-  const capPaid = capital <= 0;
-  rows.push({ key: "cap", due: inv.dueDate, concept: "Capital", amount: capital > 0 ? capital : inv.principalCents, balance: capPaid ? 0 : capital, overdue: !capPaid && inv.dueDate < CUTOFF ? capital : 0, state: capPaid ? "pagado" : inv.dueDate < CUTOFF ? "vencido" : "por-pagar" });
-  let i = 0;
-  for (let k = step; k <= inv.term; k += step, i++) {
-    const due = addMonths(inv.startDate, k);
-    const paid = yields[i] && yields[i].paidAt <= addMonths(due, 1) ? yields[i] : undefined;
-    const amount = paid ? paid.amountCents : Math.round(Math.max(capital, 0) * monthlyRate(inv.rate) * step);
-    const state = paid ? "pagado" : due < CUTOFF ? "vencido" : "por-pagar";
-    rows.push({ key: `r${i + 1}`, due, concept: `Rend ${i + 1}`, amount, balance: paid ? 0 : amount, overdue: state === "vencido" ? amount : 0, paid, state });
-  }
-  return rows;
-}
-
-export function InvestmentScheduleTable({ inv, movements, capital, compact }: { inv: Investment; movements: InvestmentMovement[]; capital: number; compact?: boolean }) {
-  const rows = investmentSchedule(inv, movements, capital);
-  const rend = rows.filter((r) => r.key !== "cap");
-  const td = compact ? "px-2 py-1" : "px-3 py-2";
-  const tone = (r: InvRow) => (r.state === "pagado" ? "text-ink" : r.state === "vencido" ? "text-bad bg-bad-bg/50" : "text-info");
+/** Calendario ilustrativo de rendimientos (fórmula pendiente de conciliación). */
+export function InvestmentScheduleTable({ inv, movements, compact, showTax, linkPay }: { inv: Investment; movements: InvestmentMovement[]; capital?: number; compact?: boolean; showTax?: boolean; linkPay?: boolean }) {
+  const rows = investmentSchedule(inv, movements);
+  const td = compact ? "px-2 py-1" : "px-2.5 py-1.5";
+  const tot = rows.reduce((a, r) => ({ amt: a.amt + r.amount, paid: a.paid + (r.paid ? r.paid.amountCents : 0), wh: a.wh + (r.paid?.withholdingCents ?? 0) }), { amt: 0, paid: 0, wh: 0 });
   return (
-    <div className={compact ? "mt-4" : ""}>
-      <div className={cn("overflow-auto rounded-lg border border-line", !compact && "max-h-[480px]")}>
-        <table className={cn("w-full", compact ? "text-[10.5px]" : "text-[12.5px]")}>
-          <caption className="sr-only">Calendario de capital y rendimientos de {inv.key}</caption>
-          <thead className="sticky top-0 z-10 bg-[#f6f8f9] text-ink-2">
-            <tr>
-              {["Venc.", "Concepto", "Importe", "Saldo último", "Saldo venc.", "Pago saldo", "Fecha pago", "Recibo"].map((h, i) => (
-                <th key={h} scope="col" className={cn("whitespace-nowrap border-b border-line font-semibold", td, i >= 2 && i <= 5 ? "text-right" : "text-left")}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.key} className={cn("border-b border-line-soft last:border-0", tone(r), r.key === "cap" && "font-semibold")}>
-                <td className={cn(td, "whitespace-nowrap")}>{fdate(r.due)}</td>
-                <td className={td}>{r.concept}</td>
-                <td className={cn(td, "tnum text-right")}>{money(r.amount)}</td>
-                <td className={cn(td, "tnum text-right")}>{r.balance ? money(r.balance) : ""}</td>
-                <td className={cn(td, "tnum text-right")}>{r.overdue ? money(r.overdue) : ""}</td>
-                <td className={cn(td, "tnum text-right")}>{r.paid ? money(r.paid.amountCents) : ""}</td>
-                <td className={cn(td, "whitespace-nowrap")}>{r.paid ? fdate(r.paid.paidAt) : ""}</td>
+    <div className={cn("overflow-auto rounded-lg border border-line", !compact && "max-h-[520px]")}>
+      <table className={cn("w-full", compact ? "text-[10.5px]" : "text-[12px]")}>
+        <caption className="sr-only">Calendario de rendimientos de {inv.key}</caption>
+        <thead className="sticky top-0 z-10 bg-[#f6f8f9] text-ink-2">
+          <tr className={compact ? "text-[10px]" : "text-[11px]"}>
+            {["No.", "Vencimiento", "Capital base", "Rendimiento bruto", ...(showTax ? ["Retención", "IVA"] : []), "Importe neto pagado", "Folio", "Estatus", ...(linkPay ? [""] : [])].map((h, i) => (
+              <th key={h + i} scope="col" className={cn("whitespace-nowrap border-b border-line px-2.5 py-2 font-semibold", i >= 2 && i <= (showTax ? 6 : 4) ? "text-right" : "text-left")}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.n} className={cn("border-b border-line-soft last:border-0", r.status === "Vencida" && "bg-bad-bg/60 text-bad", r.status === "Pagada" && "text-ok", r.status === "Programada" && "text-future", r.status === "Próxima" && "font-semibold")}>
+              <td className={td}>{r.n}</td>
+              <td className={cn(td, "whitespace-nowrap")}>{fdate(r.date)}</td>
+              <td className={cn(td, "tnum text-right")}>{money(Math.max(0, r.capital))}</td>
+              <td className={cn(td, "tnum text-right")}>{money(r.amount)}</td>
+              {showTax && <td className={cn(td, "tnum text-right")}>{r.paid?.withholdingCents ? money(r.paid.withholdingCents) : "—"}</td>}
+              {showTax && <td className={cn(td, "tnum text-right")}>{r.paid?.vatCents ? money(r.paid.vatCents) : "—"}</td>}
+              <td className={cn(td, "tnum text-right")}>{r.paid ? money(r.paid.amountCents) : "—"}</td>
+              <td className={cn(td, "whitespace-nowrap")}>{r.paid?.folio ?? ""}</td>
+              <td className={td}>
+                <StatusBadge status={r.status} />
+              </td>
+              {linkPay && (
                 <td className={td}>
-                  {r.paid ? (
-                    compact ? (
-                      r.paid.folio
-                    ) : (
-                      <Link href={`/documentos/recibo-inversion--${r.paid.id}`} className="text-primary hover:underline">
-                        {r.paid.folio}
-                      </Link>
-                    )
-                  ) : (
-                    ""
+                  {!r.paid && r.status !== "Programada" && (
+                    <Link href={`/inversiones/pagos/nuevo?inversion=${inv.id}&venc=${r.date}`} className="text-[11.5px] font-semibold text-primary hover:underline">
+                      Registrar pago
+                    </Link>
                   )}
                 </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="sticky bottom-0 bg-[#eef3f2] font-semibold">
-            <tr>
-              <td className={td} colSpan={2}>
-                Total rendimientos
-              </td>
-              <td className={cn(td, "tnum text-right")}>{money(rend.reduce((x, r) => x + r.amount, 0))}</td>
-              <td className={cn(td, "tnum text-right")}>{money(rend.reduce((x, r) => x + r.balance, 0))}</td>
-              <td className={cn(td, "tnum text-right")}>{money(rend.reduce((x, r) => x + r.overdue, 0))}</td>
-              <td className={cn(td, "tnum text-right")}>{money(rend.reduce((x, r) => x + (r.paid?.amountCents ?? 0), 0))}</td>
-              <td colSpan={2} />
+              )}
             </tr>
-          </tfoot>
-        </table>
-      </div>
-      <div className={cn("mt-2 flex flex-wrap gap-4 text-ink-2", compact ? "text-[9.5px]" : "text-[11.5px]")}>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-sm bg-ink" aria-hidden /> Rendimientos pagados</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-sm bg-bad" aria-hidden /> Rendimientos vencidos</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-sm bg-info" aria-hidden /> Rendimientos por pagar</span>
-      </div>
+          ))}
+        </tbody>
+        <tfoot className="sticky bottom-0 bg-[#eef3f2] font-semibold">
+          <tr>
+            <td className={td} colSpan={3}>
+              Total ({rows.length} periodos)
+            </td>
+            <td className={cn(td, "tnum text-right")}>{money(tot.amt)}</td>
+            {showTax && <td className={cn(td, "tnum text-right")}>{money(tot.wh)}</td>}
+            {showTax && <td />}
+            <td className={cn(td, "tnum text-right")}>{money(tot.paid)}</td>
+            <td colSpan={linkPay ? 3 : 2} />
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }

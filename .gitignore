@@ -39,3 +39,41 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ---- Datos reales / confidenciales: NUNCA versionar ----
+# Bases de datos Access y archivos de bloqueo
+*.mdb
+*.accdb
+*.ldb
+*.laccdb
+*.mde
+*.accde
+# Respaldos y volcados de bases de datos
+*.bak
+*.backup
+*.sql
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+# Exportaciones de datos reales
+/exports/
+/export-real/
+/datos-reales/
+*.real.csv
+*.real.xlsx
+# Credenciales y secretos
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+service-account*.json
+# Documentos privados del cliente
+/privado/
+/private/
+/docs-cliente/
+*.docx
+*.xlsx
+*.pdf

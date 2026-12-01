@@ -1,26 +1,34 @@
-# Alcance, supuestos y limitaciones
+# Alcance, supuestos y limitaciones (V2)
 
 ## Base documental
-- Reunión del 25/11/2026 (transcripción y minuta) y grabación de la sesión, donde se compartió en pantalla el sistema Access: expediente con pestañas Registro / Cuotas y venc. / Estado de cuenta / Mvtos realizados / Contratos; cobro con saldos pendientes y conceptos no programados; tres modalidades de cuotas.
-- Megaprompt «Apsara_Mega_Prompt_Claude_NextJS».
+- Reunión del 25/11/2026 (minuta y grabación con el sistema Access en pantalla).
+- Megaprompt V2 "Modernización de los prototipos visuales basada en Microsoft Access".
+- **No** se usaron bases de datos reales, archivos MDB, credenciales, expedientes ni documentos contractuales. Todos los datos son sintéticos y creados desde cero.
 
-## Incluido en la demo (alcance base cotizado)
-Clientes, créditos en efectivo y por transferencia, garantías y aforo (relación ilustrativa), cobranza, cuotas, intereses y moratorios mostrados con fixtures, inversiones, rendimientos, retiros de capital, caja, cortes, estados de cuenta, solicitudes, pagarés, recibos, exportación a Excel (CSV), usuarios, permisos, bitácora y respaldo (conceptual).
+## Arquitectura
+- Prototipo: Next.js 15 + React 19 + TypeScript + Tailwind v4, estado en `localStorage`.
+- Definitiva (contratada): aplicación de escritorio Windows en **Flutter**, API **Spring Boot**, base **MySQL**. Este prototipo es la referencia visual y funcional.
 
-## Fuera de alcance (pantalla `/mejoras`)
-Comisiones, integración administrativa y avisos por WhatsApp. Se muestran solo como conceptos «Por definir» y no tienen ningún cálculo ni integración.
+## Incluido (alcance contratado, representado visualmente)
+Multiempresa (APSARA / ASHIR / consolidado de consulta), clientes y expediente integral, cartera, expediente de crédito con pestañas de Access, cuotas y vencimientos, garantías (generales y vehiculares) y aforo ilustrativo, cobranza con distribución manual, estado de cuenta, inversionistas y beneficiarios, inversiones, rendimientos, pagos a inversionistas, retiros, bancos y cuentas, movimientos financieros, caja y cortes, documentos, reportes, catálogos, usuarios, permisos, bitácora, respaldos, diagnóstico y migración.
 
-## Decisiones de diseño propuestas (no son requisitos confirmados)
-Dashboard ejecutivo, búsqueda global con Ctrl+K, selector de contexto Todas/Efectivo/Transferencia, roles de ejemplo (Administrador, Operación, Cobranza, Consulta/Dirección), filtros avanzados, densidad cómoda/compacta, asistente de alta de crédito, calendario de vencimientos, alertas internas, vista de migración y monograma «A» como logotipo provisional.
+## Fuera de alcance (`/mejoras`)
+Comisiones automatizadas, WhatsApp e integración administrativa. Separadas del menú operativo, sin cálculo ni integración.
 
-## Supuestos provisionales
-- Los planes PF100/PF200/PF300 se asocian a las tres modalidades, pero esa relación es ilustrativa.
-- La relación de garantía se calcula como valor de la garantía ÷ monto original o saldo total (el criterio va indicado en cada pantalla). La definición real de aforo está por validar.
-- Los planes de pago se generan con fórmulas ilustrativas (`src/lib/schedule.ts`) y **no** replican las reglas de Access.
-- Los traspasos a banco que aparecen en caja son ficticios. Solo sirven para mantener un saldo operativo coherente.
-- Promotores y comisión % se muestran como datos informativos heredados.
+## Clasificación de lo que se muestra
+| Tipo | Ejemplos |
+|---|---|
+| **Confirmado** (visto en la reunión) | Pestañas del expediente, tres modalidades de cuotas, cobro con saldos pendientes y no programados, caja con corte diario, inversiones con rendimientos y retiros, vaciado de documentos, matriz de intereses pendientes |
+| **Propuesta de diseño** | Panel ejecutivo, búsqueda global, columnas configurables, libro de movimientos derivado, flujo guiado de corte, roles propuestos, catálogos editables, asistente de migración |
+| **Regla pendiente** | Fórmulas de interés y moratorio, orden de aplicación, liquidación, renovación, aforo, IVA, retenciones, cancelaciones (ver `reglas-financieras-pendientes.md`) |
+
+## Supuestos provisionales (pendientes de aprobación)
+- APSARA opera con caja física; ASHIR se orienta a transferencias. Configurable en Catálogos › Empresas.
+- Los campos fiscales (IVA, retención) se muestran como opcionales en el perfil de ASHIR, sin porcentaje definido. **No** se afirma que alguna empresa esté exenta o sujeta.
+- Las claves de plan no se asocian a modalidades de forma definitiva.
+- Roles y permisos son propuestas; los permisos del frontend no son una medida de seguridad.
 
 ## Limitaciones
-- No hay persistencia en servidor: el estado vive en `localStorage` de cada navegador.
-- No existe seguridad real. La pantalla de acceso es ilustrativa.
-- Las fórmulas de intereses, moratorios y prorrateos deben validarse contra los archivos de Access durante la migración.
+- Sin servidor, autenticación real, conexión bancaria, SPEI ni mensajería.
+- Fecha de corte fija (25/11/2026).
+- Exportación en CSV compatible con Excel (no XLSX nativo).

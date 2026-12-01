@@ -1,104 +1,159 @@
 import type { LucideIcon } from "lucide-react";
-import { Banknote, BarChart3, Calendar, FileText, Home, Layers, PiggyBank, Settings, ShieldCheck, Sparkles, Users, Wallet } from "lucide-react";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  Coins,
+  Database,
+  FilePlus2,
+  FileSignature,
+  FileText,
+  FolderOpen,
+  History,
+  Home,
+  KeyRound,
+  Landmark,
+  Layers,
+  ListChecks,
+  MessageCircle,
+  PiggyBank,
+  Plus,
+  Receipt,
+  ScrollText,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  UserCog,
+  Users,
+  Wallet,
+  Workflow,
+  CreditCard,
+  Scissors,
+} from "lucide-react";
 
-export interface NavChild {
-  label: string;
-  href: string;
-}
 export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
-  match: string[];
-  children?: NavChild[];
+  /** Rutas que activan el elemento. Si href tiene query, se compara la URL completa. */
+  match?: string[];
+  /** Operación de escritura: se deshabilita en consolidado. */
+  write?: boolean;
+  future?: boolean;
+}
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+  future?: boolean;
 }
 
-export const NAV: NavItem[] = [
-  { label: "Panel ejecutivo", href: "/dashboard", icon: Home, match: ["/dashboard"] },
+export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Créditos",
-    href: "/creditos",
-    icon: Layers,
-    match: ["/creditos"],
-    children: [
-      { label: "Cartera", href: "/creditos" },
-      { label: "Nuevo crédito", href: "/creditos/nuevo" },
-      { label: "Cuotas y vencimientos", href: "/creditos/cr01/cuotas" },
+    label: "General",
+    items: [
+      { label: "Panel ejecutivo", href: "/dashboard", icon: Home },
+      { label: "Agenda de vencimientos", href: "/vencimientos", icon: CalendarDays },
     ],
   },
-  { label: "Clientes", href: "/clientes", icon: Users, match: ["/clientes"] },
-  { label: "Garantías", href: "/garantias", icon: ShieldCheck, match: ["/garantias"] },
   {
-    label: "Cobranza",
-    href: "/cobranza",
-    icon: Calendar,
-    match: ["/cobranza", "/vencimientos"],
-    children: [
-      { label: "Vencimientos", href: "/vencimientos" },
-      { label: "Registrar cobro", href: "/cobranza/nuevo" },
-      { label: "Historial", href: "/cobranza?tab=cobros" },
+    label: "Operación de créditos",
+    items: [
+      { label: "Clientes", href: "/clientes", icon: Users, match: ["/clientes"] },
+      { label: "Cartera de créditos", href: "/creditos", icon: Layers, match: ["/creditos"] },
+      { label: "Nuevo crédito", href: "/creditos/nuevo", icon: Plus, write: true },
+      { label: "Garantías", href: "/garantias", icon: ShieldCheck, match: ["/garantias"] },
+      { label: "Cobranza", href: "/cobranza", icon: Wallet, match: ["/cobranza"] },
+      { label: "Historial de cobros", href: "/cobranza?tab=cobros", icon: History },
     ],
   },
   {
     label: "Inversiones",
-    href: "/inversiones",
-    icon: PiggyBank,
-    match: ["/inversiones"],
-    children: [
-      { label: "Inversionistas", href: "/inversiones?tab=inversionistas" },
-      { label: "Cartera", href: "/inversiones?tab=inversiones" },
-      { label: "Movimientos", href: "/inversiones/movimientos" },
+    items: [
+      { label: "Inversionistas", href: "/inversiones?tab=inversionistas", icon: Users, match: ["/inversionistas"] },
+      { label: "Cartera de inversiones", href: "/inversiones?tab=inversiones", icon: PiggyBank, match: ["/inversiones"] },
+      { label: "Nueva inversión", href: "/inversiones/nueva", icon: FilePlus2, write: true },
+      { label: "Rendimientos y vencimientos", href: "/inversiones/rendimientos", icon: TrendingUp, match: ["/inversiones/rendimientos", "/inversiones/pagos"] },
+      { label: "Movimientos de inversiones", href: "/inversiones/movimientos", icon: ArrowLeftRight },
     ],
   },
   {
-    label: "Caja",
-    href: "/caja",
-    icon: Wallet,
-    match: ["/caja"],
-    children: [
-      { label: "Movimientos", href: "/caja" },
-      { label: "Corte diario", href: "/caja/corte" },
+    label: "Tesorería",
+    items: [
+      { label: "Bancos y cuentas", href: "/tesoreria/bancos", icon: Landmark, match: ["/tesoreria/bancos", "/tesoreria/cuentas"] },
+      { label: "Movimientos financieros", href: "/tesoreria/movimientos", icon: CreditCard, match: ["/tesoreria/movimientos"] },
+      { label: "Caja", href: "/caja", icon: Coins },
+      { label: "Cortes", href: "/caja/corte", icon: Scissors },
     ],
   },
-  { label: "Documentos", href: "/documentos", icon: FileText, match: ["/documentos"] },
-  { label: "Reportes", href: "/reportes", icon: BarChart3, match: ["/reportes"] },
   {
-    label: "Configuración",
-    href: "/configuracion/usuarios",
-    icon: Settings,
-    match: ["/configuracion"],
-    children: [
-      { label: "Usuarios", href: "/configuracion/usuarios" },
-      { label: "Permisos", href: "/configuracion/permisos" },
-      { label: "Bitácora", href: "/configuracion/bitacora" },
-      { label: "Respaldo", href: "/configuracion/respaldo" },
+    label: "Documentación",
+    items: [
+      { label: "Expedientes documentales", href: "/documentos?cat=expedientes", icon: FolderOpen },
+      { label: "Contratos", href: "/documentos?cat=contratos", icon: FileSignature },
+      { label: "Recibos", href: "/documentos?cat=recibos", icon: Receipt },
+      { label: "Estados de cuenta", href: "/documentos?cat=estados", icon: ScrollText },
+      { label: "Reportes", href: "/reportes", icon: BarChart3, match: ["/reportes"] },
+    ],
+  },
+  {
+    label: "Administración",
+    items: [
+      { label: "Catálogos", href: "/configuracion/catalogos", icon: BookOpen },
+      { label: "Usuarios", href: "/configuracion/usuarios", icon: UserCog },
+      { label: "Roles y permisos", href: "/configuracion/permisos", icon: KeyRound },
+      { label: "Bitácora", href: "/configuracion/bitacora", icon: ListChecks },
+      { label: "Respaldos", href: "/configuracion/respaldo", icon: Database },
+      { label: "Diagnóstico y migración", href: "/configuracion/migracion", icon: Workflow },
+    ],
+  },
+  {
+    label: "Mejoras futuras · fuera de alcance",
+    future: true,
+    items: [
+      { label: "Comisiones automatizadas", href: "/mejoras#comisiones", icon: Sparkles, future: true },
+      { label: "WhatsApp", href: "/mejoras#whatsapp", icon: MessageCircle, future: true },
+      { label: "Integración administrativa", href: "/mejoras#integracion", icon: Building2, future: true },
     ],
   },
 ];
 
-export const NAV_FOOTER = { label: "Próximas mejoras", href: "/mejoras", icon: Sparkles };
-export const CASH_ICON = Banknote;
+/** Rutas de escritura: se bloquean en la vista consolidada. */
+export const WRITE_ROUTES = ["/creditos/nuevo", "/cobranza/nuevo", "/inversiones/nueva", "/inversiones/pagos/nuevo"];
 
 export const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Panel ejecutivo",
-  creditos: "Créditos",
+  creditos: "Cartera de créditos",
   nuevo: "Nuevo",
   nueva: "Nueva",
   cuotas: "Cuotas y vencimientos",
   clientes: "Clientes",
   garantias: "Garantías",
   cobranza: "Cobranza",
-  vencimientos: "Vencimientos",
+  vencimientos: "Agenda de vencimientos",
   inversiones: "Inversiones",
+  inversionistas: "Inversionistas",
+  rendimientos: "Rendimientos y vencimientos",
+  pagos: "Pagos a inversionistas",
   movimientos: "Movimientos",
+  tesoreria: "Tesorería",
+  bancos: "Bancos y cuentas",
+  cuentas: "Cuentas",
   caja: "Caja",
-  corte: "Corte diario",
+  corte: "Cortes",
   documentos: "Documentos",
   reportes: "Reportes",
-  configuracion: "Configuración",
+  configuracion: "Administración",
+  catalogos: "Catálogos",
   usuarios: "Usuarios",
-  permisos: "Permisos",
+  permisos: "Roles y permisos",
   bitacora: "Bitácora",
-  respaldo: "Respaldo",
-  mejoras: "Próximas mejoras",
+  respaldo: "Respaldos",
+  migracion: "Diagnóstico y migración",
+  mejoras: "Mejoras futuras",
 };
+
+export const NAV_ICON_FALLBACK = ClipboardList;
+export const DOC_ICON = FileText;

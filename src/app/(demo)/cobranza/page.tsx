@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { AlertTriangle, CalendarClock, Download, HandCoins, Receipt, Wallet } from "lucide-react";
+import { CompanyBadge } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { DateRange, FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { useToast } from "@/components/overlay";
 import { Badge, Button, Card, ChannelBadge, KpiCard, LinkButton, PageHeader, StatusBadge, Tabs } from "@/components/ui";
 import { CUTOFF, CUTOFF_LABEL, diffDays, fdate, integer, money } from "@/lib/format";
 import { centsPlain, exportCsv } from "@/lib/export";
-import { balanceOf, collectionToLate, collectionTotal, installmentStatus, lateOf, matchContext, summarizeAll } from "@/lib/selectors";
+import { balanceOf, collectionBreakdown, collectionTotal, installmentStatus, isVoid, lateOf, matchContext, summarizeAll } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import type { Collection, Installment } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
@@ -31,7 +32,7 @@ interface Pending {
 }
 
 export default function CobranzaPage() {
-  const { state, prefs } = useDemo();
+  const { state, prefs, canWrite } = useDemo();
   const router = useRouter();
   const toast = useToast();
   const [f, setF] = useQueryState({ tab: "pendientes", q: "", estatus: "", concepto: "", forma: "", desde: "", hasta: "" });
@@ -89,7 +90,8 @@ export default function CobranzaPage() {
       .sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.folio.localeCompare(a.folio));
   }, [state, prefs.context, f.q, f.forma, f.desde, f.hasta]);
 
-  const today = state.collections.filter((c) => c.paidAt === CUTOFF && matchContext(prefs.context, c.method));
+  const today = state.collections.filter((c) => c.paidAt === CUTOFF && matchContext(prefs.context, c.method) && !isVoid(c.status));
+  const valid = collections.filter((c) => !isVoid(c.status));
   const allPending = sums.filter((s) => matchContext(prefs.context, s.credit.channel));
   const overdueTotal = allPending.reduce((x, s) => x + s.overdue, 0);
   const upcoming7 = state.installments.filter((r) => {
@@ -100,7 +102,7 @@ export default function CobranzaPage() {
   const clientOf = (c: Collection) => state.clients.find((x) => x.id === credit(c).clientId)!.name;
 
   const exportCols = () => {
-    exportCsv(`cobros-demo-${CUTOFF}`, ["Folio", "Fecha de pago", "Crédito", "Cliente", "Forma de pago", "Referencia", "Pago a saldo", "Pago a moratorio", "Total", "Estatus"], collections.map((c) => [c.folio, c.paidAt, credit(c).key, clientOf(c), c.method, c.reference ?? "", centsPlain(collectionTotal(c) - collectionToLate(c)), centsPlain(collectionToLate(c)), centsPlain(collectionTotal(c)), c.status]));
+    exportCsv(`cobros-${prefs.company}-${CUTOFF}`, ["Empresa", "Folio", "Fecha de registro", "Fecha efectiva", "Crédito", "Cliente", "Forma de pago", "Referencia", "Capital", "Interés", "Moratorio", "Otros", "IVA", "Total", "Estatus"], collections.map((c) => { const b = collectionBreakdown(c, state.installments); return [c.companyId.toUpperCase(), c.folio, c.recordedAt, c.paidAt, credit(c).key, clientOf(c), c.method, c.reference ?? "", centsPlain(b.capital), centsPlain(b.interes), centsPlain(b.moratorio), centsPlain(b.otros), centsPlain(b.iva), centsPlain(collectionTotal(c)), c.status]; }));
     toast({ title: "Exportación generada", body: `CSV con ${collections.length} cobros ficticios.` });
   };
 
@@ -109,15 +111,17 @@ export default function CobranzaPage() {
       <PageHeader
         title="Cobranza"
         subtitle={`Saldos pendientes, cobros registrados y vencimientos · corte ${CUTOFF_LABEL}`}
-        meta={prefs.context !== "todas" ? <Badge tone="info">Contexto: {prefs.context === "efectivo" ? "Efectivo" : "Transferencia"}</Badge> : undefined}
+        meta={prefs.context !== "todas" ? <Badge tone="info">Forma de pago: {prefs.context === "efectivo" ? "Efectivo" : "Transferencia"}</Badge> : undefined}
         actions={
           <>
             <LinkButton href="/vencimientos" icon={CalendarClock}>
-              Calendario de vencimientos
+              Agenda de vencimientos
             </LinkButton>
-            <LinkButton href="/cobranza/nuevo" variant="primary" icon={Receipt}>
-              Registrar cobro
-            </LinkButton>
+            {canWrite && (
+              <LinkButton href="/cobranza/nuevo" variant="primary" icon={Receipt}>
+                Registrar cobro
+              </LinkButton>
+            )}
           </>
         }
       />
@@ -172,8 +176,8 @@ export default function CobranzaPage() {
               { key: "mo", header: "Moratorio", align: "right", render: (p) => (p.late ? money(p.late) : "—"), footer: money(pending.reduce((x, p) => x + p.late, 0)) },
               { key: "sa", header: "Saldo actual", align: "right", sort: (p) => p.balance, render: (p) => <b>{money(p.balance)}</b>, footer: money(pending.reduce((x, p) => x + p.balance, 0)) },
               { key: "st", header: "Estatus", render: (p) => <StatusBadge status={p.status} /> },
-              { key: "ch", header: "Contexto", render: (p) => <ChannelBadge channel={p.channel} /> },
-              { key: "a", header: <span className="sr-only">Acción</span>, align: "right", render: (p) => <LinkButton size="sm" variant="outline" href={`/cobranza/nuevo?credito=${p.creditId}`}>Registrar cobro</LinkButton> },
+              { key: "ch", header: "Forma de pago", render: (p) => <ChannelBadge channel={p.channel} /> },
+              ...(canWrite ? [{ key: "a", header: <span className="sr-only">Acción</span>, align: "right" as const, render: (p: Pending) => <LinkButton size="sm" variant="outline" href={`/cobranza/nuevo?credito=${p.creditId}`}>Registrar cobro</LinkButton> }] : []),
             ]}
           />
         ) : (
@@ -188,13 +192,14 @@ export default function CobranzaPage() {
               { key: "fp", header: "Fecha de pago", sort: (c) => c.paidAt, render: (c) => fdate(c.paidAt) },
               { key: "cr", header: "Clave", render: (c) => credit(c).key },
               { key: "cl", header: "Cliente", render: (c) => <span className="block max-w-[200px] truncate">{clientOf(c)}</span> },
-              { key: "mc", header: "Crédito", align: "right", render: (c) => money(credit(c).principalCents) },
-              { key: "pl", header: "Plazo", align: "right", render: (c) => credit(c).term },
-              { key: "ps", header: "Pago saldo", align: "right", render: (c) => money(collectionTotal(c) - collectionToLate(c)), footer: money(collections.reduce((x, c) => x + collectionTotal(c) - collectionToLate(c), 0)) },
+              ...(prefs.company === "consolidado" ? [{ key: "emp", header: "Empresa", render: (c: Collection) => <CompanyBadge id={c.companyId} /> }] : []),
               { key: "fm", header: "Forma de pago", render: (c) => <ChannelBadge channel={c.method} /> },
               { key: "ref", header: "Referencia", render: (c) => <span className="text-ink-2">{c.reference ?? "—"}</span> },
-              { key: "mor", header: "Pago morat.", align: "right", render: (c) => money(collectionToLate(c)), footer: money(collections.reduce((x, c) => x + collectionToLate(c), 0)) },
-              { key: "tot", header: "Pago total", align: "right", sort: (c) => collectionTotal(c), render: (c) => <b>{money(collectionTotal(c))}</b>, footer: money(collections.reduce((x, c) => x + collectionTotal(c), 0)) },
+              { key: "cap", header: "Capital", align: "right", render: (c) => money(collectionBreakdown(c, state.installments).capital), footer: money(valid.reduce((x, c) => x + collectionBreakdown(c, state.installments).capital, 0)) },
+              { key: "int", header: "Interés", align: "right", render: (c) => money(collectionBreakdown(c, state.installments).interes), footer: money(valid.reduce((x, c) => x + collectionBreakdown(c, state.installments).interes, 0)) },
+              { key: "mor", header: "Moratorio", align: "right", render: (c) => money(collectionBreakdown(c, state.installments).moratorio), footer: money(valid.reduce((x, c) => x + collectionBreakdown(c, state.installments).moratorio, 0)) },
+              { key: "otr", header: "Otros", title: "GPS, seguros, gastos y otros conceptos", align: "right", render: (c) => money(collectionBreakdown(c, state.installments).otros), footer: money(valid.reduce((x, c) => x + collectionBreakdown(c, state.installments).otros, 0)) },
+              { key: "tot", header: "Total", align: "right", sort: (c) => collectionTotal(c), render: (c) => <b className={isVoid(c.status) ? "text-muted line-through" : ""}>{money(collectionTotal(c))}</b>, footer: money(valid.reduce((x, c) => x + collectionTotal(c), 0)) },
               { key: "st", header: "Estatus", render: (c) => <StatusBadge status={c.status} /> },
             ]}
           />

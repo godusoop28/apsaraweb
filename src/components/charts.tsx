@@ -75,3 +75,21 @@ export function Bars({ data, height = 200, seriesLabel = "Cobrado", color = "#08
     </div>
   );
 }
+
+/** Barras agrupadas de dos series (p. ej. entradas vs. salidas, APSARA vs. ASHIR). */
+export function PairBars({ data, height = 200, a, b }: { data: { label: string; a: number; b: number; full?: string }[]; height?: number; a: { name: string; color: string }; b: { name: string; color: string } }) {
+  return (
+    <div className="w-full min-w-0 overflow-hidden">
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke="#EAF0F2" vertical={false} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#6B7D84" }} interval="preserveStartEnd" />
+          <YAxis tickLine={false} axisLine={false} width={56} tick={{ fontSize: 11, fill: "#6B7D84" }} tickFormatter={(v) => moneyShort(Number(v))} />
+          <Tooltip cursor={{ fill: "rgba(8,127,101,0.06)" }} contentStyle={tooltipStyle} formatter={(v, n) => [money(Number(v)), n === "a" ? a.name : b.name]} labelFormatter={(l, p) => (p?.[0]?.payload as { full?: string })?.full ?? String(l)} />
+          <Bar dataKey="a" name="a" fill={a.color} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+          <Bar dataKey="b" name="b" fill={b.color} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

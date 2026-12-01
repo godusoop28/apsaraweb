@@ -1,19 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { ConfirmDialog, useToast } from "@/components/overlay";
 import { Button, Card, Field, Notice, PageHeader, Segmented, SelectField, TextArea, TextField } from "@/components/ui";
 import { addMonths, CUTOFF, fdate, money, parseMoney } from "@/lib/format";
 import { useDemo } from "@/lib/store";
+import { useQueryState } from "@/lib/use-query-state";
 import type { Channel, InvestmentFrequency } from "@/lib/types";
 
 export default function NuevaInversionPage() {
-  const { state, actions } = useDemo();
+  const { state, actions, company } = useDemo();
   const router = useRouter();
   const toast = useToast();
-  const [f, setF] = useState({ investorId: "", amount: "100000.00", start: CUTOFF, term: "12", frequency: "Mensual" as InvestmentFrequency, rate: "1.50", period: "mensual" as "mensual" | "anual", channel: "transferencia" as Channel, bank: "Banco Demo Uno", reference: "", notes: "" });
+  const [qp] = useQueryState({ inversionista: "" });
+  const accounts = state.accounts.filter((a) => a.status !== "Inactiva");
+  const [f, setF] = useState({ investorId: "", amount: "100000.00", start: CUTOFF, term: "12", frequency: "Mensual" as InvestmentFrequency, rate: "1.50", period: "mensual" as "mensual" | "anual", channel: "transferencia" as Channel, bank: "", reference: "", notes: "", type: "Inversión a plazo fijo", promoterId: "", notesOps: "" });
+  useEffect(() => {
+    setF((x) => ({ ...x, investorId: state.investors.some((i) => i.id === qp.inversionista) ? qp.inversionista : "", channel: company?.cashEnabled ? x.channel : "transferencia", bank: accounts.find((a) => a.alias.startsWith("Inversi"))?.id ?? accounts[0]?.id ?? "" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [company?.id, qp.inversionista]);
   const [tried, setTried] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const amount = parseMoney(f.amount);
@@ -23,11 +30,11 @@ export default function NuevaInversionPage() {
 
   const save = () => {
     const id = actions.addInvestment(
-      { investorId: f.investorId, principalCents: amount, channel: f.channel, startDate: f.start, term: Number(f.term), rate: { value: Number(f.rate) || 0, period: f.period }, frequency: f.frequency, notes: f.notes || "Inversión registrada en la demostración." },
+      { investorId: f.investorId, principalCents: amount, channel: f.channel, startDate: f.start, firstPaymentDate: addMonths(f.start, f.frequency === "Mensual" ? 1 : f.frequency === "Trimestral" ? 3 : Number(f.term) || 1), term: Number(f.term), rate: { value: Number(f.rate) || 0, period: f.period }, frequency: f.frequency, investmentType: f.type, promoterId: f.promoterId || undefined, notes: f.notes || "Inversión registrada en la demostración.", notesOps: f.notesOps || undefined },
       f.channel === "transferencia" ? f.bank : undefined,
       f.channel === "transferencia" ? f.reference || "REF-DEMO" : undefined,
     );
-    toast({ title: "Simulación completada", body: f.channel === "efectivo" ? "Inversión recibida en efectivo: se registró entrada en caja demo." : "Inversión por transferencia: no afecta la caja física." });
+    toast({ title: "Simulación completada", body: f.channel === "efectivo" ? "Inversión recibida en efectivo: se registró entrada en la caja de la empresa." : "Inversión por transferencia: no afecta la caja física." });
     router.push(`/inversiones/${id}`);
   };
 
@@ -37,7 +44,7 @@ export default function NuevaInversionPage() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="p-5">
           <div className="grid gap-4 sm:grid-cols-3">
-            <SelectField label="Inversionista" required className="sm:col-span-2" value={f.investorId} onChange={(e) => setF({ ...f, investorId: e.target.value })} hint={tried && errs.investorId ? errs.investorId : "¿No existe? Regístralo desde Inversiones › Nuevo inversionista."}>
+            <SelectField label="Inversionista" required className="sm:col-span-2" value={f.investorId} onChange={(e) => setF({ ...f, investorId: e.target.value })} hint={tried && errs.investorId ? errs.investorId : "Sólo inversionistas de la empresa activa."}>
               <option value="">Selecciona…</option>
               {state.investors.map((i) => (
                 <option key={i.id} value={i.id}>
@@ -53,24 +60,41 @@ export default function NuevaInversionPage() {
               <option>Trimestral</option>
               <option>Al vencimiento</option>
             </SelectField>
-            <TextField label="Tasa demo (%)" inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} />
+            <TextField label="Tasa de rendimiento (%)" inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} />
             <SelectField label="Periodicidad de la tasa" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as "mensual" | "anual" })}>
               <option value="mensual">Mensual</option>
               <option value="anual">Anual</option>
             </SelectField>
-            <Field label="Método de recepción">
-              <Segmented label="Método" value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
+            <SelectField label="Tipo de inversión" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+              {state.catalogs["tipos-inversion"].filter((c) => c.companyId === "ambas" || c.companyId === company?.id).map((c) => (
+                <option key={c.id}>{c.name}</option>
+              ))}
+            </SelectField>
+            <SelectField label="Promotor" value={f.promoterId} onChange={(e) => setF({ ...f, promoterId: e.target.value })}>
+              <option value="">Sin promotor</option>
+              {state.promoters.filter((p) => p.scope === "Inversiones").map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </SelectField>
+            <Field label="Forma de pago (recepción)">
+              <Segmented label="Forma de pago" value={f.channel} onChange={(v) => setF({ ...f, channel: v })} options={[...(company?.cashEnabled ? [{ value: "efectivo" as const, label: "Efectivo" }] : []), { value: "transferencia" as const, label: "Transferencia" }]} />
             </Field>
             {f.channel === "transferencia" && (
               <>
-                <SelectField label="Banco" value={f.bank} onChange={(e) => setF({ ...f, bank: e.target.value })}>
-                  <option>Banco Demo Uno</option>
-                  <option>Banco Demo Dos</option>
+                <SelectField label="Banco · cuenta" value={f.bank} onChange={(e) => setF({ ...f, bank: e.target.value })}>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {state.banks.find((b) => b.id === a.bankId)?.name} · {a.alias} {a.masked}
+                    </option>
+                  ))}
                 </SelectField>
                 <TextField label="Referencia (ficticia)" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
               </>
             )}
-            <TextArea label="Observaciones" className="sm:col-span-3" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            <TextArea label="Observaciones generales" className="sm:col-span-3" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            <TextArea label="Observaciones operativas" className="sm:col-span-3" value={f.notesOps} onChange={(e) => setF({ ...f, notesOps: e.target.value })} />
           </div>
           <div className="mt-5 flex justify-end gap-2 border-t border-line pt-4">
             <Button onClick={() => router.back()}>Cancelar</Button>
@@ -90,7 +114,9 @@ export default function NuevaInversionPage() {
           <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted">Revisión</p>
           <dl className="mt-3 space-y-2 text-[13px]">
             {[
+              ["Empresa", company?.shortName ?? "—"],
               ["Inversionista", investor?.name ?? "—"],
+              ["Tipo", f.type],
               ["Monto", money(amount)],
               ["Inicio", fdate(f.start)],
               ["Vencimiento", fdate(addMonths(f.start, Number(f.term) || 0))],

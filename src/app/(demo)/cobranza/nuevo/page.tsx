@@ -1,153 +1,235 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Printer, ChevronDown, ChevronUp, ClipboardList, ListChecks, Receipt, Search, Sparkles, Wallet } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardList, FileText, Printer, Receipt, Save, Search, Sparkles, Wallet } from "lucide-react";
+import { CompanyBadge } from "@/components/company";
 import { Modal, useToast } from "@/components/overlay";
-import { Badge, Button, Card, ChannelBadge, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Segmented, Select, SelectField, StatusBadge } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Segmented, Select, SelectField, StatusBadge } from "@/components/ui";
 import { ToneLegend } from "@/features/credits/installments-table";
 import { CUTOFF, cn, fdate, money, parseMoney, rateLabel } from "@/lib/format";
-import { balanceOf, installmentStatus, lateOf, summarizeCredit } from "@/lib/selectors";
+import { KIND_LABEL } from "@/lib/schedule";
+import { balanceOf, collectionTotal, installmentStatus, isVoid, lateOf, pendingOf, summarizeCredit, vatOf } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
-import type { Channel, ExtraConcept } from "@/lib/types";
+import type { Collection, ConceptKind, ExtraConcept, PaymentMethod } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 
-const UNSCHEDULED: ExtraConcept[] = [
-  { id: "u1", label: "GPS anual (ejemplo)", cents: 380000 },
-  { id: "u2", label: "Seguro (ejemplo)", cents: 125000 },
-  { id: "u3", label: "Estacionamiento (ejemplo)", cents: 10000 },
-  { id: "u4", label: "Comisión por apertura (informativa)", cents: 130000 },
-  { id: "u5", label: "Gastos varios (ejemplo)", cents: 51000 },
-  { id: "u6", label: "Intereses prorrateados 16–31 oct (ejemplo)", cents: 74100 },
-  { id: "u7", label: "Placas, mantenimiento y limpieza (ejemplo)", cents: 138700 },
-  { id: "u8", label: "Comisión del vendedor (informativa)", cents: 500000 },
+const UNSCHEDULED: (ExtraConcept & { informative?: boolean })[] = [
+  { id: "u1", label: "GPS anual (ejemplo)", cents: 380000, kind: "gps" },
+  { id: "u2", label: "Seguro (ejemplo)", cents: 125000, kind: "seguro" },
+  { id: "u3", label: "Gastos varios (ejemplo)", cents: 51000, kind: "gastos" },
+  { id: "u4", label: "Intereses prorrateados (ejemplo, regla por validar)", cents: 74100, kind: "interes" },
+  { id: "u5", label: "Otros conceptos (ejemplo)", cents: 20000, kind: "otro" },
+  { id: "u6", label: "Comisión (informativa, no se suma)", cents: 130000, kind: "otro", informative: true },
 ];
-const BANKS = ["Banco Demo Uno", "Banco Demo Dos", "Banco Demo Tres"];
+
+type Cell = { bal: string; late: string; vat: string };
 
 export default function NuevoCobroPage() {
-  const { state, actions } = useDemo();
-  const router = useRouter();
+  const { state, actions, company } = useDemo();
   const toast = useToast();
   const [q, setQ] = useQueryState({ credito: "" });
   const credit = state.credits.find((c) => c.id === q.credito);
+  const lostCredit = !!q.credito && !credit;
   const sum = useMemo(() => (credit ? summarizeCredit(credit, state.installments) : null), [credit, state.installments]);
+  const profile = company;
+  const showVat = !!profile?.taxFieldsEnabled;
+  const accounts = state.accounts.filter((a) => a.status !== "Inactiva");
 
   const [revealed, setRevealed] = useState(false);
-  const [alloc, setAlloc] = useState<Record<string, { bal: string; late: string }>>({});
+  const [alloc, setAlloc] = useState<Record<string, Cell>>({});
   const [extras, setExtras] = useState<string[]>([]);
-  const [custom, setCustom] = useState<ExtraConcept[]>([]);
-  const [newConcept, setNewConcept] = useState({ label: "", amount: "" });
-  const allConcepts = [...UNSCHEDULED, ...custom];
-  const [method, setMethod] = useState<Channel | null>(null);
-  const [bank, setBank] = useState(BANKS[0]);
+  const [extraVat, setExtraVat] = useState<Record<string, string>>({});
+  const [method, setMethod] = useState<PaymentMethod | null>(null);
+  const [accountId, setAccountId] = useState("");
   const [reference, setReference] = useState("");
+  const [invoice, setInvoice] = useState("");
+  const [movementType, setMovementType] = useState<Collection["movementType"]>("Cobro de cuota");
   const [paidAt, setPaidAt] = useState(CUTOFF);
+  const [time, setTime] = useState("12:00");
   const [notes, setNotes] = useState("");
-  const [showNotes, setShowNotes] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [ackDup, setAckDup] = useState(false);
+  const [done, setDone] = useState<{ id: string; total: number } | null>(null);
+  const [error, setError] = useState("");
 
-  const effMethod: Channel = method ?? credit?.channel ?? "efectivo";
-  const rows = useMemo(() => (sum ? sum.rows.filter((r) => balanceOf(r) + lateOf(r) > 0) : []), [sum]);
-  const provisional = `CB-D${1000 + state.seq.collection + 1}`;
+  // Al cambiar de empresa con el formulario abierto se descarta la captura
+  useEffect(() => {
+    setRevealed(false);
+    setAlloc({});
+    setExtras([]);
+    setMethod(null);
+    setAccountId("");
+    setReference("");
+    setDone(null);
+    setError("");
+  }, [company?.id]);
 
-  const val = (id: string, k: "bal" | "late") => parseMoney(alloc[id]?.[k] ?? "");
-  const errors = rows.filter((r) => val(r.id, "bal") > balanceOf(r) || val(r.id, "late") > lateOf(r)).map((r) => r.id);
-  const toBalance = rows.reduce((x, r) => x + val(r.id, "bal"), 0);
-  const toLate = rows.reduce((x, r) => x + val(r.id, "late"), 0);
-  const extrasTotal = allConcepts.filter((u) => extras.includes(u.id)).reduce((x, u) => x + u.cents, 0);
-  const total = toBalance + toLate + extrasTotal;
-  const canConfirm = !!credit && total > 0 && errors.length === 0 && (effMethod === "efectivo" || reference.trim().length > 2) && !done;
+  const effMethod: PaymentMethod = method ?? credit?.channel ?? profile?.defaultPaymentMethod ?? "efectivo";
+  const cashAllowed = !!profile?.cashEnabled;
+  const rows = useMemo(() => (sum ? sum.rows.filter((r) => pendingOf(r) > 0) : []), [sum]);
+  const provisional = profile ? `${profile.folioPrefix}-CB-${1000 + state.seq[profile.id].collection + 1}` : "—";
+  const draft = credit ? state.drafts.find((d) => d.creditId === credit.id) : undefined;
+
+  const val = (id: string, k: keyof Cell) => parseMoney(alloc[id]?.[k] ?? "");
+  const errors = rows.filter((r) => val(r.id, "bal") > balanceOf(r) || val(r.id, "late") > lateOf(r) || val(r.id, "vat") > vatOf(r)).map((r) => r.id);
+  const byKind = (k: ConceptKind) => rows.filter((r) => r.kind === k).reduce((x, r) => x + val(r.id, "bal"), 0);
+  const selectedExtras = UNSCHEDULED.filter((u) => extras.includes(u.id) && !u.informative);
+  const extraCents = (k?: ConceptKind) => selectedExtras.filter((u) => (k ? u.kind === k : true)).reduce((x, u) => x + u.cents, 0);
+  const extrasVat = selectedExtras.reduce((x, u) => x + parseMoney(extraVat[u.id] ?? ""), 0);
+  const breakdown = {
+    capital: byKind("capital"),
+    interes: byKind("interes") + extraCents("interes"),
+    moratorio: rows.reduce((x, r) => x + val(r.id, "late"), 0),
+    otros: byKind("gps") + byKind("seguro") + byKind("gastos") + byKind("otro") + selectedExtras.filter((u) => u.kind !== "interes").reduce((x, u) => x + u.cents, 0),
+    iva: rows.reduce((x, r) => x + val(r.id, "vat"), 0) + extrasVat,
+  };
+  const total = breakdown.capital + breakdown.interes + breakdown.moratorio + breakdown.otros + breakdown.iva;
+
+  // Prevención de doble registro
+  const sameRef = reference.trim() ? state.collections.find((c) => !isVoid(c.status) && c.reference?.toLowerCase() === reference.trim().toLowerCase()) : undefined;
+  const sameDay = credit ? state.collections.find((c) => !isVoid(c.status) && c.creditId === credit.id && c.paidAt === paidAt && collectionTotal(c) === total && total > 0) : undefined;
+  const needsAccount = effMethod === "transferencia";
+  const problems = [
+    !credit && "Selecciona un crédito.",
+    total <= 0 && "Distribuye un importe mayor a cero.",
+    errors.length > 0 && "Hay aplicaciones que exceden el saldo simulado.",
+    needsAccount && !accountId && "Selecciona la cuenta bancaria de la empresa.",
+    needsAccount && reference.trim().length < 3 && "Captura la referencia bancaria (ficticia).",
+    effMethod === "efectivo" && !cashAllowed && `${profile?.shortName} no tiene caja física habilitada en el perfil demo.`,
+    !!sameRef && `La referencia ya fue usada en ${sameRef.folio}.`,
+    !!sameDay && !ackDup && `Posible doble registro: ${sameDay.folio} tiene el mismo crédito, fecha e importe.`,
+  ].filter(Boolean) as string[];
+  const canConfirm = problems.length === 0 && !done;
 
   const reset = () => {
     setRevealed(false);
     setAlloc({});
     setExtras([]);
+    setExtraVat({});
     setMethod(null);
     setReference("");
+    setInvoice("");
     setNotes("");
     setDone(null);
+    setAckDup(false);
+    setError("");
   };
 
   const loadExample = () => {
     if (!sum) return;
-    const next: Record<string, { bal: string; late: string }> = {};
+    const next: Record<string, Cell> = {};
     const capV = sum.rows.find((r) => r.kind === "capital" && installmentStatus(r) === "Vencida");
     const intV = sum.rows.find((r) => r.kind === "interes" && installmentStatus(r) === "Vencida");
-    if (capV) next[capV.id] = { bal: "2000.00", late: "100.00" };
-    if (intV) next[intV.id] = { bal: "1000.00", late: "" };
+    if (capV) next[capV.id] = { bal: "2000.00", late: lateOf(capV) ? "100.00" : "", vat: "" };
+    if (intV) next[intV.id] = { bal: "1000.00", late: "", vat: "" };
     setAlloc(next);
     setRevealed(true);
   };
 
   const submit = () => {
-    if (!credit || busy || done) return;
-    setBusy(true);
-    const id = actions.registerCollection({
+    if (!credit || !canConfirm) return;
+    const res = actions.registerCollection({
       creditId: credit.id,
       paidAt,
+      time,
       method: effMethod,
-      bank: effMethod === "transferencia" ? bank : undefined,
-      reference: effMethod === "transferencia" ? reference : undefined,
-      allocations: rows.map((r) => ({ installmentId: r.id, concept: r.concept, dueDate: r.dueDate, toBalanceCents: val(r.id, "bal"), toLateFeeCents: val(r.id, "late") })),
-      extras: allConcepts.filter((u) => extras.includes(u.id)),
+      accountId: needsAccount ? accountId : undefined,
+      reference: reference.trim() || undefined,
+      invoice: invoice.trim() || undefined,
+      movementType,
+      allocations: rows.map((r) => ({ installmentId: r.id, concept: r.concept, dueDate: r.dueDate, kind: r.kind, toBalanceCents: val(r.id, "bal"), toLateFeeCents: val(r.id, "late"), toVatCents: val(r.id, "vat") })),
+      extras: selectedExtras.map((u) => ({ id: u.id, label: u.label, cents: u.cents, kind: u.kind, vatCents: parseMoney(extraVat[u.id] ?? "") || undefined })),
       notes,
     });
-    setDone(id);
     setConfirm(false);
-    setBusy(false);
-    toast({ title: "Cobro simulado registrado", body: effMethod === "efectivo" ? "Se agregó una entrada a la caja de demostración." : "Transferencia: la caja física no cambia." });
+    if (!res.ok) {
+      setError(res.reason);
+      return;
+    }
+    setDone({ id: res.id, total });
+    toast({ title: "Cobro simulado registrado", body: effMethod === "efectivo" ? "Se agregó una entrada a la caja de la empresa." : "Transferencia aplicada a la cuenta bancaria; la caja física no cambia." });
   };
 
-  const setCell = (id: string, k: "bal" | "late", v: string) => setAlloc((a) => ({ ...a, [id]: { bal: a[id]?.bal ?? "", late: a[id]?.late ?? "", [k]: v.replace(/[^0-9.]/g, "") } }));
+  const saveDraft = () => {
+    if (!credit) return;
+    const res = actions.saveCollectionDraft(credit.id, JSON.stringify({ alloc, extras, extraVat, method, accountId, reference, invoice, movementType, paidAt, time, notes }));
+    toast(res.ok ? { title: "Borrador guardado", body: "Se conserva localmente; no afecta saldos ni caja.", tone: "info" } : { title: "No se guardó", body: res.reason, tone: "info" });
+  };
+  const loadDraft = () => {
+    if (!draft) return;
+    const d = JSON.parse(draft.payload) as { alloc: Record<string, Cell>; extras: string[]; extraVat: Record<string, string>; method: PaymentMethod | null; accountId: string; reference: string; invoice: string; movementType: Collection["movementType"]; paidAt: string; time: string; notes: string };
+    setAlloc(d.alloc);
+    setExtras(d.extras);
+    setExtraVat(d.extraVat ?? {});
+    setMethod(d.method);
+    setAccountId(d.accountId);
+    setReference(d.reference);
+    setInvoice(d.invoice);
+    setMovementType(d.movementType);
+    setPaidAt(d.paidAt);
+    setTime(d.time);
+    setNotes(d.notes);
+    setRevealed(true);
+  };
+
+  const setCell = (id: string, k: keyof Cell, v: string) => setAlloc((a) => ({ ...a, [id]: { bal: a[id]?.bal ?? "", late: a[id]?.late ?? "", vat: a[id]?.vat ?? "", [k]: v.replace(/[^0-9.]/g, "") } }));
+  const client = credit ? state.clients.find((c) => c.id === credit.clientId) : undefined;
+  const doneCol = done ? state.collections.find((c) => c.id === done.id) : undefined;
 
   return (
     <div className="anim-fade">
-      <PageHeader title="Registrar cobro" subtitle="Captura de pago con distribución manual a saldos y moratorios · simulación local" actions={<LinkButton href="/cobranza">Volver a cobranza</LinkButton>} />
+      <PageHeader title="Registrar cobro" subtitle="Captura de pago con distribución manual a saldo, moratorio e IVA · simulación local" actions={<LinkButton size="sm" href="/cobranza">Volver a cobranza</LinkButton>} />
 
-      {done ? (
-        <Card className="mx-auto max-w-xl p-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-ok-bg text-ok">
-            <CheckCircle2 size={28} />
+      {lostCredit && (
+        <Notice tone="warn" className="mb-3">
+          El crédito que estaba en captura no pertenece a la empresa activa ({profile?.shortName}). Por aislamiento se descartó la captura. <button className="font-semibold underline" onClick={() => setQ({ credito: "" })}>Iniciar nueva captura</button>
+        </Notice>
+      )}
+      {error && (
+        <Notice tone="bad" icon={AlertTriangle} className="mb-3">
+          {error}
+        </Notice>
+      )}
+
+      {done && doneCol ? (
+        <Card className="mx-auto max-w-2xl p-7 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ok-bg text-ok">
+            <CheckCircle2 size={26} />
           </div>
-          <h2 className="mt-4 font-serif text-[24px] font-semibold">Simulación completada</h2>
+          <h2 className="mt-3 font-serif text-[22px] font-semibold">Cobro simulado confirmado</h2>
           <p className="mt-1 text-[14px] text-ink-2">
-            Cobro <b>{state.collections.find((c) => c.id === done)?.folio}</b> por <b>{money(total)}</b> en {effMethod === "efectivo" ? "efectivo" : "transferencia"} aplicado a {credit?.key}.
+            <b>{doneCol.folio}</b> por <b>{money(done.total)}</b> · {effMethod === "efectivo" ? "efectivo (caja)" : `transferencia (${doneCol.bank ?? "cuenta"})`} · {credit?.key}
           </p>
-          <p className="mt-2 text-[12.5px] text-muted">{effMethod === "efectivo" ? "La caja de demostración registró la entrada." : "Las transferencias no afectan la caja física."} No se realizó ninguna operación real.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <LinkButton href={`/cobranza/${done}`} variant="primary" icon={Receipt}>
+          <p className="mt-1 text-[12.5px] text-muted">Se actualizaron cartera, movimientos financieros{effMethod === "efectivo" ? " y caja" : " y cuenta bancaria"} de {profile?.shortName}, y se registró en bitácora. Ninguna operación es real.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <LinkButton href={`/cobranza/${done.id}`} variant="primary" icon={Receipt}>
               Ver recibo
             </LinkButton>
-            <LinkButton href={`/documentos/recibo-cobro--${done}`} icon={Printer}>
-              Láser (imprimir recibo)
+            <LinkButton href={`/documentos/recibo-cobro--${done.id}`} icon={Printer}>
+              Imprimir
             </LinkButton>
-            <LinkButton href={`/creditos/${credit?.id}?tab=estado-cuenta`}>Ver estado de cuenta</LinkButton>
+            <LinkButton href={`/tesoreria/movimientos?q=${doneCol.folio}`} icon={ArrowLeftRight}>
+              Consultar movimiento
+            </LinkButton>
+            <LinkButton href={`/creditos/${credit?.id}?tab=estado-cuenta`} icon={FileText}>
+              Volver al estado de cuenta
+            </LinkButton>
             {effMethod === "efectivo" && <LinkButton href="/caja">Ver caja</LinkButton>}
-            <Button onClick={() => router.push("/cobranza")}>Volver a cobranza</Button>
+            <Button onClick={reset}>Registrar otro cobro</Button>
           </div>
         </Card>
       ) : (
-        <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0 space-y-4">
-            {/* Cabecera de captura */}
-            <Card className="p-4">
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid gap-3 2xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="min-w-0 space-y-3">
+            {/* Cabecera */}
+            <Card className="p-3">
+              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-6">
+                <Field label="Empresa">
+                  <div className="flex h-9 items-center">{profile && <CompanyBadge id={profile.id} />}</div>
+                </Field>
                 <Field label="Folio (provisional)">
-                  <Input value={provisional} readOnly disabled className="font-semibold" />
-                </Field>
-                <Field label="Fecha de registro">
-                  <Input value={fdate(CUTOFF)} readOnly disabled />
-                </Field>
-                <Field label="Fecha de pago" htmlFor="fp">
-                  <Input id="fp" type="date" value={paidAt} max={CUTOFF} onChange={(e) => setPaidAt(e.target.value || CUTOFF)} />
-                </Field>
-                <Field label="Estatus">
-                  <div className="flex h-10 items-center">
-                    <StatusBadge status="Borrador" />
-                  </div>
+                  <Input value={provisional} readOnly disabled className="h-9 font-semibold" />
                 </Field>
                 <SelectField
                   label="Cliente · crédito"
@@ -167,98 +249,120 @@ export default function NuevoCobroPage() {
                       </option>
                     ))}
                 </SelectField>
-                <Field label="Clave">
-                  <Input value={credit?.key ?? "—"} readOnly disabled />
+                <SelectField label="Tipo de movimiento" value={movementType} onChange={(e) => setMovementType(e.target.value as Collection["movementType"])}>
+                  <option>Cobro de cuota</option>
+                  <option>Abono a capital</option>
+                  <option>Pago de conceptos</option>
+                </SelectField>
+                <Field label="Estatus">
+                  <div className="flex h-9 items-center">
+                    <StatusBadge status="Borrador" />
+                  </div>
                 </Field>
-                <Field label="Contexto">
-                  <div className="flex h-10 items-center">{credit ? <ChannelBadge channel={credit.channel} /> : "—"}</div>
+                <Field label="Fecha de registro">
+                  <Input value={fdate(CUTOFF)} readOnly disabled className="h-9" />
                 </Field>
-                <Field label="Monto del crédito">
-                  <Input value={credit ? money(credit.principalCents) : "—"} readOnly disabled className="tnum" />
+                <Field label="Fecha efectiva del pago" htmlFor="fp">
+                  <Input id="fp" type="date" className="h-9" value={paidAt} max={CUTOFF} onChange={(e) => setPaidAt(e.target.value || CUTOFF)} />
                 </Field>
-                <Field label="Plazo">
-                  <Input value={credit ? `${credit.term} meses` : "—"} readOnly disabled />
+                <Field label="Hora" htmlFor="hr">
+                  <Input id="hr" type="time" className="h-9" value={time} onChange={(e) => setTime(e.target.value || "12:00")} />
                 </Field>
-                <Field label="Tasa de interés">
-                  <Input value={credit ? rateLabel(credit.rate) : "—"} readOnly disabled />
+                <Field label="Forma de pago">
+                  <Segmented size="sm" label="Forma de pago" value={effMethod} onChange={(v) => setMethod(v)} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
                 </Field>
-                <Field label="Saldo vencido · moratorios">
-                  <Input value={sum ? `${money(sum.overdue)} · ${money(sum.lateFee)}` : "—"} readOnly disabled className={sum?.overdue ? "tnum !text-bad" : "tnum"} />
+                <Field label="Banco · cuenta" htmlFor="acc" className="col-span-2">
+                  <Select id="acc" className="h-9" disabled={!needsAccount} value={needsAccount ? accountId : ""} onChange={(e) => setAccountId(e.target.value)}>
+                    <option value="">{needsAccount ? "Selecciona la cuenta…" : "Caja física (no aplica cuenta)"}</option>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {state.banks.find((b) => b.id === a.bankId)?.name} · {a.alias} {a.masked}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Referencia" htmlFor="rf">
+                  <Input id="rf" className="h-9" placeholder={needsAccount ? "REF-00000" : "Opcional"} value={reference} onChange={(e) => setReference(e.target.value)} />
+                </Field>
+                {showVat && (
+                  <Field label="Factura (opcional)" htmlFor="fa">
+                    <Input id="fa" className="h-9" placeholder="FAC-DEMO-0000" value={invoice} onChange={(e) => setInvoice(e.target.value)} />
+                  </Field>
+                )}
+                <Field label="Observaciones" htmlFor="ob" className={showVat ? "col-span-2" : "col-span-2 xl:col-span-3"}>
+                  <Input id="ob" className="h-9" value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </Field>
               </div>
-              {credit && (
-                <div className="mt-3">
-                  <button type="button" onClick={() => setShowNotes((s) => !s)} aria-expanded={showNotes} className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-2 hover:text-ink">
-                    {showNotes ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Observaciones generales y para cobranza
-                  </button>
-                  {showNotes && (
-                    <div className="mt-2 grid gap-3 md:grid-cols-2">
-                      <div className="rounded-lg border border-line bg-canvas px-3 py-2 text-[12.5px]">
-                        <p className="font-semibold text-ink-2">Generales</p>
-                        <p className="mt-0.5">{credit.notesGeneral.text}</p>
-                      </div>
-                      <div className="rounded-lg border border-[#f0dfb4] bg-[#fffbf0] px-3 py-2 text-[12.5px]">
-                        <p className="font-semibold text-warn">Para cobranza</p>
-                        <p className="mt-0.5">{credit.notesCollection.text}</p>
-                      </div>
-                    </div>
-                  )}
+              {credit && sum && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-canvas px-3 py-2 text-[12px] text-ink-2">
+                  <span>
+                    <b className="text-ink">{client?.name}</b> · {credit.key}
+                  </span>
+                  <span>Monto {money(credit.principalCents)}</span>
+                  <span>Tasa {rateLabel(credit.rate)}</span>
+                  <span className={sum.overdue ? "font-semibold text-bad" : ""}>Vencido {money(sum.overdue)}</span>
+                  <span>Moratorios {money(sum.lateFee)}</span>
+                  <span className="text-warn">Cobranza: {credit.notesCollection.text}</span>
                 </div>
               )}
             </Card>
 
-            {/* Saldos pendientes */}
-            <Card className="p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            {/* Conceptos programados */}
+            <Card className="p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ListChecks size={17} className="text-primary" aria-hidden />
-                  <h2 className="text-[15px] font-semibold">Saldos pendientes</h2>
+                  <ClipboardList size={15} className="text-primary" aria-hidden />
+                  <h2 className="text-[13.5px] font-semibold">Conceptos programados · aplicación del pago</h2>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {credit?.id === "cr01" && (
-                    <Button size="sm" icon={Sparkles} onClick={loadExample}>
-                      Cargar ejemplo de la guía ($3,100)
+                <div className="flex flex-wrap gap-1.5">
+                  {draft && (
+                    <Button size="sm" onClick={loadDraft}>
+                      Recuperar borrador ({draft.savedAt.slice(11)})
                     </Button>
                   )}
-                  <Button size="sm" icon={Printer} disabled title="Disponible después de confirmar el cobro">
-                    Láser
-                  </Button>
+                  {credit && sum && sum.overdue > 0 && (
+                    <Button size="sm" icon={Sparkles} onClick={loadExample}>
+                      Cargar ejemplo de distribución
+                    </Button>
+                  )}
                   <Button size="sm" variant="primary" icon={Search} disabled={!credit} onClick={() => setRevealed(true)}>
                     Consultar saldos pendientes
                   </Button>
                 </div>
               </div>
               {!credit ? (
-                <EmptyState icon={ClipboardList} title="Selecciona un crédito" description="El selector carga el crédito de ejemplo y sus saldos." />
+                <EmptyState icon={ClipboardList} title="Selecciona un crédito" description="Sólo se listan créditos de la empresa activa." />
               ) : !revealed ? (
-                <EmptyState icon={Search} title="Saldos listos para consultar" description={`${rows.length} conceptos con saldo en ${credit.key}. Presiona “Consultar saldos pendientes”.`} />
+                <EmptyState icon={Search} title="Saldos listos para consultar" description={`${rows.length} partidas con saldo en ${credit.key}. Presiona “Consultar saldos pendientes”.`} />
               ) : rows.length === 0 ? (
                 <EmptyState title="Sin saldos pendientes" description="Este crédito no tiene conceptos por cobrar." />
               ) : (
                 <>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <ToneLegend />
-                    <span className="text-[11.5px] text-muted">El operador distribuye el importe manualmente; la demo no impone prioridad de aplicación.</span>
+                    <span className="text-[11.5px] text-muted">El operador distribuye manualmente; nada se aplica automáticamente a capital. Orden de aplicación pendiente de validar.</span>
                   </div>
                   <div className="max-h-[440px] overflow-auto rounded-lg border border-line">
-                    <table className="w-full text-[12.5px]">
-                      <caption className="sr-only">Saldos pendientes y distribución del pago</caption>
-                      <thead className="sticky top-0 z-10 bg-[#f6f8f9] text-[11.5px] text-ink-2">
+                    <table className="w-full text-[12px]">
+                      <caption className="sr-only">Distribución del pago por partida</caption>
+                      <thead className="sticky top-0 z-10 bg-[#f6f8f9] text-[11px] text-ink-2">
                         <tr>
                           {[
+                            ["Part.", ""],
+                            ["Documento", ""],
                             ["Venc.", "Vencimiento"],
-                            ["Concepto", "Concepto"],
+                            ["Concepto", ""],
                             ["Importe", "Importe original"],
-                            ["Sdo. último", "Saldo último"],
+                            ["Sdo. pend.", "Saldo pendiente"],
                             ["Sdo. venc.", "Saldo vencido"],
-                            ["Morat.", "Moratorios"],
+                            ["Morat.", "Moratorio pendiente"],
+                            ...(showVat ? [["IVA", "IVA pendiente (campo opcional)"]] : []),
                             ["Pago saldo", "Pago a saldo"],
                             ["Pago morat.", "Pago a moratorio"],
-                            ["Pago total", "Pago total"],
-                            ["Saldo nvo.", "Saldo nuevo"],
-                            ["Saldo morat.", "Saldo moratorio"],
+                            ...(showVat ? [["Pago IVA", "Pago a IVA"]] : []),
+                            ["Sdo. restante", "Saldo restante de la partida"],
                           ].map(([h, t], i) => (
-                            <th key={h} scope="col" title={t} className={cn("whitespace-nowrap border-b border-line px-2.5 py-2 font-semibold", i < 2 ? "sticky bg-[#f6f8f9] text-left" : "text-right", i === 0 && "left-0", i === 1 && "left-[88px]")}>
+                            <th key={h} scope="col" title={t || undefined} className={cn("whitespace-nowrap border-b border-line px-2 py-1.5 font-semibold", i < 4 ? "text-left" : "text-right")}>
                               {h}
                             </th>
                           ))}
@@ -267,153 +371,144 @@ export default function NuevoCobroPage() {
                       <tbody>
                         {rows.map((r) => {
                           const st = installmentStatus(r);
-                          const tone = st === "Vencida" ? "text-bad" : st === "Programada" ? "text-future" : "font-semibold text-ink";
-                          const bg = st === "Vencida" ? "bg-[#fdf1f0]" : "bg-white";
-                          const b = val(r.id, "bal");
-                          const l = val(r.id, "late");
-                          const err = errors.includes(r.id);
+                          const tone = st === "Vencida" ? "text-bad bg-[#fdf1f0]" : st === "Programada" ? "text-future" : "font-semibold text-ink";
+                          const b = val(r.id, "bal"),
+                            l = val(r.id, "late"),
+                            v = val(r.id, "vat");
+                          const inp = (k: keyof Cell, max: number, w: string) => (
+                            <input
+                              aria-label={`${k === "bal" ? "Pago a saldo" : k === "late" ? "Pago a moratorio" : "Pago a IVA"} ${r.concept}`}
+                              inputMode="decimal"
+                              disabled={max <= 0}
+                              value={alloc[r.id]?.[k] ?? ""}
+                              onChange={(e) => setCell(r.id, k, e.target.value)}
+                              placeholder={max > 0 ? "0.00" : "—"}
+                              className={cn("tnum h-7 rounded border bg-white px-1.5 text-right text-[12px] text-ink focus:outline-none focus:ring-2 disabled:bg-canvas", w, val(r.id, k) > max ? "border-bad focus:ring-bad/20" : "border-line focus:border-primary focus:ring-primary/15")}
+                            />
+                          );
                           return (
-                            <tr key={r.id} className={cn("border-b border-line-soft last:border-0", bg, tone)}>
-                              <td className={cn("sticky left-0 w-[88px] whitespace-nowrap px-2.5 py-1.5", bg)}>{fdate(r.dueDate)}</td>
-                              <td className={cn("sticky left-[88px] whitespace-nowrap px-2.5 py-1.5", bg)}>{r.concept}</td>
-                              <td className="tnum px-2.5 py-1.5 text-right">{money(r.originalCents)}</td>
-                              <td className="tnum px-2.5 py-1.5 text-right">{money(balanceOf(r))}</td>
-                              <td className="tnum px-2.5 py-1.5 text-right">{r.dueDate < CUTOFF ? money(balanceOf(r)) : ""}</td>
-                              <td className="tnum px-2.5 py-1.5 text-right">{lateOf(r) ? money(lateOf(r)) : ""}</td>
-                              <td className="px-1.5 py-1">
-                                <input aria-label={`Pago a saldo ${r.concept}`} inputMode="decimal" value={alloc[r.id]?.bal ?? ""} onChange={(e) => setCell(r.id, "bal", e.target.value)} placeholder="0.00" className={cn("tnum h-8 w-[100px] rounded-md border bg-white px-2 text-right text-[12.5px] text-ink focus:outline-none focus:ring-2", err && b > balanceOf(r) ? "border-bad focus:ring-bad/20" : "border-line focus:border-primary focus:ring-primary/15")} />
+                            <tr key={r.id} className={cn("border-b border-line-soft last:border-0", tone)}>
+                              <td className="px-2 py-1">{r.n}</td>
+                              <td className="whitespace-nowrap px-2 py-1 font-mono text-[10.5px]">{r.docId}</td>
+                              <td className="whitespace-nowrap px-2 py-1">{fdate(r.dueDate)}</td>
+                              <td className="whitespace-nowrap px-2 py-1" title={KIND_LABEL[r.kind]}>
+                                {r.concept}
                               </td>
-                              <td className="px-1.5 py-1">
-                                <input aria-label={`Pago a moratorio ${r.concept}`} inputMode="decimal" disabled={!lateOf(r)} value={alloc[r.id]?.late ?? ""} onChange={(e) => setCell(r.id, "late", e.target.value)} placeholder={lateOf(r) ? "0.00" : "—"} className={cn("tnum h-8 w-[90px] rounded-md border bg-white px-2 text-right text-[12.5px] text-ink focus:outline-none focus:ring-2 disabled:bg-canvas", err && l > lateOf(r) ? "border-bad focus:ring-bad/20" : "border-line focus:border-primary focus:ring-primary/15")} />
-                              </td>
-                              <td className="tnum px-2.5 py-1.5 text-right">{b + l ? money(b + l) : ""}</td>
-                              <td className="tnum px-2.5 py-1.5 text-right">{money(Math.max(0, balanceOf(r) - b))}</td>
-                              <td className="tnum px-2.5 py-1.5 text-right">{lateOf(r) ? money(Math.max(0, lateOf(r) - l)) : ""}</td>
+                              <td className="tnum px-2 py-1 text-right">{money(r.originalCents)}</td>
+                              <td className="tnum px-2 py-1 text-right">{money(balanceOf(r))}</td>
+                              <td className="tnum px-2 py-1 text-right">{r.dueDate < CUTOFF && balanceOf(r) ? money(balanceOf(r)) : ""}</td>
+                              <td className="tnum px-2 py-1 text-right">{lateOf(r) ? money(lateOf(r)) : ""}</td>
+                              {showVat && <td className="tnum px-2 py-1 text-right">{vatOf(r) ? money(vatOf(r)) : ""}</td>}
+                              <td className="px-1 py-0.5 text-right">{inp("bal", balanceOf(r), "w-[92px]")}</td>
+                              <td className="px-1 py-0.5 text-right">{inp("late", lateOf(r), "w-[80px]")}</td>
+                              {showVat && <td className="px-1 py-0.5 text-right">{inp("vat", vatOf(r), "w-[76px]")}</td>}
+                              <td className="tnum px-2 py-1 text-right">{money(Math.max(0, balanceOf(r) - b) + Math.max(0, lateOf(r) - l) + Math.max(0, vatOf(r) - v))}</td>
                             </tr>
                           );
                         })}
                       </tbody>
                       <tfoot className="sticky bottom-0 bg-[#eef3f2] font-semibold">
                         <tr>
-                          <td className="sticky left-0 bg-[#eef3f2] px-2.5 py-2" colSpan={2}>
+                          <td className="px-2 py-1.5" colSpan={4}>
                             Total
                           </td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(rows.reduce((x, r) => x + r.originalCents, 0))}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(rows.reduce((x, r) => x + balanceOf(r), 0))}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(rows.filter((r) => r.dueDate < CUTOFF).reduce((x, r) => x + balanceOf(r), 0))}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(rows.reduce((x, r) => x + lateOf(r), 0))}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(toBalance)}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(toLate)}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(toBalance + toLate)}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(rows.reduce((x, r) => x + balanceOf(r), 0) - toBalance)}</td>
-                          <td className="tnum px-2.5 py-2 text-right">{money(rows.reduce((x, r) => x + lateOf(r), 0) - toLate)}</td>
+                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + r.originalCents, 0))}</td>
+                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + balanceOf(r), 0))}</td>
+                          <td className="tnum px-2 py-1.5 text-right">{money(rows.filter((r) => r.dueDate < CUTOFF).reduce((x, r) => x + balanceOf(r), 0))}</td>
+                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + lateOf(r), 0))}</td>
+                          {showVat && <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + vatOf(r), 0))}</td>}
+                          <td className="tnum px-2 py-1.5 text-right">{money(breakdown.capital + byKind("interes") + byKind("gps") + byKind("seguro") + byKind("gastos") + byKind("otro"))}</td>
+                          <td className="tnum px-2 py-1.5 text-right">{money(breakdown.moratorio)}</td>
+                          {showVat && <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + val(r.id, "vat"), 0))}</td>}
+                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + pendingOf(r), 0) - rows.reduce((x, r) => x + val(r.id, "bal") + val(r.id, "late") + val(r.id, "vat"), 0))}</td>
                         </tr>
                       </tfoot>
                     </table>
                   </div>
-                  {errors.length > 0 && (
-                    <Notice tone="bad" icon={AlertTriangle} className="mt-3">
-                      Hay importes que exceden el saldo simulado del concepto. Corrige los campos marcados en rojo.
-                    </Notice>
-                  )}
                 </>
               )}
             </Card>
-
-            {/* Pie de pago */}
-            <Card className="z-10 p-4 lg:sticky lg:bottom-0 lg:shadow-[0_-8px_24px_rgba(7,26,34,0.06)]">
-              <div className="grid gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))_auto] lg:grid-cols-[repeat(3,minmax(0,140px))_minmax(0,1fr)_auto]">
-                <div className="rounded-lg bg-petrol-900 px-3 py-2 text-white">
-                  <p className="text-[11.5px] text-white/60">Pago total</p>
-                  <p className="tnum text-[18px] font-semibold">{money(total)}</p>
-                </div>
-                <div className="rounded-lg border border-line px-3 py-2">
-                  <p className="text-[11.5px] text-muted">Pago a saldo</p>
-                  <p className="tnum text-[15px] font-semibold">{money(toBalance)}</p>
-                </div>
-                <div className="rounded-lg border border-line px-3 py-2">
-                  <p className="text-[11.5px] text-muted">Pago a moratorio</p>
-                  <p className="tnum text-[15px] font-semibold">{money(toLate)}</p>
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Forma de pago">
-                    <Segmented size="sm" label="Forma de pago" value={effMethod} onChange={(v) => setMethod(v)} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
-                  </Field>
-                  {effMethod === "transferencia" && (
-                    <>
-                      <Field label="Banco" htmlFor="bk">
-                        <Select id="bk" className="h-9 w-[150px]" value={bank} onChange={(e) => setBank(e.target.value)}>
-                          {BANKS.map((b) => (
-                            <option key={b}>{b}</option>
-                          ))}
-                        </Select>
-                      </Field>
-                      <Field label="Referencia" htmlFor="rf">
-                        <Input id="rf" className="h-9 w-[140px]" placeholder="REF-D00000" value={reference} onChange={(e) => setReference(e.target.value)} />
-                      </Field>
-                    </>
-                  )}
-                  <Field label="Observaciones" htmlFor="ob" className="min-w-[160px] flex-1">
-                    <Input id="ob" className="h-9" value={notes} onChange={(e) => setNotes(e.target.value)} />
-                  </Field>
-                </div>
-                <div className="flex items-end">
-                  <Button variant="primary" icon={Wallet} disabled={!canConfirm} onClick={() => setConfirm(true)}>
-                    Confirmar cobro simulado
-                  </Button>
-                </div>
-              </div>
-              {effMethod === "transferencia" && reference.trim().length <= 2 && total > 0 && <p className="mt-2 text-[12px] text-warn">Captura una referencia ficticia para transferencias.</p>}
-            </Card>
           </div>
 
-          {/* Conceptos no programados */}
-          <aside>
-            <Card className="p-4 2xl:sticky 2xl:top-0">
-              <p className="text-[14px] font-semibold text-ink">Conceptos no programados</p>
-              <p className="mt-0.5 text-[12px] text-muted">Selección opcional · conceptos demo</p>
-              <ul className="mt-3 space-y-1.5">
-                {allConcepts.map((u) => {
+          {/* Lateral: no programados + resumen */}
+          <aside className="space-y-3">
+            <Card className="p-3">
+              <p className="text-[13px] font-semibold text-ink">Conceptos no programados</p>
+              <p className="text-[11.5px] text-muted">Selección opcional · importes de ejemplo</p>
+              <ul className="mt-2 space-y-1">
+                {UNSCHEDULED.map((u) => {
                   const on = extras.includes(u.id);
                   return (
                     <li key={u.id}>
-                      <label className={cn("flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-[12.5px] transition-colors", on ? "border-primary/40 bg-primary-soft" : "border-line hover:bg-canvas")}>
-                        <input type="checkbox" checked={on} onChange={() => setExtras((x) => (on ? x.filter((y) => y !== u.id) : [...x, u.id]))} className="h-4 w-4 accent-[#087F65]" />
-                        <span className="flex-1 text-ink">{u.label}</span>
+                      <label className={cn("flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors", on ? "border-primary/40 bg-primary-soft" : "border-line hover:bg-canvas", u.informative && "border-dashed")}>
+                        <input type="checkbox" checked={on} onChange={() => setExtras((x) => (on ? x.filter((y) => y !== u.id) : [...x, u.id]))} className="h-3.5 w-3.5 accent-[#087F65]" />
+                        <span className={cn("flex-1", u.informative ? "text-muted" : "text-ink")}>{u.label}</span>
                         <span className="tnum font-medium">{money(u.cents)}</span>
                       </label>
+                      {on && showVat && !u.informative && (
+                        <input aria-label={`IVA de ${u.label}`} inputMode="decimal" placeholder="IVA manual (opcional)" value={extraVat[u.id] ?? ""} onChange={(e) => setExtraVat((x) => ({ ...x, [u.id]: e.target.value.replace(/[^0-9.]/g, "") }))} className="tnum mt-1 h-7 w-full rounded border border-line px-2 text-right text-[11.5px]" />
+                      )}
                     </li>
                   );
                 })}
               </ul>
-              <div className="mt-2 flex gap-1.5">
-                <label className="sr-only" htmlFor="nc-label">Nuevo concepto</label>
-                <input id="nc-label" placeholder="Otro concepto…" value={newConcept.label} onChange={(e) => setNewConcept({ ...newConcept, label: e.target.value })} className="h-8 min-w-0 flex-1 rounded-md border border-line px-2 text-[12.5px] focus:border-primary focus:outline-none" />
-                <label className="sr-only" htmlFor="nc-amt">Importe</label>
-                <input id="nc-amt" inputMode="decimal" placeholder="0.00" value={newConcept.amount} onChange={(e) => setNewConcept({ ...newConcept, amount: e.target.value.replace(/[^0-9.]/g, "") })} className="tnum h-8 w-[80px] rounded-md border border-line px-2 text-right text-[12.5px] focus:border-primary focus:outline-none" />
-                <Button
-                  size="sm"
-                  disabled={!newConcept.label.trim() || parseMoney(newConcept.amount) <= 0}
-                  onClick={() => {
-                    const id = `c${custom.length + 1}`;
-                    setCustom((c) => [...c, { id, label: `${newConcept.label.trim()} (demo)`, cents: parseMoney(newConcept.amount) }]);
-                    setExtras((x) => [...x, id]);
-                    setNewConcept({ label: "", amount: "" });
-                  }}
-                >
-                  Agregar
-                </Button>
+              <p className="mt-2 text-[11px] text-muted">Las comisiones sólo se muestran como dato informativo; no se calculan ni se suman.</p>
+            </Card>
+
+            <Card className="p-3 2xl:sticky 2xl:top-0">
+              <p className="mb-2 text-[13px] font-semibold text-ink">Resumen del cobro</p>
+              <dl className="space-y-1 text-[12.5px]">
+                {[
+                  ["Capital", breakdown.capital],
+                  ["Intereses", breakdown.interes],
+                  ["Moratorios", breakdown.moratorio],
+                  ["Otros conceptos", breakdown.otros],
+                  ...(showVat ? ([["Impuestos (IVA)", breakdown.iva]] as [string, number][]) : []),
+                ].map(([l, v]) => (
+                  <div key={String(l)} className="flex justify-between">
+                    <dt className="text-ink-2">{l}</dt>
+                    <dd className="tnum font-medium">{money(Number(v))}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-2 rounded-lg bg-petrol-900 px-3 py-2 text-white">
+                <p className="text-[11px] text-white/60">Total recibido</p>
+                <p className="tnum text-[20px] font-semibold">{money(total)}</p>
               </div>
-              <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[13px]">
-                <span className="text-ink-2">Total seleccionado</span>
-                <span className="tnum font-semibold">{money(extrasTotal)}</span>
-              </div>
-              <Notice className="mt-3">Comisiones (apertura, vendedor) son informativas; no se calculan comisiones nuevas. El prorrateo mostrado es un ejemplo, la regla real se validará.</Notice>
-              {credit && (
-                <Link href={`/creditos/${credit.id}`} className="mt-3 block text-[12.5px] font-medium text-primary hover:underline">
-                  Abrir expediente de {credit.key}
-                </Link>
+              {sameDay && (
+                <label className="mt-2 flex items-start gap-2 rounded-lg bg-warn-bg px-2.5 py-2 text-[11.5px] text-warn">
+                  <input type="checkbox" checked={ackDup} onChange={(e) => setAckDup(e.target.checked)} className="mt-0.5 h-3.5 w-3.5" />
+                  Confirmo que no es un doble registro de {sameDay.folio}.
+                </label>
               )}
+              {problems.length > 0 && revealed && (
+                <ul className="mt-2 space-y-0.5 text-[11.5px] text-bad">
+                  {problems.map((p) => (
+                    <li key={p}>• {p}</li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-3 grid gap-1.5">
+                <Button variant="primary" icon={Wallet} disabled={!canConfirm} onClick={() => setConfirm(true)}>
+                  Confirmar cobro simulado
+                </Button>
+                <Button icon={Save} disabled={!credit} onClick={saveDraft}>
+                  Guardar borrador
+                </Button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Button size="sm" icon={Receipt} disabled title="Disponible después de confirmar">
+                    Ver recibo
+                  </Button>
+                  <Button size="sm" icon={Printer} disabled title="Disponible después de confirmar">
+                    Imprimir
+                  </Button>
+                </div>
+                {credit && (
+                  <Link href={`/creditos/${credit.id}?tab=estado-cuenta`} className="text-center text-[12px] font-medium text-primary hover:underline">
+                    Volver al estado de cuenta de {credit.key}
+                  </Link>
+                )}
+              </div>
             </Card>
           </aside>
         </div>
@@ -421,32 +516,31 @@ export default function NuevoCobroPage() {
 
       <Modal
         open={confirm}
-        onOpenChange={(o) => !busy && setConfirm(o)}
+        onOpenChange={setConfirm}
         title="Confirmar cobro simulado"
         size="sm"
         footer={
           <>
-            <Button onClick={() => setConfirm(false)} disabled={busy}>
-              Cancelar
-            </Button>
-            <Button variant="primary" onClick={submit} disabled={busy}>
+            <Button onClick={() => setConfirm(false)}>Cancelar</Button>
+            <Button variant="primary" onClick={submit} disabled={!canConfirm}>
               Confirmar simulación
             </Button>
           </>
         }
       >
-        <div className="space-y-3 text-[13.5px]">
+        <div className="space-y-3 text-[13px]">
           <div className="rounded-xl bg-canvas p-4 text-center">
-            <p className="text-[12px] text-muted">Monto</p>
+            <p className="text-[12px] text-muted">Total recibido</p>
             <p className="tnum font-serif text-[28px] font-semibold">{money(total)}</p>
-            <div className="mt-1 flex justify-center gap-2">
-              <ChannelBadge channel={effMethod} />
+            <div className="mt-1 flex flex-wrap justify-center gap-1.5">
+              {profile && <CompanyBadge id={profile.id} />}
+              <Badge tone={effMethod === "efectivo" ? "primary" : "info"}>{effMethod === "efectivo" ? "Efectivo" : "Transferencia"}</Badge>
               {credit && <Badge>{credit.key}</Badge>}
             </div>
           </div>
           <p className="text-ink-2">
-            Pago a saldo {money(toBalance)} · moratorio {money(toLate)}
-            {extrasTotal ? ` · conceptos ${money(extrasTotal)}` : ""}. {effMethod === "efectivo" ? "Se agregará una entrada a la caja demo." : "No afecta la caja física."}
+            Capital {money(breakdown.capital)} · interés {money(breakdown.interes)} · moratorio {money(breakdown.moratorio)} · otros {money(breakdown.otros)}
+            {showVat ? ` · IVA ${money(breakdown.iva)}` : ""}. {effMethod === "efectivo" ? "Se agregará una entrada a la caja." : "Se registrará en la cuenta bancaria seleccionada; no afecta la caja física."}
           </p>
           <Notice tone="warn">No se realizará ninguna operación real.</Notice>
         </div>

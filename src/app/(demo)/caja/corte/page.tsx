@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Calculator, Eye, Printer } from "lucide-react";
+import { Calculator, Check, Eye, Landmark, Printer } from "lucide-react";
+import { CompanyBadge } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { ConfirmDialog, useToast } from "@/components/overlay";
 import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Money, Notice, PageHeader, StatusBadge, TextArea } from "@/components/ui";
@@ -14,7 +15,8 @@ import type { CashCut, CashOrigin } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 
 export default function CortePage() {
-  const { state, prefs, actions } = useDemo();
+  const { state, actions, company, canWrite } = useDemo();
+  const cid = company?.id ?? "apsara";
   const toast = useToast();
   const [q, setQ] = useQueryState({ fecha: CUTOFF });
   const date = q.fecha;
@@ -25,6 +27,20 @@ export default function CortePage() {
   const [confirm, setConfirm] = useState(false);
   const countedCents = counted === "" ? (cut ? cut.countedCents : d.expected) : parseMoney(counted);
   const diff = countedCents - d.expected;
+  const needsNote = diff !== 0 && notes.trim().length < 5;
+  const step = cut ? 6 : counted === "" ? 1 : diff !== 0 && needsNote ? 3 : 4;
+  const docId = `corte-caja--${cid}~${date}`;
+  const STEPS = ["Revisar movimientos", "Capturar efectivo contado", "Mostrar diferencia", "Agregar observación", "Confirmar corte", "Generar documento"];
+
+  if (company && !company.cashEnabled)
+    return (
+      <div className="anim-fade">
+        <PageHeader title="Cortes" subtitle="Corte de caja física" />
+        <Card>
+          <EmptyState icon={Landmark} title={`${company.shortName} no tiene caja física habilitada`} description="Los cortes de caja sólo aplican a la empresa con caja en el perfil demo. Las transferencias se concilian por cuenta bancaria." action={<LinkButton href="/tesoreria/cuentas" variant="primary">Ver cuentas</LinkButton>} />
+        </Card>
+      </div>
+    );
 
   const byOrigin = (dir: "entrada" | "salida") => {
     const m = new Map<CashOrigin, number>();
@@ -35,9 +51,15 @@ export default function CortePage() {
   return (
     <div className="anim-fade">
       <PageHeader
-        title="Corte diario"
-        subtitle="Saldo inicial, entradas y salidas por origen, saldo esperado y efectivo contado"
-        meta={prefs.context === "transferencia" ? <Badge tone="warn">El contexto Transferencia no utiliza caja física</Badge> : <Badge tone="primary">Operación en efectivo</Badge>}
+        title="Corte de caja"
+        subtitle="Saldo inicial, entradas y salidas por origen, saldo esperado, efectivo contado y diferencia"
+        meta={
+          <>
+            {company ? <CompanyBadge id={company.id} /> : <Badge tone="warn">Consolidado · sólo consulta</Badge>}
+            <Badge tone="primary">Efectivo</Badge>
+            <Badge tone="neutral">Operador: Caja demo</Badge>
+          </>
+        }
         actions={
           <>
             <div className="flex items-center gap-2">
@@ -46,12 +68,25 @@ export default function CortePage() {
               </label>
               <Input id="fecha" type="date" className="h-10 w-[160px]" value={date} min={CASH_HISTORY_START} max={CUTOFF} onChange={(e) => { setCounted(""); setQ({ fecha: e.target.value || CUTOFF }); }} />
             </div>
-            <LinkButton href={`/documentos/corte-caja--${date}`} icon={Printer}>
+            <LinkButton href={`/documentos/${docId}`} icon={Printer}>
               Previsualizar corte
             </LinkButton>
           </>
         }
       />
+      <ol className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-6" aria-label="Flujo del corte">
+        {STEPS.map((label, i) => {
+          const n = i + 1;
+          const doneStep = n < step || (cut && n <= 6);
+          const current = n === step && !cut;
+          return (
+            <li key={label} className={cn("flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px]", doneStep ? "border-ok/30 bg-ok-bg text-ok" : current ? "border-primary/40 bg-primary-soft font-semibold text-primary" : "border-line bg-white text-muted")} aria-current={current ? "step" : undefined}>
+              <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", doneStep ? "bg-ok text-white" : current ? "bg-primary text-white" : "bg-canvas")}>{doneStep ? <Check size={12} /> : n}</span>
+              {label}
+            </li>
+          );
+        })}
+      </ol>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -107,11 +142,11 @@ export default function CortePage() {
               onRowClick={(c) => { setCounted(""); setQ({ fecha: c.date }); }}
               columns={[
                 { key: "d", header: "Fecha", render: (c) => fdate(c.date) },
-                { key: "e", header: "Saldo esperado", align: "right", render: (c) => money(dayCashSummary(state, c.date).expected) },
+                { key: "e", header: "Saldo esperado", align: "right", render: (c) => money(c.expectedCents ?? dayCashSummary(state, c.date).expected) },
                 { key: "c", header: "Efectivo contado", align: "right", render: (c) => money(c.countedCents) },
-                { key: "x", header: "Diferencia", align: "right", render: (c) => { const v = c.countedCents - dayCashSummary(state, c.date).expected; return <span className={v ? "font-semibold text-bad" : "text-ok"}>{money(v)}</span>; } },
+                { key: "x", header: "Diferencia", align: "right", render: (c) => { const v = c.countedCents - (c.expectedCents ?? dayCashSummary(state, c.date).expected); return <span className={v ? "font-semibold text-bad" : "text-ok"}>{money(v)}</span>; } },
                 { key: "s", header: "Estado", render: (c) => <StatusBadge status={c.status} /> },
-                { key: "v", header: <span className="sr-only">Ver</span>, align: "right", render: (c) => <Link onClick={(e) => e.stopPropagation()} href={`/documentos/corte-caja--${c.date}`} className="text-[12.5px] font-medium text-primary hover:underline">Vista</Link> },
+                { key: "v", header: <span className="sr-only">Ver</span>, align: "right", render: (c) => <Link onClick={(e) => e.stopPropagation()} href={`/documentos/corte-caja--${c.companyId}~${c.date}`} className="text-[12.5px] font-medium text-primary hover:underline">Vista</Link> },
               ]}
             />
           </Card>
@@ -135,14 +170,17 @@ export default function CortePage() {
             <span>Diferencia (contado − esperado)</span>
             <span className="tnum">{money(diff)}</span>
           </div>
-          <TextArea label="Notas" className="mt-3" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <TextArea label={diff !== 0 ? "Observación (obligatoria si hay diferencia)" : "Observación"} className="mt-3" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          {needsNote && <p className="mt-1 text-[11.5px] text-bad">Explica la diferencia antes de confirmar.</p>}
           <div className="mt-4 flex flex-col gap-2">
-            <LinkButton href={`/documentos/corte-caja--${date}`} icon={Eye}>
-              Previsualizar corte
+            <LinkButton href={`/documentos/${docId}`} icon={Eye}>
+              {cut ? "Ver documento del corte" : "Previsualizar corte"}
             </LinkButton>
-            <Button variant="primary" icon={Calculator} onClick={() => setConfirm(true)}>
-              Confirmar corte (simulación)
-            </Button>
+            {canWrite && (
+              <Button variant="primary" icon={Calculator} disabled={needsNote} onClick={() => setConfirm(true)}>
+                {cut ? "Volver a confirmar corte (simulación)" : "Confirmar corte (simulación)"}
+              </Button>
+            )}
           </div>
           <Notice className="mt-3">Diferencia calculada solo aritméticamente. No cierra la caja de producción.</Notice>
         </Card>
@@ -153,9 +191,9 @@ export default function CortePage() {
         title="Confirmar corte de demostración"
         confirmLabel="Confirmar simulación"
         onConfirm={() => {
-          actions.saveCashCut(date, countedCents, notes);
+          const r = actions.saveCashCut(date, countedCents, notes, d.expected, d.opening);
           setConfirm(false);
-          toast({ title: "Simulación completada", body: `Corte del ${fdate(date)} guardado en la demo.` });
+          toast(r.ok ? { title: "Corte simulado confirmado", body: `Corte del ${fdate(date)} guardado; documento de ejemplo generado. Los movimientos se conservan.` } : { title: "No se guardó", body: r.reason, tone: "info" });
         }}
       >
         Saldo esperado {money(d.expected)} · contado {money(countedCents)} · diferencia {money(diff)}. Vista de demostración: no afecta ningún sistema real.
