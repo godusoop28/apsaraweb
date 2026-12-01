@@ -378,7 +378,7 @@ function UserMenu() {
       </button>
       <Popover open={open} onClose={() => setOpen(false)} className="w-[240px] p-1.5">
         <Link href="/login" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-ink hover:bg-canvas" onClick={() => setOpen(false)}>
-          <LogIn size={15} className="text-muted" /> Ver pantalla de acceso
+          <LogIn size={15} className="text-muted" /> Cambiar de empresa (inicio rápido)
         </Link>
         <button
           type="button"

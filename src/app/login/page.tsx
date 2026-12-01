@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Eye, ShieldCheck } from "lucide-react";
 import { Wordmark } from "@/components/layout/logo";
 import { CUTOFF_LABEL } from "@/lib/format";
+import { useDemo } from "@/lib/store";
+import type { CompanyContext } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [show, setShow] = useState(false);
+  const { setPrefs } = useDemo();
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[1.05fr_1fr]">
       <section className="login-bg relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex">
@@ -44,45 +45,42 @@ export default function LoginPage() {
               <Wordmark />
             </div>
           </div>
-          <h2 className="font-serif text-[30px] font-semibold text-ink">Bienvenido</h2>
-          <p className="mt-1 text-sm text-ink-2">Ingrese a la demostración del nuevo sistema Apsara.</p>
+          <h2 className="font-serif text-[30px] font-semibold text-ink">Inicio rápido</h2>
+          <p className="mt-1 text-sm text-ink-2">Elija la empresa con la que desea entrar a la demostración. No se requiere usuario ni contraseña.</p>
 
-          <form
-            className="mt-8 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              router.push("/dashboard");
-            }}
-          >
-            <div>
-              <label htmlFor="u" className="text-[12.5px] font-medium text-ink-2">
-                Usuario
-              </label>
-              <div className="relative mt-1.5">
-                <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-                <input id="u" defaultValue="operador.demo" autoComplete="off" className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="p" className="text-[12.5px] font-medium text-ink-2">
-                Contraseña
-              </label>
-              <div className="relative mt-1.5">
-                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-                <input id="p" type={show ? "text" : "password"} defaultValue="demostracion" autoComplete="off" className="h-11 w-full rounded-lg border border-line bg-white pl-9 pr-10 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15" />
-                <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted hover:text-ink">
-                  {show ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-            <button type="submit" className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-primary to-[#0a6f5a] text-sm font-semibold text-white shadow-sm hover:from-primary-hover hover:to-primary-hover">
-              Entrar a la demostración <ArrowRight size={16} />
-            </button>
-          </form>
+          <div className="mt-8 space-y-2.5">
+            {(
+              [
+                { id: "apsara", title: "Entrar como APSARA", sub: "Operación con caja física (perfil demo)", color: "#087F65" },
+                { id: "ashir", title: "Entrar como ASHIR", sub: "Operación por transferencias (perfil demo)", color: "#2F5D8A" },
+                { id: "consolidado", title: "Vista consolidada", sub: "Ambas empresas · sólo consulta", color: "#12252E" },
+              ] as { id: CompanyContext; title: string; sub: string; color: string }[]
+            ).map((o, i) => (
+              <button
+                key={o.id}
+                type="button"
+                autoFocus={i === 0}
+                onClick={() => {
+                  setPrefs({ company: o.id });
+                  router.push("/dashboard");
+                }}
+                className="group flex w-full items-center gap-3 rounded-xl border border-line bg-white px-4 py-3.5 text-left transition-colors hover:border-primary/40 hover:bg-[#f7faf9] focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: o.color }}>
+                  {o.id === "consolidado" ? <Eye size={18} aria-hidden /> : <Building2 size={18} aria-hidden />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14.5px] font-semibold text-ink">{o.title}</span>
+                  <span className="block text-[12.5px] text-muted">{o.sub}</span>
+                </span>
+                <ArrowRight size={17} className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden />
+              </button>
+            ))}
+          </div>
 
           <div className="mt-6 flex items-start gap-2.5 rounded-lg border border-line bg-white px-3.5 py-3 text-[12.5px] text-ink-2">
             <ShieldCheck size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden />
-            Pantalla ilustrativa: no valida credenciales ni almacena contraseñas. La autenticación real se implementará en el sistema definitivo.
+            Acceso rápido de demostración: no hay usuarios ni contraseñas. La autenticación real por usuario se implementará en el sistema definitivo.
           </div>
           <Link href="/dashboard" className="mt-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline">
             <ArrowLeft size={14} /> Volver a la demostración

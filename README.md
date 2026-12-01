@@ -8,7 +8,7 @@ Demostración navegable de alta fidelidad que muestra cómo se modernizará el s
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000 (abre en /dashboard)
+npm run dev        # http://localhost:3000 (abre en el inicio rápido /login)
 npm run build
 npm run lint
 npx tsc --noEmit
