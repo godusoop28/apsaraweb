@@ -1,11 +1,20 @@
 import type { Metadata } from "next";
-import { Inter, Lora } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { DemoProvider } from "@/lib/store";
 import { ToastProvider } from "@/components/overlay";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const lora = Lora({ subsets: ["latin"], variable: "--font-lora", weight: ["500", "600", "700"], display: "swap" });
+// Fuentes incluidas en el proyecto (licencia OFL): el build no depende de descargar Google Fonts.
+const inter = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", weight: "100 900", variable: "--font-inter", display: "swap" });
+const lora = localFont({
+  src: [
+    { path: "./fonts/lora-latin-500-normal.woff2", weight: "500" },
+    { path: "./fonts/lora-latin-600-normal.woff2", weight: "600" },
+    { path: "./fonts/lora-latin-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--font-lora",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Apsara — Gestión Financiera",
