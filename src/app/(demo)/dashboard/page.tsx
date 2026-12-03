@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeftRight, BarChart3, CalendarClock, CalendarDays, ChartPie, Coins, PiggyBank, TrendingUp, Activity, Building2 } from "lucide-react";
 import { Bars, DonutChart, PairBars, TrendArea } from "@/components/charts";
 import { COMPANY_COLOR, CompanyBadge } from "@/components/company";
-import { Badge, DemoChip, EmptyState, Input, PageHeader, SectionCard, Segmented, StatusBadge } from "@/components/ui";
+import { Badge, EmptyState, Input, PageHeader, SectionCard, Segmented, StatusBadge } from "@/components/ui";
 import { addDays, addMonths, CUTOFF, CUTOFF_LABEL, cn, diffDays, fdate, money, moneyShort, monthShort, pct } from "@/lib/format";
 import { financialMovements } from "@/lib/movements";
 import { MODE_SHORT } from "@/lib/schedule";
@@ -120,10 +120,9 @@ export default function DashboardPage() {
           <>
             {company ? <CompanyBadge id={company.id} /> : <Badge tone="warn" icon={Building2}>APSARA + ASHIR (consulta)</Badge>}
             <Badge tone="neutral" icon={CalendarDays}>
-              Fecha de corte {CUTOFF_LABEL}
+              Hoy {CUTOFF_LABEL}
             </Badge>
             {ctx !== "todas" && <Badge tone="info">Forma de pago: {ctx}</Badge>}
-            <DemoChip />
           </>
         }
         actions={
@@ -260,7 +259,7 @@ export default function DashboardPage() {
         </SectionCard>
       </div>
 
-      <SectionCard className="mt-3" title="Actividad operativa reciente" subtitle="Últimas operaciones registradas en la bitácora de la demostración" icon={Activity} actions={<Link href="/configuracion/bitacora" className="text-[12px] font-semibold text-primary hover:underline">Ver bitácora</Link>}>
+      <SectionCard className="mt-3" title="Actividad operativa reciente" subtitle="Últimas operaciones registradas en la bitácora del sistemastración" icon={Activity} actions={<Link href="/configuracion/bitacora" className="text-[12px] font-semibold text-primary hover:underline">Ver bitácora</Link>}>
         <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-[12.5px]">
             <caption className="sr-only">Actividad reciente</caption>

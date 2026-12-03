@@ -42,7 +42,7 @@ export function InterestMatrix({ state, year, ctx }: { state: DemoState; year: s
             icon={Download}
             onClick={() => {
               exportCsv(`intereses-pendientes-${year}-demo`, ["Clave", "Cliente", ...MONTHS, "Total pendiente"], rows.map((r) => [r.key, r.client, ...r.cells.map((c) => (c ? (c.amount / 100).toFixed(2) : "")), (r.pending / 100).toFixed(2)]));
-              toast({ title: "Exportación generada", body: `CSV con ${rows.length} filas ficticias.` });
+              toast({ title: "Exportación generada", body: `CSV con ${rows.length} filas.` });
             }}
           >
             Exportar CSV

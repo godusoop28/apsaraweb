@@ -108,7 +108,7 @@ export function NotInCompany({ kind, id, backHref, backLabel }: { kind: Kind; id
   }
   return (
     <Card className="mx-auto mt-8 max-w-xl">
-      <EmptyState icon={AlertTriangle} title={`${KIND_LABEL[kind]} no encontrado`} description="El expediente no existe en los datos de demostración o fue restablecido." action={<LinkButton href={backHref} variant="primary">{backLabel}</LinkButton>} />
+      <EmptyState icon={AlertTriangle} title={`${KIND_LABEL[kind]} no encontrado`} description="El expediente no existe o no pertenece a la empresa activa." action={<LinkButton href={backHref} variant="primary">{backLabel}</LinkButton>} />
     </Card>
   );
 }

@@ -67,7 +67,7 @@ export default function RendimientosPage() {
               size="sm"
               icon={Download}
               onClick={() => {
-                exportCsv(`rendimientos-${prefs.company}-${CUTOFF}`, ["Empresa", "Inversión", "Inversionista", "No.", "Vencimiento", "Capital base", "Rendimiento (ilustrativo)", "Estatus", "Folio"], rows.map((r) => [r.companyId.toUpperCase(), r.invKey, r.investor, r.n, r.date, centsPlain(r.capital), centsPlain(r.amount), r.status, r.folio ?? ""]));
+                exportCsv(`rendimientos-${prefs.company}-${CUTOFF}`, ["Empresa", "Inversión", "Inversionista", "No.", "Vencimiento", "Capital base", "Rendimiento", "Estatus", "Folio"], rows.map((r) => [r.companyId.toUpperCase(), r.invKey, r.investor, r.n, r.date, centsPlain(r.capital), centsPlain(r.amount), r.status, r.folio ?? ""]));
                 toast({ title: "CSV generado", body: `${rows.length} periodos.` });
               }}
             >
@@ -82,7 +82,7 @@ export default function RendimientosPage() {
         }
       />
       <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Rendimientos vencidos sin pago" value={money(overdue.reduce((x, r) => x + r.amount, 0))} sub={`${overdue.length} periodos (ilustrativo)`} icon={Hourglass} tone="bad" />
+        <KpiCard label="Rendimientos vencidos sin pago" value={money(overdue.reduce((x, r) => x + r.amount, 0))} sub={`${overdue.length} periodos`} icon={Hourglass} tone="bad" />
         <KpiCard label="Por pagar en 30 días" value={money(next30.reduce((x, r) => x + r.amount, 0))} sub={`${next30.length} periodos`} icon={CalendarClock} tone="warn" />
         <KpiCard label="Vencimientos de capital (120 días)" value={money(maturities.reduce((x, s) => x + s.capital, 0))} sub={`${maturities.length} inversiones`} icon={TrendingUp} tone="info" />
         <KpiCard label="Rendimientos pagados (filtro)" value={money(rows.filter((r) => r.status === "Pagada").reduce((x, r) => x + r.amount, 0))} sub="Bruto" icon={Coins} tone="ok" />

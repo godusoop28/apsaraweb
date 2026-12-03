@@ -50,7 +50,7 @@ export default function ClientDetailPage() {
             </button>
             <div className="flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-line bg-canvas text-primary" title="Fotografía de ejemplo: no se usan imágenes reales">
               <span className="text-[15px] font-semibold">{initials(client.name)}</span>
-              <span className="text-[8.5px] font-semibold uppercase text-muted">Foto demo</span>
+              <span className="text-[8.5px] font-semibold uppercase text-muted">Foto</span>
             </div>
             <div className="min-w-0">
               <h1 className="truncate font-serif text-[22px] font-semibold leading-tight text-ink">{client.name}</h1>
@@ -60,7 +60,7 @@ export default function ClientDetailPage() {
                 <Badge tone={client.status === "Activo" ? "ok" : "warn"}>{client.status}</Badge>
                 <Badge tone="neutral">{client.personType}</Badge>
                 <span className="text-muted">Legado {client.legacyId ?? "—"} · alta {fdate(client.createdAt)}</span>
-                {client.demo && <Badge tone="warn">Creado en la demo</Badge>}
+                {client.demo && <Badge tone="warn">Alta en el sistema</Badge>}
               </div>
             </div>
           </div>
@@ -116,7 +116,7 @@ export default function ClientDetailPage() {
                   ["CURP", client.curp],
                   ["Estatus", client.status],
                   ["Fecha de registro", fdate(client.createdAt)],
-                  ["Id. heredado (ilustrativo)", client.legacyId ?? "—"],
+                  ["Id. heredado", client.legacyId ?? "—"],
                 ]}
               />
             </Panel>

@@ -93,10 +93,10 @@ export default function NuevoCobroPage() {
   const problems = [
     !credit && "Selecciona un crédito.",
     total <= 0 && "Distribuye un importe mayor a cero.",
-    errors.length > 0 && "Hay aplicaciones que exceden el saldo simulado.",
+    errors.length > 0 && "Hay aplicaciones que exceden el saldo pendiente.",
     needsAccount && !accountId && "Selecciona la cuenta bancaria de la empresa.",
-    needsAccount && reference.trim().length < 3 && "Captura la referencia bancaria (ficticia).",
-    effMethod === "efectivo" && !cashAllowed && `${profile?.shortName} no tiene caja física habilitada en el perfil demo.`,
+    needsAccount && reference.trim().length < 3 && "Captura la referencia bancaria.",
+    effMethod === "efectivo" && !cashAllowed && `${profile?.shortName} no tiene caja física habilitada en el perfil de la empresa.`,
     !!sameRef && `La referencia ya fue usada en ${sameRef.folio}.`,
     !!sameDay && !ackDup && `Posible doble registro: ${sameDay.folio} tiene el mismo crédito, fecha e importe.`,
   ].filter(Boolean) as string[];
@@ -148,7 +148,7 @@ export default function NuevoCobroPage() {
       return;
     }
     setDone({ id: res.id, total });
-    toast({ title: "Cobro simulado registrado", body: effMethod === "efectivo" ? "Se agregó una entrada a la caja de la empresa." : "Transferencia aplicada a la cuenta bancaria; la caja física no cambia." });
+    toast({ title: "Cobro registrado", body: effMethod === "efectivo" ? "Se agregó una entrada a la caja de la empresa." : "Transferencia aplicada a la cuenta bancaria; la caja física no cambia." });
   };
 
   const saveDraft = () => {
@@ -197,7 +197,7 @@ export default function NuevoCobroPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ok-bg text-ok">
             <CheckCircle2 size={26} />
           </div>
-          <h2 className="mt-3 font-serif text-[22px] font-semibold">Cobro simulado confirmado</h2>
+          <h2 className="mt-3 font-serif text-[22px] font-semibold">Cobro confirmado</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             <b>{doneCol.folio}</b> por <b>{money(done.total)}</b> · {effMethod === "efectivo" ? "efectivo (caja)" : `transferencia (${doneCol.bank ?? "cuenta"})`} · {credit?.key}
           </p>
@@ -286,7 +286,7 @@ export default function NuevoCobroPage() {
                 </Field>
                 {showVat && (
                   <Field label="Factura (opcional)" htmlFor="fa">
-                    <Input id="fa" className="h-9" placeholder="FAC-DEMO-0000" value={invoice} onChange={(e) => setInvoice(e.target.value)} />
+                    <Input id="fa" className="h-9" placeholder="FAC-0000" value={invoice} onChange={(e) => setInvoice(e.target.value)} />
                   </Field>
                 )}
                 <Field label="Observaciones" htmlFor="ob" className={showVat ? "col-span-2" : "col-span-2 xl:col-span-3"}>
@@ -490,7 +490,7 @@ export default function NuevoCobroPage() {
               )}
               <div className="mt-3 grid gap-1.5">
                 <Button variant="primary" icon={Wallet} disabled={!canConfirm} onClick={() => setConfirm(true)}>
-                  Confirmar cobro simulado
+                  Confirmar cobro
                 </Button>
                 <Button icon={Save} disabled={!credit} onClick={saveDraft}>
                   Guardar borrador
@@ -517,7 +517,7 @@ export default function NuevoCobroPage() {
       <Modal
         open={confirm}
         onOpenChange={setConfirm}
-        title="Confirmar cobro simulado"
+        title="Confirmar cobro"
         size="sm"
         footer={
           <>

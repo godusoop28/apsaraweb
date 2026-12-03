@@ -159,7 +159,7 @@ export default function VencimientosPage() {
                 ))}
               </ul>
             )}
-            <Notice className="mt-3">Avisos internos de demostración. El envío por WhatsApp está fuera del alcance actual.</Notice>
+            <Notice className="mt-3">Avisos internos. El envío por WhatsApp está fuera del alcance actual.</Notice>
           </Card>
         </div>
       ) : (

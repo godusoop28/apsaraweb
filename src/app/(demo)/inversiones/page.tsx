@@ -63,7 +63,7 @@ export default function InversionesPage() {
     if (form.name.trim().length < 3) return;
     if (!canWrite) return;
     actions.addInvestor({ name: form.name.trim(), personType: form.personType, contact: { home: "", work: "", mobile: form.mobile || "33 **** 0000", whatsapp: form.mobile, email: form.email || "inversionista@example.com" }, address: { street: form.street || "Por capturar", colony: "—", municipality: form.municipality || "—", state: "Jalisco", zip: "—" }, notes: form.notes });
-    toast({ title: "Simulación completada", body: "Inversionista registrado en la demostración." });
+    toast({ title: "Simulación completada", body: "Inversionista registrado en el sistemastración." });
     setNewInv(false);
     setTried(false);
     setForm({ name: "", personType: "Persona física", mobile: "", email: "", street: "", municipality: "", notes: "" });
@@ -96,7 +96,7 @@ export default function InversionesPage() {
       <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Capital vigente" value={money(vig.reduce((x, s) => x + s.capital, 0))} sub={`${vig.length} inversiones vigentes`} icon={PiggyBank} tone="ok" />
         <KpiCard label="Rendimientos del mes" value={money(monthMovs.filter((m) => m.type === "Rendimiento").reduce((x, m) => x + (m.grossCents ?? m.amountCents), 0))} sub="Noviembre 2026 · pagados (bruto)" icon={Coins} tone="info" />
-        <KpiCard label="Retiros de capital" value={money(state.investmentMovements.filter((m) => m.type.startsWith("Retiro") && matchContext(prefs.context, m.method)).reduce((x, m) => x + m.amountCents, 0))} sub="Acumulado en la demostración" icon={ArrowDownCircle} tone="warn" />
+        <KpiCard label="Retiros de capital" value={money(state.investmentMovements.filter((m) => m.type.startsWith("Retiro") && matchContext(prefs.context, m.method)).reduce((x, m) => x + m.amountCents, 0))} sub="Acumulado en el sistemastración" icon={ArrowDownCircle} tone="warn" />
         <KpiCard label="Próximo rendimiento" value={nextDates[0] ? fdate(nextDates[0].date) : "—"} sub={nextDates[0] ? `${money(nextDates.filter((n) => n!.date === nextDates[0]!.date).reduce((x, n) => x + n!.amount, 0))} programado (muestra)` : ""} icon={CalendarClock} tone="ok" />
       </div>
       <Card className="p-4">
@@ -182,13 +182,13 @@ export default function InversionesPage() {
           <>
             <Button onClick={() => setNewInv(false)}>Cancelar</Button>
             <Button variant="primary" onClick={saveInvestor}>
-              Guardar inversionista (demo)
+              Guardar inversionista
             </Button>
           </>
         }
       >
         <div className="grid gap-3">
-          <TextField label="Nombre o razón social (ficticio)" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={tried && form.name.trim().length < 3 ? "Requerido." : undefined} />
+          <TextField label="Nombre o razón social" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={tried && form.name.trim().length < 3 ? "Requerido." : undefined} />
           <SelectField label="Tipo de persona" value={form.personType} onChange={(e) => setForm({ ...form, personType: e.target.value as PersonType })}>
             <option>Persona física</option>
             <option>Persona moral</option>

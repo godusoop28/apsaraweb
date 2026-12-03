@@ -32,7 +32,7 @@ export default function CobroDetailPage() {
     <div className="anim-fade">
       <PageHeader
         title={`Cobro ${c.folio}`}
-        subtitle="Comprobante del cobro simulado"
+        subtitle="Comprobante del cobro"
         back={
           <button type="button" onClick={() => router.back()} aria-label="Volver" className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-ink-2 hover:bg-canvas">
             <ArrowLeft size={17} />
@@ -53,7 +53,7 @@ export default function CobroDetailPage() {
             <LinkButton size="sm" href={`/tesoreria/movimientos?q=${c.folio}`} icon={ArrowLeftRight}>
               Consultar movimiento
             </LinkButton>
-            {canWrite && c.status === "Emitido (demo)" && (
+            {canWrite && c.status === "Emitido" && (
               <Button size="sm" icon={Undo2} onClick={() => setRev(true)}>
                 Revertir (simulación)
               </Button>
@@ -64,9 +64,9 @@ export default function CobroDetailPage() {
           </>
         }
       />
-      {c.status === "Revertido (demo)" && (
+      {c.status === "Revertido" && (
         <Notice tone="warn" className="mb-3">
-          Cobro revertido de forma simulada el {fdate(c.reversedAt)}. Se conserva en el historial; sus importes se compensaron en saldos{c.method === "efectivo" ? " y caja" : ""}. Motivo: {c.reversalNote || "—"}. Reglas definitivas de cancelación pendientes.
+          Cobro revertido el {fdate(c.reversedAt)}. Se conserva en el historial; sus importes se compensaron en saldos{c.method === "efectivo" ? " y caja" : ""}. Motivo: {c.reversalNote || "—"}. Reglas definitivas de cancelación pendientes.
         </Notice>
       )}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -146,7 +146,7 @@ export default function CobroDetailPage() {
               ["Crédito", <Link key="k" href={`/creditos/${credit.id}`} className="text-primary hover:underline">{credit.key}</Link>],
               ["Forma de pago", c.method === "efectivo" ? "Efectivo (caja)" : "Transferencia"],
               ["Banco · cuenta", acc ? `${c.bank ?? ""} · ${acc.alias} ${acc.masked}` : c.bank ?? "—"],
-              ["Referencia (ficticia)", c.reference ?? "—"],
+              ["Referencia", c.reference ?? "—"],
               ...(c.invoice ? ([["Factura", c.invoice]] as [string, string][]) : []),
               ["Operador", c.operator],
             ]}
@@ -170,7 +170,7 @@ export default function CobroDetailPage() {
               onClick={() => {
                 const r = actions.reverseCollection(c.id, note.trim());
                 setRev(false);
-                toast(r.ok ? { title: "Reversión simulada registrada", body: "El cobro se conserva en el historial con estatus Revertido." } : { title: "No se revirtió", body: r.reason, tone: "info" });
+                toast(r.ok ? { title: "Reversión registrada", body: "El cobro se conserva en el historial con estatus Revertido." } : { title: "No se revirtió", body: r.reason, tone: "info" });
               }}
             >
               Registrar reversión

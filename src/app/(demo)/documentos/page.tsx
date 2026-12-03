@@ -30,7 +30,7 @@ const DESC: Record<DocType, string> = {
   solicitud: "Generales del cliente, crédito solicitado, aval y garantías.",
   expediente: "Carátula con el checklist documental del expediente.",
   pagare: "Plantilla visual del pagaré con datos del crédito (sin texto legal).",
-  "contrato-credito": "Espacios para declaraciones y cláusulas; datos ficticios del crédito.",
+  "contrato-credito": "Espacios para declaraciones y cláusulas; datos del crédito.",
   "contrato-inversion": "Condiciones de la inversión y beneficiarios; sin texto jurídico.",
   "recibo-cobro": "Comprobante del cobro con desglose de capital, interés, moratorio y otros.",
   "recibo-inversion": "Pago de rendimiento o retiro con importe bruto, impuestos opcionales y neto.",
@@ -137,7 +137,7 @@ export default function DocumentosPage() {
             <FilePlus2 size={16} className="text-primary" aria-hidden />
             <h2 className="text-[13.5px] font-semibold">Generar desde plantilla</h2>
           </div>
-          <p className="mt-0.5 text-[12px] text-muted">Se elige la plantilla y el expediente; el sistema vacía los datos (ficticios) del cliente y del crédito o inversión.</p>
+          <p className="mt-0.5 text-[12px] text-muted">Se elige la plantilla y el expediente; el sistema vacía los datos del cliente y del crédito o inversión.</p>
           <div className="mt-3 grid gap-2.5">
             <MiniSelect label="Plantilla" value={gen.type} onChange={(v) => setGen({ type: v as DocType, source: "" })} options={(["solicitud", "contrato-credito", "pagare", "estado-credito", "expediente", "contrato-inversion", "estado-inversion"] as DocType[]).map((t) => ({ value: t, label: DOC_LABEL[t] }))} />
             <MiniSelect label={investmentDoc ? "Inversión" : "Crédito"} value={source} onChange={(v) => setGen({ ...gen, source: v })} options={sources} />

@@ -5,7 +5,7 @@ import { Lock, Save } from "lucide-react";
 import { CompanyBadge } from "@/components/company";
 import { useToast } from "@/components/overlay";
 import { Badge, Button, Card, Notice, PageHeader, Select, Switch } from "@/components/ui";
-import { PERMISSION_ACTIONS, PERMISSION_MODULES, ROLES_LIST, SENSITIVE_MODULES } from "@/lib/demo-data";
+import { PERMISSION_ACTIONS, PERMISSION_MODULES, ROLES_LIST, SENSITIVE_MODULES } from "@/lib/config";
 import { cn } from "@/lib/format";
 import { useDemo } from "@/lib/store";
 import type { CompanyId, PermissionMatrix, Role } from "@/lib/types";
@@ -33,7 +33,7 @@ export default function PermisosPage() {
             disabled={!dirty}
             onClick={() => {
               actions.setPermissions(draft);
-              toast({ title: "Simulación completada", body: "Matriz guardada en la demostración." });
+              toast({ title: "Simulación completada", body: "Matriz guardada en el sistemastración." });
             }}
           >
             Guardar cambios

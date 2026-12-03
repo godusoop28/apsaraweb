@@ -81,11 +81,11 @@ export default function CreditDetailPage() {
   const next = state.credits.find((c) => c.id === list[idx + 1]);
 
   const docs = [
-    { id: `solicitud--${credit.id}`, name: "Solicitud de crédito", date: credit.startDate, status: "Generado (demo)" },
-    { id: `contrato-credito--${credit.id}`, name: "Contrato de crédito (plantilla visual)", date: credit.startDate, status: "Generado (demo)" },
-    { id: `pagare--${credit.id}`, name: "Pagaré (plantilla visual)", date: credit.startDate, status: "Generado (demo)" },
-    { id: `estado-credito--${credit.id}`, name: "Estado de cuenta", date: CUTOFF, status: "Generado (demo)" },
-    { id: `expediente--${credit.id}`, name: "Carátula del expediente documental", date: CUTOFF, status: "Generado (demo)" },
+    { id: `solicitud--${credit.id}`, name: "Solicitud de crédito", date: credit.startDate, status: "Generado" },
+    { id: `contrato-credito--${credit.id}`, name: "Contrato de crédito (plantilla visual)", date: credit.startDate, status: "Generado" },
+    { id: `pagare--${credit.id}`, name: "Pagaré (plantilla visual)", date: credit.startDate, status: "Generado" },
+    { id: `estado-credito--${credit.id}`, name: "Estado de cuenta", date: CUTOFF, status: "Generado" },
+    { id: `expediente--${credit.id}`, name: "Carátula del expediente documental", date: CUTOFF, status: "Generado" },
   ];
 
   const tabs: { value: Tab; label: React.ReactNode; icon: typeof Layers; count?: number }[] = [
@@ -203,7 +203,7 @@ export default function CreditDetailPage() {
                   ["Fecha programada de pago", credit.paymentDay ? `Día ${credit.paymentDay} de cada mes` : "—"],
                   ["Tasa ordinaria", rateLabel(credit.rate)],
                   ["Tasa moratoria", rateLabel(credit.lateRate)],
-                  [credit.mode === "pago_fijo" ? "Pago fijo (ilustrativo)" : "Interés mensual (ilustrativo)", money(sum.monthlyPayment)],
+                  [credit.mode === "pago_fijo" ? "Pago fijo" : "Interés mensual", money(sum.monthlyPayment)],
                   ["Forma de pago habitual", credit.channel === "efectivo" ? "Efectivo" : "Transferencia"],
                 ]}
               />
@@ -218,7 +218,7 @@ export default function CreditDetailPage() {
 
             <Section title="Personas relacionadas" icon={UserCheck}>
               {related.length === 0 ? (
-                <EmptyState icon={UserCheck} title="Sin personas relacionadas" description="Este crédito no tiene aval ni otros relacionados en la demo." />
+                <EmptyState icon={UserCheck} title="Sin personas relacionadas" description="Este crédito no tiene aval ni otros relacionados en el sistema." />
               ) : (
                 <ul className="space-y-2">
                   {related.map((g) => (
@@ -277,7 +277,7 @@ export default function CreditDetailPage() {
                   ["Valor de garantías vigentes", money(gValue)],
                   ["Monto del préstamo", money(credit.principalCents)],
                   ["Saldo de capital vigente", money(sum.capitalBalance)],
-                  ["Relación garantía / saldo (ilustrativa)", aforo ? `${aforo.toFixed(2)}×` : "—"],
+                  ["Relación garantía / saldo", aforo ? `${aforo.toFixed(2)}×` : "—"],
                 ]}
               />
               <p className="mt-1.5 text-[11px] text-warn">Criterio de aforo ilustrativo (valor ÷ saldo de capital). Fórmula definitiva pendiente de validación.</p>
@@ -359,7 +359,7 @@ export default function CreditDetailPage() {
               rows={collections}
               rowKey={(c) => c.id}
               onRowClick={(c) => router.push(`/cobranza/${c.id}`)}
-              empty={<EmptyState title="Sin movimientos" description="Aún no hay cobros registrados para este crédito en el periodo de demostración." />}
+              empty={<EmptyState title="Sin movimientos" description="Aún no hay cobros registrados para este crédito." />}
               columns={[
                 { key: "folio", header: "Folio", sort: (c) => c.folio, render: (c) => <span className="font-semibold text-primary">{c.folio}</span> },
                 { key: "reg", header: "Registro", sort: (c) => c.recordedAt, render: (c) => fdate(c.recordedAt) },
@@ -389,7 +389,7 @@ export default function CreditDetailPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-ink">{d.name}</p>
-                    <p className="text-[11.5px] text-muted">{fdate(d.date)} · v1.0 · marca de demostración</p>
+                    <p className="text-[11.5px] text-muted">{fdate(d.date)} · v1.0</p>
                   </div>
                   <StatusBadge status={d.status} />
                   <LinkButton size="sm" href={`/documentos/${d.id}`}>
@@ -419,7 +419,7 @@ export default function CreditDetailPage() {
         </div>
       </Modal>
 
-      <Modal open={modal === "docs"} onOpenChange={(o) => !o && setModal(null)} title="Generar documentos" description="Vista previa de plantillas con datos ficticios" size="sm" footer={<Button onClick={() => setModal(null)}>Cerrar</Button>}>
+      <Modal open={modal === "docs"} onOpenChange={(o) => !o && setModal(null)} title="Generar documentos" description="Vista previa de plantillas" size="sm" footer={<Button onClick={() => setModal(null)}>Cerrar</Button>}>
         <ul className="space-y-1.5">
           {docs.map((d) => (
             <li key={d.id}>

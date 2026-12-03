@@ -27,7 +27,7 @@ export interface FinancialMovement {
   key: string;
   inCents: number;
   outCents: number;
-  status: MovementStatus | "Aplicado (demo)";
+  status: MovementStatus | "Aplicado";
   href: string;
 }
 
@@ -39,22 +39,22 @@ export function financialMovements(s: DemoState): FinancialMovement[] {
   const bankName = (accountId?: string) => s.banks.find((b) => b.id === s.accounts.find((a) => a.id === accountId)?.bankId)?.name;
 
   for (const c of s.collections) {
-    if (c.status === "Borrador" || c.status === "Cancelado (demo)") continue;
+    if (c.status === "Borrador" || c.status === "Cancelado") continue;
     const cr = credit(c.creditId);
     if (!cr) continue;
     const accountId = c.method === "efectivo" ? `caja-${c.companyId}` : c.accountId;
     const total = collectionTotal(c);
     out.push({ id: c.id, companyId: c.companyId, folio: c.folio, date: c.paidAt, time: c.time, dueDate: c.allocations[0]?.dueDate, type: "Cobro", concept: `${c.movementType} · ${cr.key}`, method: c.method, accountId, bank: c.bank ?? bankName(accountId), reference: c.reference, party: clientName(c.creditId), entity: "Cobro", key: cr.key, inCents: total, outCents: 0, status: c.status, href: `/cobranza/${c.id}` });
-    if (c.status === "Revertido (demo)" && c.reversedAt) {
-      out.push({ id: `${c.id}-rev`, companyId: c.companyId, folio: `${c.folio}-R`, date: c.reversedAt, time: "18:00", type: "Reversa de cobro", concept: `Reversa simulada de ${c.folio}`, method: c.method, accountId, bank: c.bank ?? bankName(accountId), reference: c.reference, party: clientName(c.creditId), entity: "Cobro", key: cr.key, inCents: 0, outCents: total, status: "Aplicado (demo)", href: `/cobranza/${c.id}` });
+    if (c.status === "Revertido" && c.reversedAt) {
+      out.push({ id: `${c.id}-rev`, companyId: c.companyId, folio: `${c.folio}-R`, date: c.reversedAt, time: "18:00", type: "Reversa de cobro", concept: `Reversa de ${c.folio}`, method: c.method, accountId, bank: c.bank ?? bankName(accountId), reference: c.reference, party: clientName(c.creditId), entity: "Cobro", key: cr.key, inCents: 0, outCents: total, status: "Aplicado", href: `/cobranza/${c.id}` });
     }
   }
   for (const cr of s.credits) {
     const acc = cr.channel === "efectivo" ? `caja-${cr.companyId}` : opAccount(cr.companyId)?.id;
-    out.push({ id: `d-${cr.id}`, companyId: cr.companyId, folio: cr.key, date: cr.startDate, time: "12:30", type: "Desembolso", concept: "Desembolso de crédito", method: cr.channel, accountId: acc, bank: bankName(acc), reference: cr.channel === "transferencia" ? `SPEI-DEMO-${cr.key}` : cr.key, party: clientName(cr.id), entity: "Crédito", key: cr.key, inCents: 0, outCents: cr.principalCents, status: "Aplicado (demo)", href: `/creditos/${cr.id}` });
+    out.push({ id: `d-${cr.id}`, companyId: cr.companyId, folio: cr.key, date: cr.startDate, time: "12:30", type: "Desembolso", concept: "Desembolso de crédito", method: cr.channel, accountId: acc, bank: bankName(acc), reference: cr.channel === "transferencia" ? `SPEI-${cr.key}` : cr.key, party: clientName(cr.id), entity: "Crédito", key: cr.key, inCents: 0, outCents: cr.principalCents, status: "Aplicado", href: `/creditos/${cr.id}` });
   }
   for (const m of s.investmentMovements) {
-    if (m.amountCents === 0 || m.status === "Borrador" || m.status === "Cancelado (demo)") continue;
+    if (m.amountCents === 0 || m.status === "Borrador" || m.status === "Cancelado") continue;
     const inv = s.investments.find((x) => x.id === m.investmentId);
     if (!inv) continue;
     const iv = s.investors.find((x) => x.id === inv.investorId);
@@ -65,7 +65,7 @@ export function financialMovements(s: DemoState): FinancialMovement[] {
   }
   for (const c of s.cashMovements) {
     if (c.sourceType) continue; // ya representado por su registro de origen
-    out.push({ id: c.id, companyId: c.companyId, folio: c.folio, date: c.date, time: c.time, type: c.origin === "Traspaso" ? "Traspaso caja/banco" : "Ajuste de caja", concept: c.concept, method: "efectivo", accountId: `caja-${c.companyId}`, reference: c.reference, party: c.party, entity: "Caja", key: c.reference, inCents: c.direction === "entrada" ? c.amountCents : 0, outCents: c.direction === "salida" ? c.amountCents : 0, status: "Aplicado (demo)", href: `/caja?q=${encodeURIComponent(c.folio)}` });
+    out.push({ id: c.id, companyId: c.companyId, folio: c.folio, date: c.date, time: c.time, type: c.origin === "Traspaso" ? "Traspaso caja/banco" : "Ajuste de caja", concept: c.concept, method: "efectivo", accountId: `caja-${c.companyId}`, reference: c.reference, party: c.party, entity: "Caja", key: c.reference, inCents: c.direction === "entrada" ? c.amountCents : 0, outCents: c.direction === "salida" ? c.amountCents : 0, status: "Aplicado", href: `/caja?q=${encodeURIComponent(c.folio)}` });
   }
   return out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.folio.localeCompare(a.folio));
 }

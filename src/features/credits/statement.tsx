@@ -146,12 +146,12 @@ export function buildLedger(summary: CreditSummary, collections: Collection[], i
   for (const r of summary.rows) {
     if (r.dueDate > CUTOFF) continue;
     out.push({ key: r.id, recorded: r.dueDate, effective: r.dueDate, due: r.dueDate, concept: `Vence ${r.concept}`, kind: KIND_LABEL[r.kind], charge: r.originalCents + (r.vatCents ?? 0), credit: 0 });
-    if (r.lateFeeCents) out.push({ key: `${r.id}-m`, recorded: CUTOFF, effective: CUTOFF, due: r.dueDate, concept: `Moratorio sobre ${r.concept} (ilustrativo)`, kind: "Moratorio", charge: r.lateFeeCents, credit: 0 });
+    if (r.lateFeeCents) out.push({ key: `${r.id}-m`, recorded: CUTOFF, effective: CUTOFF, due: r.dueDate, concept: `Moratorio sobre ${r.concept}`, kind: "Moratorio", charge: r.lateFeeCents, credit: 0 });
   }
   for (const c of collections.filter((x) => x.creditId === summary.credit.id && x.status !== "Borrador")) {
     const b = collectionBreakdown(c, installmentsAll);
     out.push({ key: c.id, recorded: c.recordedAt, effective: c.paidAt, due: c.allocations[0]?.dueDate, concept: `Abono ${c.folio} · cap. ${money(b.capital)} · int. ${money(b.interes)}${b.moratorio ? ` · mor. ${money(b.moratorio)}` : ""}${b.otros ? ` · otros ${money(b.otros)}` : ""}`, kind: "Abono", charge: 0, credit: collectionTotal(c), reference: c.reference ?? c.folio, href: `/cobranza/${c.id}`, voided: isVoid(c.status) });
-    if (c.status === "Revertido (demo)" && c.reversedAt) out.push({ key: `${c.id}-r`, recorded: c.reversedAt, effective: c.reversedAt, concept: `Reversa simulada de ${c.folio}`, kind: "Reversa", charge: collectionTotal(c), credit: 0, reference: `${c.folio}-R`, href: `/cobranza/${c.id}` });
+    if (c.status === "Revertido" && c.reversedAt) out.push({ key: `${c.id}-r`, recorded: c.reversedAt, effective: c.reversedAt, concept: `Reversa de ${c.folio}`, kind: "Reversa", charge: collectionTotal(c), credit: 0, reference: `${c.folio}-R`, href: `/cobranza/${c.id}` });
   }
   return out.sort((a, b) => a.effective.localeCompare(b.effective) || (a.credit ? 1 : 0) - (b.credit ? 1 : 0));
 }

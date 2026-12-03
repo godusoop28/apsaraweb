@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, ChevronDown, ChevronRight, CircleHelp, FlaskConical, Lock, LogIn, Menu, PanelLeftClose, PanelLeftOpen, RotateCcw, Search, X } from "lucide-react";
+import { Bell, ChevronDown, ChevronRight, CircleHelp, KeyRound, Loader2, Lock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, X } from "lucide-react";
 import { CUTOFF_LABEL, cn, fdate, money } from "@/lib/format";
 import { useDemo } from "@/lib/store";
 import { installmentStatus, balanceOf, summarizeAll } from "@/lib/selectors";
@@ -11,7 +11,7 @@ import type { CompanyId, ContextFilter } from "@/lib/types";
 import { NAV_GROUPS, SEGMENT_LABELS, WRITE_ROUTES, type NavItem } from "./nav";
 import { COMPANY_COLOR, COMPANY_LABEL, CompanyBadge, CompanySwitcher, ReadOnlyBlock } from "../company";
 import { Wordmark } from "./logo";
-import { ConfirmDialog, useToast } from "../overlay";
+import { useToast } from "../overlay";
 
 function useActive() {
   const pathname = usePathname();
@@ -105,9 +105,9 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
       {!collapsed && (
         <div className="shrink-0 border-t border-white/10 p-3">
           <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-white/80">
-            <FlaskConical size={13} className="text-gold" aria-hidden /> Prototipo de demostración
+            <ShieldCheck size={13} className="text-gold" aria-hidden /> Sistema en línea
           </p>
-          <p className="mt-0.5 text-[11px] leading-snug text-white/45">Datos sintéticos · corte {CUTOFF_LABEL}. Sin operaciones reales.</p>
+          <p className="mt-0.5 text-[11px] leading-snug text-white/45">Datos guardados en servidor · {CUTOFF_LABEL}</p>
         </div>
       )}
     </nav>
@@ -316,7 +316,7 @@ function Alerts() {
       <Popover open={open} onClose={() => setOpen(false)} className="w-[min(340px,calc(100vw-24px))] max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[66px] max-sm:w-auto">
         <div className="border-b border-line px-4 py-3">
           <p className="text-[14px] font-semibold text-ink">Alertas internas</p>
-          <p className="text-[12px] text-muted">Avisos de demostración, no se envían al cliente.</p>
+          <p className="text-[12px] text-muted">Avisos internos; no se envían al cliente.</p>
         </div>
         <ul className="max-h-[360px] overflow-y-auto p-1.5">
           {items.map((it, i) => (
@@ -353,8 +353,8 @@ function Help() {
           <li>El consolidado es sólo de consulta: no permite registrar operaciones.</li>
           <li>“Forma de pago” es un filtro independiente (efectivo / transferencia); no equivale a empresa.</li>
           <li>Los expedientes conservan las pestañas de Access: Registro, Cuotas y venc., Estado de cuenta, Mvtos realizados y Contratos.</li>
-          <li>Toda acción financiera es una simulación local; nada se envía ni se guarda en servidores.</li>
-          <li>Desde el avatar puedes restablecer la demostración.</li>
+          <li>Cada operación se guarda en el servidor y queda registrada en la bitácora con tu usuario.</li>
+          <li>Desde el avatar puedes cambiar tu contraseña o cerrar sesión.</li>
         </ul>
       </Popover>
     </div>
@@ -362,53 +362,99 @@ function Help() {
 }
 
 function UserMenu() {
-  const { actions } = useDemo();
-  const toast = useToast();
+  const { session, logout, pending } = useDemo();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const u = session.user;
+  const initials = (u?.name ?? "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   return (
     <div className="relative">
-      <button type="button" aria-label="Sesión: Operador demo" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex h-9 items-center gap-2 rounded-lg pl-1 pr-2 hover:bg-canvas">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-petrol-900 text-[12px] font-semibold text-white">OD</span>
+      <button type="button" aria-label={`Sesión: ${u?.name ?? ""}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex h-9 items-center gap-2 rounded-lg pl-1 pr-2 hover:bg-canvas">
+        <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-petrol-900 text-[12px] font-semibold text-white">
+          {initials}
+          {pending > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-gold ring-2 ring-white" title="Guardando…" />}
+        </span>
         <span className="hidden text-left leading-tight xl:block">
-          <span className="block text-[12.5px] font-semibold text-ink">Operador demo</span>
-          <span className="block text-[11px] text-muted">Administrador (demo)</span>
+          <span className="block text-[12.5px] font-semibold text-ink">{u?.name}</span>
+          <span className="block text-[11px] text-muted">{u?.role}</span>
         </span>
         <ChevronDown size={14} className="hidden text-muted xl:block" />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} className="w-[240px] p-1.5">
-        <Link href="/login" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-ink hover:bg-canvas" onClick={() => setOpen(false)}>
-          <LogIn size={15} className="text-muted" /> Cambiar de empresa (inicio rápido)
+        <div className="border-b border-line px-3 pb-2 pt-1.5">
+          <p className="truncate text-[13px] font-semibold text-ink">{u?.name}</p>
+          <p className="truncate text-[11.5px] text-muted">@{u?.username} · {u?.role}</p>
+        </div>
+        <Link href="/cambiar-contrasena" className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] text-ink hover:bg-canvas" onClick={() => setOpen(false)}>
+          <KeyRound size={15} className="text-muted" /> Cambiar contraseña
         </Link>
         <button
           type="button"
           className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-canvas"
-          onClick={() => {
+          onClick={async () => {
             setOpen(false);
-            setConfirm(true);
+            await logout();
+            router.replace("/login");
           }}
         >
-          <RotateCcw size={15} className="text-muted" /> Restablecer demostración
+          <LogOut size={15} className="text-muted" /> Cerrar sesión
         </button>
       </Popover>
-      <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title="Restablecer demostración"
-        confirmLabel="Restablecer"
-        onConfirm={() => {
-          actions.reset();
-          setConfirm(false);
-          toast({ title: "Demostración restablecida", body: "Se restauraron los datos ficticios originales." });
-        }}
-      >
-        Se descartarán los cobros, altas y cambios simulados en este navegador y se restaurarán los datos de demostración originales.
-      </ConfirmDialog>
     </div>
   );
 }
 
+/** Pantalla mientras se valida la sesión o se cargan los datos. */
+function Gate({ children }: { children: React.ReactNode }) {
+  const { session, hydrated, reload } = useDemo();
+  const router = useRouter();
+  useEffect(() => {
+    if (session.status === "anon") router.replace("/login");
+    if (session.status === "must-change") router.replace("/cambiar-contrasena");
+  }, [session.status, router]);
+  if (session.status === "error")
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-canvas px-6 text-center">
+        <p className="text-[15px] font-semibold text-ink">No fue posible conectar con el servidor</p>
+        <p className="max-w-md text-[13px] text-ink-2">{session.error}</p>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-primary px-4 py-2 text-[13px] font-semibold text-white">Reintentar</button>
+      </div>
+    );
+  if (session.status !== "authed" || !hydrated)
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-canvas" role="status">
+        <Loader2 size={26} className="animate-spin text-primary" aria-hidden />
+        <p className="text-[13px] text-ink-2">{session.status === "authed" ? "Cargando información…" : "Verificando sesión…"}</p>
+        {session.status === "authed" && <button type="button" onClick={() => reload()} className="text-[12px] text-muted underline">Reintentar</button>}
+      </div>
+    );
+  return <>{children}</>;
+}
+
+/** Muestra como aviso los rechazos del servidor al guardar. */
+function SyncErrors() {
+  const { syncError } = useDemo();
+  const toast = useToast();
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (syncError && syncError.id !== last.current) {
+      last.current = syncError.id;
+      toast({ title: "No se guardó la operación", body: syncError.message, tone: "bad" });
+    }
+  }, [syncError, toast]);
+  return null;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <Gate>
+      <SyncErrors />
+      <Shell>{children}</Shell>
+    </Gate>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   const { prefs, setPrefs, canWrite, company } = useDemo();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState(false);
@@ -471,8 +517,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => setSearch(true)} aria-label="Buscar" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-canvas md:hidden">
             <Search size={18} />
           </button>
-          <span className="hidden items-center gap-1.5 rounded-lg bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-2 2xl:inline-flex" title="Fecha de corte fija de la demostración">
-            Corte: {CUTOFF_LABEL}
+          <span className="hidden items-center gap-1.5 rounded-lg bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-2 2xl:inline-flex" title="Fecha de operación">
+            Hoy: {CUTOFF_LABEL}
           </span>
           <Alerts />
           <Help />
@@ -481,7 +527,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="no-print h-[3px] shrink-0" style={{ background: company ? COMPANY_COLOR[company.id] : "linear-gradient(90deg,#087F65 0 50%,#2F5D8A 50% 100%)" }} aria-hidden />
         {!canWrite && (
           <div role="status" className="no-print flex shrink-0 items-center gap-2 border-b border-[#f0dfb4] bg-[#fffbf0] px-4 py-1.5 text-[12px] text-warn xl:px-6">
-            <Lock size={13} aria-hidden /> Vista consolidada APSARA + ASHIR · sólo consulta. Los totales se presentan diferenciados por empresa; no representan saldos disponibles para operar.
+            <Lock size={13} aria-hidden />{" "}
+            {prefs.company === "consolidado" ? "Vista consolidada APSARA + ASHIR · sólo consulta. Los totales se presentan diferenciados por empresa; no representan saldos disponibles para operar." : "Tu rol tiene acceso de sólo consulta."}
           </div>
         )}
         <main id="contenido" className="print-area min-w-0 flex-1 overflow-y-auto">

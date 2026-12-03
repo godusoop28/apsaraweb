@@ -34,7 +34,7 @@ export default function RespaldoPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <SectionCard title="Último respaldo de ejemplo" icon={Archive}>
           <p className="tnum text-[22px] font-semibold">24 nov 2026 · 19:05</p>
-          <p className="text-[12.5px] text-muted">Respaldo ficticio de la base de demostración.</p>
+          <p className="text-[12.5px] text-muted">Respaldo de la base de datos.</p>
         </SectionCard>
         <SectionCard title="Historial" icon={History}>
           <ul className="space-y-1.5 text-[13px]">
@@ -82,7 +82,7 @@ export default function RespaldoPage() {
             <thead className="bg-[#f6f8f9] text-[12px] text-ink-2">
               <tr>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Conjunto</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Registros en la demo</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Registros en la base</th>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Origen futuro</th>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Estado</th>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Validación</th>
@@ -101,7 +101,7 @@ export default function RespaldoPage() {
             </tbody>
           </table>
         </div>
-        <Notice className="mt-3">No se ejecutan respaldos ni se cargan archivos de producción. Las cifras corresponden únicamente a los datos ficticios de esta demo.</Notice>
+        <Notice className="mt-3">No se ejecutan respaldos ni se cargan archivos de producción. </Notice>
       </Card>
       <Drawer open={open} onOpenChange={setOpen} title="Plan de migración" description="Etapas propuestas · todas pendientes">
         <ol className="relative space-y-5 border-l border-line pl-6">

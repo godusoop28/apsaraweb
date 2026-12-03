@@ -8,8 +8,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const lora = Lora({ subsets: ["latin"], variable: "--font-lora", weight: ["500", "600", "700"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Apsara — Gestión Financiera (demo)",
-  description: "Prototipo visual navegable con datos ficticios para la modernización del sistema de Apsara.",
+  title: "Apsara — Gestión Financiera",
+  description: "Sistema de gestión financiera de APSARA y ASHIR.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

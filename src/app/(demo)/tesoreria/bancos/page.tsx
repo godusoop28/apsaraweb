@@ -19,7 +19,7 @@ export default function BancosPage() {
     <div className="anim-fade">
       <PageHeader
         title="Bancos y cuentas"
-        subtitle={`Bancos y cuentas financieras ficticias de la empresa activa · saldos simulados al ${CUTOFF_LABEL}`}
+        subtitle={`Bancos y cuentas financieras de la empresa activa · saldos calculados al ${CUTOFF_LABEL}`}
         actions={
           <>
             <Segmented size="sm" label="Vista" value={view} onChange={setView} options={[{ value: "bancos", label: "Bancos" }, { value: "cuentas", label: "Cuentas" }]} />
@@ -33,12 +33,12 @@ export default function BancosPage() {
         }
       />
       <Notice tone="warn" className="mb-3">
-        Bancos, contactos y cuentas son ficticios; los números se muestran enmascarados. Los saldos son simulados a partir de los movimientos de la demo: no hay conexión bancaria, SPEI ni transferencias reales.
+        Los números de cuenta se muestran enmascarados. Los saldos se calculan a partir de los movimientos registrados; no hay conexión bancaria directa.
       </Notice>
       <div className="mb-3 grid gap-3 sm:grid-cols-3">
         <KpiCard label="Bancos" value={String(state.banks.length)} sub={consolidated ? "Ambas empresas, separados" : "De la empresa activa"} icon={Landmark} tone="info" />
         <KpiCard label="Cuentas" value={String(state.accounts.length)} sub={`${state.accounts.filter((a) => a.status === "Activa").length} activas`} icon={Wallet} tone="ok" />
-        <KpiCard label="Saldo simulado en cuentas" value={money(balances.reduce((x, b) => x + b.balance, 0))} sub={consolidated ? "Suma informativa; no es saldo disponible para operar" : "Ilustrativo, sin conciliación"} icon={Wallet} tone="warn" />
+        <KpiCard label="Saldo calculado en cuentas" value={money(balances.reduce((x, b) => x + b.balance, 0))} sub={consolidated ? "Suma informativa; no es saldo disponible para operar" : "Sin conciliación bancaria"} icon={Wallet} tone="warn" />
       </div>
 
       {view === "bancos" ? (

@@ -62,7 +62,7 @@ export default function InvestmentDetailPage() {
       setError(r.reason);
       return;
     }
-    toast({ title: "Retiro simulado registrado", body: form.method === "efectivo" ? "Salida registrada en la caja de la empresa." : "Salida por transferencia; la caja física no cambia." });
+    toast({ title: "Retiro registrado", body: form.method === "efectivo" ? "Salida registrada en la caja de la empresa." : "Salida por transferencia; la caja física no cambia." });
     setModal(null);
     setQ({ tab: "movimientos" });
   };
@@ -296,7 +296,7 @@ export default function InvestmentDetailPage() {
                 },
               ]}
             />
-            <p className="mt-2 text-[11.5px] text-muted">La renovación de inversiones se muestra como flujo pendiente de validar; no se ejecuta en la demo.</p>
+            <p className="mt-2 text-[11.5px] text-muted">La renovación de inversiones se muestra como flujo pendiente de validar; no se ejecuta en el sistema.</p>
           </Card>
         )}
 
@@ -355,7 +355,7 @@ export default function InvestmentDetailPage() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Referencia (ficticia)" htmlFor="w-r">
+              <Field label="Referencia" htmlFor="w-r">
                 <Input id="w-r" value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
               </Field>
             </>

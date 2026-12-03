@@ -30,9 +30,9 @@ export default function NuevaInversionPage() {
 
   const save = () => {
     const id = actions.addInvestment(
-      { investorId: f.investorId, principalCents: amount, channel: f.channel, startDate: f.start, firstPaymentDate: addMonths(f.start, f.frequency === "Mensual" ? 1 : f.frequency === "Trimestral" ? 3 : Number(f.term) || 1), term: Number(f.term), rate: { value: Number(f.rate) || 0, period: f.period }, frequency: f.frequency, investmentType: f.type, promoterId: f.promoterId || undefined, notes: f.notes || "Inversión registrada en la demostración.", notesOps: f.notesOps || undefined },
+      { investorId: f.investorId, principalCents: amount, channel: f.channel, startDate: f.start, firstPaymentDate: addMonths(f.start, f.frequency === "Mensual" ? 1 : f.frequency === "Trimestral" ? 3 : Number(f.term) || 1), term: Number(f.term), rate: { value: Number(f.rate) || 0, period: f.period }, frequency: f.frequency, investmentType: f.type, promoterId: f.promoterId || undefined, notes: f.notes || "Inversión registrada en el sistemastración.", notesOps: f.notesOps || undefined },
       f.channel === "transferencia" ? f.bank : undefined,
-      f.channel === "transferencia" ? f.reference || "REF-DEMO" : undefined,
+      f.channel === "transferencia" ? f.reference || "REF" : undefined,
     );
     toast({ title: "Simulación completada", body: f.channel === "efectivo" ? "Inversión recibida en efectivo: se registró entrada en la caja de la empresa." : "Inversión por transferencia: no afecta la caja física." });
     router.push(`/inversiones/${id}`);
@@ -90,7 +90,7 @@ export default function NuevaInversionPage() {
                     </option>
                   ))}
                 </SelectField>
-                <TextField label="Referencia (ficticia)" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
+                <TextField label="Referencia" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
               </>
             )}
             <TextArea label="Observaciones generales" className="sm:col-span-3" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
@@ -133,7 +133,7 @@ export default function NuevaInversionPage() {
           <Notice className="mt-3">Rendimientos ilustrativos. No se calculan rendimientos reales ni se transfieren fondos.</Notice>
         </Card>
       </div>
-      <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Guardar inversión (simulación)" confirmLabel="Guardar simulación" onConfirm={save}>
+      <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Guardar inversión (simulación)" confirmLabel="Guardar crédito" onConfirm={save}>
         Se registrará la inversión de <b>{investor?.name}</b> por <b>{money(amount)}</b>. No se realizará ninguna operación real.
       </ConfirmDialog>
     </div>

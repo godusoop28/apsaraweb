@@ -103,7 +103,7 @@ export default function CobranzaPage() {
 
   const exportCols = () => {
     exportCsv(`cobros-${prefs.company}-${CUTOFF}`, ["Empresa", "Folio", "Fecha de registro", "Fecha efectiva", "Crédito", "Cliente", "Forma de pago", "Referencia", "Capital", "Interés", "Moratorio", "Otros", "IVA", "Total", "Estatus"], collections.map((c) => { const b = collectionBreakdown(c, state.installments); return [c.companyId.toUpperCase(), c.folio, c.recordedAt, c.paidAt, credit(c).key, clientOf(c), c.method, c.reference ?? "", centsPlain(b.capital), centsPlain(b.interes), centsPlain(b.moratorio), centsPlain(b.otros), centsPlain(b.iva), centsPlain(collectionTotal(c)), c.status]; }));
-    toast({ title: "Exportación generada", body: `CSV con ${collections.length} cobros ficticios.` });
+    toast({ title: "Exportación generada", body: `CSV con ${collections.length} cobros.` });
   };
 
   return (

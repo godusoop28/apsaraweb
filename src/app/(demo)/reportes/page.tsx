@@ -19,7 +19,7 @@ export default function ReportesPage() {
   return (
     <div className="anim-fade">
       <PageHeader title="Reportes" subtitle={`Reportes por área de ${company ? company.shortName : "ambas empresas (consolidado)"} · fecha de corte ${CUTOFF_LABEL} · vista previa, impresión y CSV compatible con Excel`} />
-      <Notice className="mb-3">La exportación es CSV (UTF-8 con BOM) que Excel abre directamente; no es un archivo XLSX nativo. Todos los datos son ficticios.</Notice>
+      <Notice className="mb-3">La exportación es CSV (UTF-8 con BOM) que Excel abre directamente; no es un archivo XLSX nativo. </Notice>
       <div className="space-y-4">
         {AREAS.map(({ area, icon: Icon }) => (
           <section key={area}>

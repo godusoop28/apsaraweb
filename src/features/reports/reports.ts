@@ -33,7 +33,7 @@ export const REPORTS: ReportDef[] = [
   { slug: "inversiones", area: "Inversiones", title: "Inversiones recibidas por mes", desc: "Aportaciones de inversionistas agrupadas por mes.", sums: "Suma: capital recibido", usesDates: true },
   { slug: "capital-inversiones", area: "Inversiones", title: "Capital vigente", desc: "Capital vigente por inversión.", sums: "Suma: capital vigente", usesDates: false },
   { slug: "rendimientos", area: "Inversiones", title: "Rendimientos pagados", desc: "Pagos de rendimiento con bruto, retención y neto.", sums: "Suma: importe neto pagado", usesDates: true },
-  { slug: "rendimientos-pendientes", area: "Inversiones", title: "Rendimientos pendientes", desc: "Periodos vencidos o próximos sin pago (ilustrativo).", sums: "Suma: rendimiento pendiente", usesDates: false },
+  { slug: "rendimientos-pendientes", area: "Inversiones", title: "Rendimientos pendientes", desc: "Periodos vencidos o próximos sin pago.", sums: "Suma: rendimiento pendiente", usesDates: false },
   { slug: "retiros", area: "Inversiones", title: "Retiros", desc: "Retiros parciales y totales de capital.", sums: "Suma: capital retirado", usesDates: true },
   { slug: "vencimientos-inversiones", area: "Inversiones", title: "Próximos vencimientos", desc: "Inversiones con vencimiento en los próximos 180 días.", sums: "Suma: capital por vencer", usesDates: false },
   // Tesorería
@@ -129,7 +129,7 @@ export function runReport(s: DemoState, slug: string, f: { from: string; to: str
       headers: [{ label: "Empresa" }, { label: "Crédito" }, { label: "Cliente" }, { label: "Tasa moratoria" }, { label: "Días de atraso", align: R }, { label: "Moratorios pendientes", align: R }],
       rows: list.map((x) => ({ tone: "bad" as const, cells: [emp(x.credit.companyId), x.credit.key, name(x.credit.id), rateLabel(x.credit.lateRate), x.overdueDays, money(x.lateFee)], csv: [emp(x.credit.companyId), x.credit.key, name(x.credit.id), rateLabel(x.credit.lateRate), x.overdueDays, p(x.lateFee)] })),
       foot: ["Total", `${list.length} créditos`, "", "", "", money(list.reduce((a, x) => a + x.lateFee, 0))],
-      totalLabel: "Moratorios (ilustrativos)",
+      totalLabel: "Moratorios",
       total: money(list.reduce((a, x) => a + x.lateFee, 0)),
       count: list.length,
     };

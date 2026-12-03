@@ -7,7 +7,7 @@ import { CompanyBadge } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { Drawer, useToast } from "@/components/overlay";
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, SelectField, StatusBadge, Switch, TextArea, TextField } from "@/components/ui";
-import { CATALOG_META } from "@/lib/demo-data";
+import { CATALOG_META } from "@/lib/config";
 import { cn } from "@/lib/format";
 import { useDemo } from "@/lib/store";
 import type { CatalogItem, CatalogName, CompanyProfile } from "@/lib/types";
@@ -29,7 +29,7 @@ function CompanyProfiles() {
               <p className="text-[14px] font-semibold">{c.name}</p>
               <CompanyBadge id={c.id} />
             </div>
-            <Badge tone="warn">{c.configurationStatus === "pending-validation" ? "Pendiente de validación" : "Demo"}</Badge>
+            <Badge tone="warn">{c.configurationStatus === "pending-validation" ? "Pendiente de validación" : "Configurado"}</Badge>
           </div>
           <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
             {[
@@ -37,8 +37,8 @@ function CompanyProfiles() {
               ["Caja física", c.cashEnabled ? "Habilitada" : "No habilitada"],
               ["Campos fiscales (IVA)", c.taxFieldsEnabled ? "Visibles (opcionales)" : "Ocultos"],
               ["Retenciones", c.withholdingFieldsEnabled ? "Visibles (opcionales)" : "Ocultas"],
-              ["Factor IVA ilustrativo", c.demoVatPct === null ? "Sin definir" : `${c.demoVatPct}% (ilustrativo)`],
-              ["Factor retención ilustrativo", c.demoWithholdingPct === null ? "Sin definir" : `${c.demoWithholdingPct}% (ilustrativo)`],
+              ["Factor IVA ilustrativo", c.demoVatPct === null ? "Sin definir" : `${c.demoVatPct}%`],
+              ["Factor retención ilustrativo", c.demoWithholdingPct === null ? "Sin definir" : `${c.demoWithholdingPct}%`],
               ["Forma de pago predeterminada", c.defaultPaymentMethod === "efectivo" ? "Efectivo" : "Transferencia"],
             ].map(([k, v]) => (
               <div key={k} className="contents">

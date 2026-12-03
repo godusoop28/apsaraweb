@@ -107,7 +107,7 @@ export default function NuevoCreditoPage() {
     const e: Record<string, string> = {};
     if (step === 0) {
       if (d.clientMode === "existente" && !d.clientId) e.clientId = "Selecciona un cliente.";
-      if (d.clientMode === "nuevo" && d.newName.trim().length < 3) e.newName = "Captura un nombre ficticio.";
+      if (d.clientMode === "nuevo" && d.newName.trim().length < 3) e.newName = "Requerido.";
     }
     if (step === 1) {
       if (principal <= 0) e.amount = "El monto debe ser mayor a cero.";
@@ -134,7 +134,7 @@ export default function NuevoCreditoPage() {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, companyId }));
     } catch {}
-    toast({ title: "Borrador guardado", body: "Se guardó localmente en este navegador.", tone: "info" });
+    toast({ title: "Borrador guardado", body: "Se guardó localmente en el sistema.", tone: "info" });
   };
 
   const finish = () => {
@@ -149,7 +149,7 @@ export default function NuevoCreditoPage() {
         curp: d.newType === "Persona física" ? "XEXX******" : "No aplica",
         contact: { home: "", work: "", mobile: d.newPhone || "33 **** 0000", whatsapp: d.newPhone || "", email: "cliente.nuevo@example.com" },
         address: { street: "Por capturar", colony: "—", municipality: "—", state: "Jalisco", zip: "—" },
-        notes: "Alta rápida desde nuevo crédito (demo).",
+        notes: "Alta rápida desde nuevo crédito.",
       });
     }
     const id = actions.addCredit({
@@ -174,7 +174,7 @@ export default function NuevoCreditoPage() {
         : undefined,
       guarantees: d.guarantees
         .filter((g) => g.description.trim())
-        .map((g) => ({ type: g.type, description: g.description, identifier: "Por capturar", valueCents: parseMoney(g.value), appraisalDate: CUTOFF, documentRef: g.ref || "—", status: "En revisión" as const, risk: "Medio" as const, notes: "Alta desde la demostración." })),
+        .map((g) => ({ type: g.type, description: g.description, identifier: "Por capturar", valueCents: parseMoney(g.value), appraisalDate: CUTOFF, documentRef: g.ref || "—", status: "En revisión" as const, risk: "Medio" as const, notes: "Alta desde esta pantallastración." })),
       extras: d.extras,
       gpsCents: parseMoney(d.gps) || undefined,
       cashDisbursement: d.channel === "efectivo" && d.cashOut && cashAllowed,
@@ -182,7 +182,7 @@ export default function NuevoCreditoPage() {
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {}
-    toast({ title: "Simulación completada", body: "Crédito creado como plantilla demo. No se realizó ninguna operación real." });
+    toast({ title: "Simulación completada", body: "Crédito registrado." });
     router.push(`/creditos/${id}`);
   };
 
@@ -224,7 +224,7 @@ export default function NuevoCreditoPage() {
                 </SelectField>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <TextField label="Nombre (ficticio)" required value={d.newName} onChange={(e) => set({ newName: e.target.value })} error={err("newName")} className="sm:col-span-2" />
+                  <TextField label="Nombre" required value={d.newName} onChange={(e) => set({ newName: e.target.value })} error={err("newName")} className="sm:col-span-2" />
                   <SelectField label="Tipo de persona" value={d.newType} onChange={(e) => set({ newType: e.target.value as Draft["newType"] })}>
                     <option>Persona física</option>
                     <option>Persona moral</option>
@@ -277,7 +277,7 @@ export default function NuevoCreditoPage() {
                 <TextField label="Renovación (opcional)" type="date" value={d.renewal} onChange={(e) => set({ renewal: e.target.value })} />
                 <TextField label="Fecha final" value={fdate(addMonths(d.start, term))} disabled readOnly />
               </div>
-              <Notice>Las tasas conservan su periodicidad explícita; la demo no anualiza ni infiere reglas.</Notice>
+              <Notice>Las tasas conservan su periodicidad explícita; el sistema no anualiza ni infiere reglas.</Notice>
             </div>
           )}
 
@@ -292,7 +292,7 @@ export default function NuevoCreditoPage() {
                 </div>
                 {d.hasGuarantor && (
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                    <TextField label="Nombre del aval (ficticio)" required value={d.guarantorName} onChange={(e) => set({ guarantorName: e.target.value })} error={err("guarantorName")} />
+                    <TextField label="Nombre del aval" required value={d.guarantorName} onChange={(e) => set({ guarantorName: e.target.value })} error={err("guarantorName")} />
                     <TextField label="Celular (enmascarado)" placeholder="33 **** 0000" value={d.guarantorPhone} onChange={(e) => set({ guarantorPhone: e.target.value })} />
                   </div>
                 )}
@@ -389,7 +389,7 @@ export default function NuevoCreditoPage() {
               </Button>
             ) : (
               <Button variant="primary" icon={Check} onClick={() => setConfirm(true)} disabled={saving}>
-                Guardar crédito (demo)
+                Guardar crédito
               </Button>
             )}
           </div>
@@ -409,7 +409,7 @@ export default function NuevoCreditoPage() {
               ["Moratoria", `${d.lateRate}% mensual`],
               ["Aval", d.hasGuarantor ? d.guarantorName || "Por capturar" : "Sin aval"],
               ["Garantías", `${d.guarantees.length} · ${money(d.guarantees.reduce((x, g) => x + parseMoney(g.value), 0))}`],
-              ["Total del plan (ilustrativo)", money(preview.reduce((x, r) => x + r.originalCents, 0))],
+              ["Total del plan", money(preview.reduce((x, r) => x + r.originalCents, 0))],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 border-b border-line-soft pb-2 last:border-0">
                 <dt className="text-muted">{k}</dt>
@@ -421,8 +421,8 @@ export default function NuevoCreditoPage() {
         </Card>
       </div>
 
-      <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Guardar crédito de demostración" confirmLabel="Guardar simulación" onConfirm={finish}>
-        Se creará el crédito para <b>{clientLabel}</b> por <b>{money(principal)}</b> como plantilla demo en este navegador. No se realizará ninguna operación real.
+      <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Guardar crédito" confirmLabel="Guardar crédito" onConfirm={finish}>
+        Se creará el crédito para <b>{clientLabel}</b> por <b>{money(principal)}</b> y se guardará en el sistema con su tabla de pagos.
         <span className="mt-2 block text-[12px] text-muted">{centsToInput(principal) !== "0.00" && `Desembolso ${d.channel === "efectivo" ? (d.cashOut ? "en efectivo: se registrará una salida en la caja de la empresa" : "en efectivo sin movimiento de caja") : "por transferencia (no afecta caja física)"}.`}</span>
       </ConfirmDialog>
     </div>

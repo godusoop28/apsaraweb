@@ -1,7 +1,21 @@
 import type { Rate } from "./types";
 
-export const CUTOFF = "2026-11-25";
-export const CUTOFF_LABEL = "25 nov 2026";
+/** Fecha de operación (hoy en la Ciudad de México), en formato ISO AAAA-MM-DD. */
+export function todayISO(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+function labelOf(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "");
+}
+/** Fecha de corte = hoy. Es un enlace "vivo": refreshCutoff() la actualiza para procesos de larga duración. */
+export let CUTOFF = todayISO();
+export let CUTOFF_LABEL = labelOf(CUTOFF);
+export function refreshCutoff(): string {
+  CUTOFF = todayISO();
+  CUTOFF_LABEL = labelOf(CUTOFF);
+  return CUTOFF;
+}
 
 const mxn = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 const mxn0 = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
@@ -116,4 +130,13 @@ export function initials(name: string): string {
 }
 export function cn(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(" ");
+}
+
+/** Hora actual (Ciudad de México) "HH:MM". */
+export function nowTime(): string {
+  return new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+}
+/** Marca de tiempo "AAAA-MM-DD HH:MM" (Ciudad de México). */
+export function nowStamp(): string {
+  return `${todayISO()} ${nowTime()}`;
 }

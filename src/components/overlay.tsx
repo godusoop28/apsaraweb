@@ -93,16 +93,16 @@ interface ToastItem {
   id: number;
   title: string;
   body?: string;
-  tone: "ok" | "info";
+  tone: "ok" | "info" | "bad";
 }
-const ToastCtx = createContext<(t: Omit<ToastItem, "id" | "tone"> & { tone?: "ok" | "info" }) => void>(() => {});
+const ToastCtx = createContext<(t: Omit<ToastItem, "id" | "tone"> & { tone?: "ok" | "info" | "bad" }) => void>(() => {});
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
-  const push = useCallback((t: Omit<ToastItem, "id" | "tone"> & { tone?: "ok" | "info" }) => {
+  const push = useCallback((t: Omit<ToastItem, "id" | "tone"> & { tone?: "ok" | "info" | "bad" }) => {
     const id = Date.now() + Math.random();
     setItems((x) => [...x, { id, tone: "ok", ...t }]);
-    setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 4200);
+    setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), t.tone === "bad" ? 9000 : 4200);
   }, []);
   return (
     <ToastCtx.Provider value={push}>
@@ -110,7 +110,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div aria-live="polite" role="status" className="no-print pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[360px] max-w-[calc(100vw-32px)] flex-col gap-2">
         {items.map((t) => (
           <div key={t.id} className="pointer-events-auto flex items-start gap-3 rounded-xl border border-line bg-white px-4 py-3 shadow-[var(--shadow-pop)] anim-slide">
-            {t.tone === "ok" ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden /> : <Info size={18} className="mt-0.5 shrink-0 text-info" aria-hidden />}
+            {t.tone === "ok" ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden /> : <Info size={18} className={t.tone === "bad" ? "mt-0.5 shrink-0 text-bad" : "mt-0.5 shrink-0 text-info"} aria-hidden />}
             <div className="min-w-0 flex-1">
               <p className="text-[13.5px] font-semibold text-ink">{t.title}</p>
               {t.body && <p className="mt-0.5 text-[12.5px] text-muted">{t.body}</p>}

@@ -27,7 +27,7 @@ export default function BitacoraPage() {
           <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Acción, folio o detalle…" />
           <MiniSelect label="Módulo" value={f.modulo} onChange={(v) => setF({ modulo: v })} options={[{ value: "", label: "Todos" }, ...modules.map((m) => ({ value: m, label: m }))]} />
           <MiniSelect label="Usuario" value={f.usuario} onChange={(v) => setF({ usuario: v })} options={[{ value: "", label: "Todos" }, ...users.map((m) => ({ value: m, label: m }))]} />
-          <MiniSelect label="Tipo" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todos" }, { value: "Éxito (demo)", label: "Éxito (demo)" }, { value: "Simulación", label: "Simulación" }, { value: "Consulta", label: "Consulta" }, { value: "Rechazado (demo)", label: "Rechazado (demo)" }]} />
+          <MiniSelect label="Tipo" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todos" }, { value: "Éxito", label: "Éxito" }, { value: "Simulación", label: "Simulación" }, { value: "Consulta", label: "Consulta" }, { value: "Rechazado", label: "Rechazado" }]} />
         </FilterBar>
         <DataTable<AuditEvent>
           caption="Bitácora de operaciones"
@@ -36,7 +36,7 @@ export default function BitacoraPage() {
           pageSize={25}
           columns={[
             { key: "at", header: "Fecha / hora", sort: (a) => a.at, render: (a) => <span className="tnum">{a.at}</span> },
-            { key: "u", header: "Usuario demo", render: (a) => a.actor },
+            { key: "u", header: "Usuario", render: (a) => a.actor },
             { key: "e", header: "Empresa", render: (a) => (a.companyId === "apsara" || a.companyId === "ashir" ? <CompanyBadge id={a.companyId} /> : <Badge tone="neutral">{a.companyId === "consolidado" ? "Consolidado" : "Sistema"}</Badge>) },
             { key: "m", header: "Módulo", render: (a) => <Badge tone="info">{a.module}</Badge> },
             { key: "ac", header: "Acción", render: (a) => <span className="font-medium">{a.action}</span> },
@@ -45,7 +45,7 @@ export default function BitacoraPage() {
             { key: "r", header: "Resultado", render: (a) => <StatusBadge status={a.result} /> },
           ]}
         />
-        <Notice className="mt-3">Las acciones simuladas en la demo agregan eventos aquí. Esta bitácora es ilustrativa y no constituye evidencia inviolable.</Notice>
+        <Notice className="mt-3">Cada operación registrada agrega eventos aquí. Esta bitácora es ilustrativa y no constituye evidencia inviolable.</Notice>
       </Card>
     </div>
   );

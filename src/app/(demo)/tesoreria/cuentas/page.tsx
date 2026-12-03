@@ -25,7 +25,7 @@ export default function CuentasPage() {
   };
   return (
     <div className="anim-fade">
-      <PageHeader title="Cuentas" subtitle="Cuentas financieras ficticias y resumen de movimientos por cuenta y periodo" actions={<LinkButton size="sm" href="/tesoreria/bancos">Bancos</LinkButton>} />
+      <PageHeader title="Cuentas" subtitle="Cuentas financieras y resumen de movimientos por cuenta y periodo" actions={<LinkButton size="sm" href="/tesoreria/bancos">Bancos</LinkButton>} />
       <Card className="mb-3 p-3">
         <AccountsTable />
       </Card>
@@ -71,7 +71,7 @@ export default function CuentasPage() {
             </tbody>
           </table>
         </div>
-        <Notice className="mt-2">Saldos y totales simulados a partir del libro de movimientos de la demo (cada operación cuenta una sola vez). Sin conexión bancaria.</Notice>
+        <Notice className="mt-2">Saldos y totales calculados a partir del libro de movimientos del sistema (cada operación cuenta una sola vez). Sin conexión bancaria.</Notice>
       </Card>
     </div>
   );

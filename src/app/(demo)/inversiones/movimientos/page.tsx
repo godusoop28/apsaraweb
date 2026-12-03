@@ -56,7 +56,7 @@ export default function InvMovimientosPage() {
             icon={Download}
             onClick={() => {
               exportCsv(`movimientos-inversiones-demo-${f.mes || "todos"}`, ["Folio", "Fecha registro", "Fecha pago", "Estatus", "Inversor", "Clave", "Inversión", "Plazo", "Concepto", "Importe", "Forma de pago", "Referencia"], rows.map((m) => { const { inv, investor } = info(m); return [m.folio, m.recordedAt, m.paidAt, m.status, investor.name, investor.key, inv.key, `${inv.term} meses`, m.type, centsPlain(m.amountCents), m.method, m.reference ?? ""]; }));
-              toast({ title: "Exportación generada", body: `CSV con ${rows.length} movimientos ficticios.` });
+              toast({ title: "Exportación generada", body: `CSV con ${rows.length} movimientos.` });
             }}
           >
             Exportar

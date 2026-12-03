@@ -50,7 +50,7 @@ export function scopeState(s: DemoState, ctx: CompanyContext): DemoState {
 }
 
 /** Estatus que NO deben sumarse en totales. */
-export const isVoid = (st: MovementStatus) => st === "Cancelado (demo)" || st === "Revertido (demo)" || st === "Borrador";
+export const isVoid = (st: MovementStatus) => st === "Cancelado" || st === "Revertido" || st === "Borrador";
 
 /* ---------- Cuotas ---------- */
 export const balanceOf = (i: Installment) => Math.max(0, i.originalCents - i.paidCents);
@@ -111,7 +111,29 @@ export interface CreditSummary {
   overdueDays: number;
 }
 
+/** Crédito cerrado en el sistema (pagado, cancelado o reestructurado): conserva lo pagado y no genera saldos pendientes. */
+function closedSummary(credit: Credit, all: Installment[]): CreditSummary {
+  const rows = all.filter((r) => r.creditId === credit.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.n - b.n);
+  const paidByKind = zeroKinds();
+  let latePaid = 0,
+    vatPaid = 0;
+  for (const r of rows) {
+    paidByKind[r.kind] += r.paidCents;
+    latePaid += r.lateFeePaidCents;
+    vatPaid += r.vatPaidCents ?? 0;
+  }
+  const otherPaid = paidByKind.gps + paidByKind.seguro + paidByKind.gastos + paidByKind.otro;
+  return {
+    credit, rows, status: "Liquidado", capitalBalance: 0, capitalPaid: paidByKind.capital, interestPaid: paidByKind.interes, interestPending: 0, interestOverdue: 0,
+    paidByKind, pendingByKind: zeroKinds(), otherPaid, otherPending: 0, latePaid, vatPending: 0, vatPaid,
+    totalPaid: Object.values(paidByKind).reduce((x, v) => x + v, 0) + latePaid + vatPaid,
+    overdue: 0, lateFee: 0, pendingTotal: 0, nextDue: undefined, liquidation: 0, required: 0,
+    monthlyPayment: rows.find((r) => r.kind === "interes")?.originalCents ?? 0, overdueDays: 0,
+  };
+}
+
 export function summarizeCredit(credit: Credit, all: Installment[]): CreditSummary {
+  if (credit.closedStatus) return closedSummary(credit, all);
   const rows = all.filter((r) => r.creditId === credit.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.n - b.n || a.kind.localeCompare(b.kind));
   const paidByKind = zeroKinds();
   const pendingByKind = zeroKinds();
@@ -231,7 +253,7 @@ export function summarizeInvestment(inv: Investment, movs: InvestmentMovement[])
   const yieldsPaid = yields.reduce((s, m) => s + (m.grossCents ?? m.amountCents), 0);
   const withholdingPaid = yields.reduce((s, m) => s + (m.withholdingCents ?? 0), 0);
   const capital = contributed - withdrawn;
-  const step = inv.frequency === "Mensual" ? 1 : inv.frequency === "Trimestral" ? 3 : inv.term;
+  const step = freqStep(inv);
   const mr = inv.rate.period === "mensual" ? inv.rate.value / 100 : inv.rate.value / 1200;
   let next: string | undefined;
   let pendingCount = 0;
@@ -241,7 +263,18 @@ export function summarizeInvestment(inv: Investment, movs: InvestmentMovement[])
     if (d <= CUTOFF && !paidDates.has(d)) pendingCount++;
     if (d > CUTOFF && !next) next = d;
   }
-  const status = capital <= 0 ? "Liquidada" : inv.dueDate < CUTOFF ? "Vencida" : "Vigente";
+  const status = capital <= 0 || inv.legacyStatus === "PAGADO" ? "Liquidada" : inv.dueDate < CUTOFF ? "Vencida" : "Vigente";
+  if (inv.schedule && inv.schedule.length) {
+    const rows = investmentSchedule(inv, movs);
+    const pending = status === "Liquidada" ? [] : rows.filter((r) => !r.paid && r.date <= CUTOFF);
+    const nx = status === "Liquidada" ? undefined : rows.find((r) => !r.paid && r.date > CUTOFF);
+    return {
+      investment: inv, movements: mine, contributed, withdrawn, capital, yieldsPaid, withholdingPaid,
+      yieldsPending: pending.reduce((x, r) => x + r.amount, 0),
+      nextYield: nx ? { date: nx.date, amount: nx.amount } : undefined,
+      status,
+    };
+  }
   return {
     investment: inv,
     movements: mine,
@@ -256,9 +289,25 @@ export function summarizeInvestment(inv: Investment, movs: InvestmentMovement[])
   };
 }
 
-/** Calendario ilustrativo de rendimientos de una inversión. */
-export function investmentSchedule(inv: Investment, movs: InvestmentMovement[]) {
-  const step = inv.frequency === "Mensual" ? 1 : inv.frequency === "Trimestral" ? 3 : inv.term;
+function freqStep(inv: Investment) {
+  return inv.frequency === "Mensual" ? 1 : inv.frequency === "Bimestral" ? 2 : inv.frequency === "Trimestral" ? 3 : Math.max(1, inv.term);
+}
+
+type ScheduleRow = { n: number; date: string; capital: number; amount: number; paid?: InvestmentMovement; status: "Pagada" | "Vencida" | "Próxima" | "Programada" };
+
+/** Calendario de rendimientos: usa el registrado en el sistema (Access) y, si no existe, lo calcula. */
+export function investmentSchedule(inv: Investment, movs: InvestmentMovement[]): ScheduleRow[] {
+  if (inv.schedule && inv.schedule.length) {
+    const mine = movs.filter((m) => m.investmentId === inv.id && !isVoid(m.status) && m.type === "Rendimiento");
+    const used = new Set<string>();
+    return inv.schedule.map((r) => {
+      const paid = mine.find((m) => !used.has(m.id) && (m.dueDate ?? m.paidAt) === r.date);
+      if (paid) used.add(paid.id);
+      const st = paid ? "Pagada" : r.date < CUTOFF ? "Vencida" : diffDays(r.date, CUTOFF) <= 10 ? "Próxima" : "Programada";
+      return { n: r.n, date: r.date, capital: r.capital, amount: r.amount, paid, status: st as ScheduleRow["status"] };
+    });
+  }
+  const step = freqStep(inv);
   const mr = inv.rate.period === "mensual" ? inv.rate.value / 100 : inv.rate.value / 1200;
   const mine = movs.filter((m) => m.investmentId === inv.id && !isVoid(m.status));
   const rows: { n: number; date: string; capital: number; amount: number; paid?: InvestmentMovement; status: "Pagada" | "Vencida" | "Próxima" | "Programada" }[] = [];

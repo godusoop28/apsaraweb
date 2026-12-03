@@ -183,7 +183,7 @@ export default function CreditosPage() {
       ["Empresa", "Clave", "Id heredado", "Cliente", "Tipo", "Modalidad", "Forma de pago", "Inicio", "Vencimiento", "Plazo (meses)", "Monto original", "Tasa", "Tasa moratoria", "Capital pagado", "Intereses pagados", "Saldo de capital", "Saldo vencido", "Moratorios", "Próximo vencimiento", "% cartera (s/ filtrado)", "Estatus"],
       rows.map((s) => [s.credit.companyId.toUpperCase(), s.credit.key, s.credit.legacyId ?? "", name(s), s.credit.creditType, MODE_SHORT[s.credit.mode], s.credit.channel, s.credit.startDate, s.credit.dueDate, s.credit.term, centsPlain(s.credit.principalCents), rateLabel(s.credit.rate), rateLabel(s.credit.lateRate), centsPlain(s.capitalPaid), centsPlain(s.interestPaid), centsPlain(s.capitalBalance), centsPlain(s.overdue), centsPlain(s.lateFee), s.nextDue?.date ?? "", totals.balance ? ((s.capitalBalance / totals.balance) * 100).toFixed(2) : "", s.status]),
     );
-    toast({ title: "Exportación CSV generada", body: `${rows.length} créditos ficticios · compatible con Excel.` });
+    toast({ title: "Exportación CSV generada", body: `${rows.length} créditos · compatible con Excel.` });
   };
 
   const q = quick;
@@ -337,7 +337,7 @@ export default function CreditosPage() {
             <DefList
               items={[
                 ["Cliente", name(q)],
-                ["Id. heredado (ilustrativo)", q.credit.legacyId ?? "—"],
+                ["Id. heredado", q.credit.legacyId ?? "—"],
                 ["Monto original", money(q.credit.principalCents)],
                 ["Plazo", `${q.credit.term} meses`],
                 ["Tasa de interés", rateLabel(q.credit.rate)],

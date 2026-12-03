@@ -120,10 +120,10 @@ const STATUS_MAP: Record<string, [Tone, LucideIcon]> = {
   Activo: ["ok", CheckCircle2],
   Vigente: ["ok", CheckCircle2],
   Pagada: ["ok", CheckCircle2],
-  "Emitido (demo)": ["ok", CheckCircle2],
-  "Cerrado (demo)": ["ok", CheckCircle2],
-  "Generado (demo)": ["ok", CheckCircle2],
-  "Éxito (demo)": ["ok", CheckCircle2],
+  "Emitido": ["ok", CheckCircle2],
+  "Cerrado": ["ok", CheckCircle2],
+  "Generado": ["ok", CheckCircle2],
+  "Éxito": ["ok", CheckCircle2],
   "En mora": ["bad", AlertTriangle],
   Vencida: ["bad", AlertTriangle],
   Parcial: ["warn", MinusCircle],
@@ -136,10 +136,10 @@ const STATUS_MAP: Record<string, [Tone, LucideIcon]> = {
   Liquidado: ["neutral", CheckCircle2],
   Liquidada: ["neutral", CheckCircle2],
   Liberada: ["neutral", CheckCircle2],
-  "Cancelado (demo)": ["neutral", XCircle],
-  "Revertido (demo)": ["warn", XCircle],
-  "Rechazado (demo)": ["bad", XCircle],
-  "Aplicado (demo)": ["ok", CheckCircle2],
+  "Cancelado": ["neutral", XCircle],
+  "Revertido": ["warn", XCircle],
+  "Rechazado": ["bad", XCircle],
+  "Aplicado": ["ok", CheckCircle2],
   Pendiente: ["neutral", Circle],
   Disponible: ["ok", CheckCircle2],
   Suspendido: ["neutral", XCircle],
@@ -160,7 +160,7 @@ export function ChannelBadge({ channel }: { channel: "efectivo" | "transferencia
   return <Badge tone={channel === "efectivo" ? "primary" : "info"}>{channel === "efectivo" ? "Efectivo" : "Transferencia"}</Badge>;
 }
 
-export function DemoChip({ children = "Datos de demostración" }: { children?: React.ReactNode }) {
+export function DemoChip({ children = "Datos en servidor" }: { children?: React.ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-ink-2">
       <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden />

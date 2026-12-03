@@ -81,11 +81,11 @@ export default function GarantiasPage() {
       risk: "Medio" as const,
       photos: Number(form.photos) || 0,
       vehicle: form.type === "Vehículo" ? form.v : undefined,
-      notes: form.notes || "Registro ficticio desde la demostración.",
+      notes: form.notes || "Registro capturado en el sistema.",
     };
     if (form.id) actions.updateGuarantee(form.id, payload);
     else actions.addGuarantee(payload);
-    toast({ title: "Simulación completada", body: form.id ? "Garantía actualizada en la demostración." : "Garantía agregada en la demostración." });
+    toast({ title: "Simulación completada", body: form.id ? "Garantía actualizada en el sistemastración." : "Garantía agregada en el sistemastración." });
     setForm(null);
     setTried(false);
   };
@@ -96,7 +96,7 @@ export default function GarantiasPage() {
     <div className="anim-fade">
       <PageHeader
         title="Garantías"
-        subtitle="Garantías generales y vehiculares por expediente · valores y documentos ficticios"
+        subtitle="Garantías generales y vehiculares por expediente · valores y documentos"
         actions={canWrite ? <Button size="sm" variant="primary" icon={Plus} onClick={() => setForm(emptyForm(f.credito))}>Agregar garantía</Button> : undefined}
       />
       <ConsolidatedNotice className="mb-3" />
@@ -229,7 +229,7 @@ export default function GarantiasPage() {
                   : []),
               ]}
             />
-            <p className="mt-2 text-[11.5px] text-muted">Valores, documentos y fotografías son ficticios. Para la relación garantía/crédito usa la vista “Aforo por crédito”.</p>
+            <p className="mt-2 text-[11.5px] text-muted"> Para la relación garantía/crédito usa la vista “Aforo por crédito”.</p>
           </>
         )}
       </Card>
@@ -304,7 +304,7 @@ export default function GarantiasPage() {
                 </div>
               ))}
             </div>
-            <Notice>{sel.notes} La demo no verifica propiedad ni valores; las fotografías son marcadores.</Notice>
+            <Notice>{sel.notes} El sistema no verifica propiedad ni valores; las fotografías son marcadores.</Notice>
           </div>
         )}
       </Drawer>
@@ -313,7 +313,7 @@ export default function GarantiasPage() {
         open={!!form}
         onOpenChange={(o) => !o && setForm(null)}
         title={form?.id ? "Editar garantía" : "Agregar garantía"}
-        description="Formulario local de demostración · datos ficticios."
+        description="Datos de la garantía."
         width="max-w-[560px]"
         footer={
           <>
@@ -356,9 +356,9 @@ export default function GarantiasPage() {
                 <TextField label="Marca" value={form.v.brand} onChange={(e) => setForm({ ...form, v: { ...form.v, brand: e.target.value } })} />
                 <TextField label="Modelo" value={form.v.model} onChange={(e) => setForm({ ...form, v: { ...form.v, model: e.target.value } })} />
                 <TextField label="Año" type="number" value={String(form.v.year)} onChange={(e) => setForm({ ...form, v: { ...form.v, year: Number(e.target.value) || 0 } })} />
-                <TextField label="Número de serie (ficticio)" value={form.v.serial} onChange={(e) => setForm({ ...form, v: { ...form.v, serial: e.target.value } })} />
-                <TextField label="Número de motor (ficticio)" value={form.v.engine} onChange={(e) => setForm({ ...form, v: { ...form.v, engine: e.target.value } })} />
-                <TextField label="Placas (ficticias)" value={form.v.plates} onChange={(e) => setForm({ ...form, v: { ...form.v, plates: e.target.value } })} />
+                <TextField label="Número de serie" value={form.v.serial} onChange={(e) => setForm({ ...form, v: { ...form.v, serial: e.target.value } })} />
+                <TextField label="Número de motor" value={form.v.engine} onChange={(e) => setForm({ ...form, v: { ...form.v, engine: e.target.value } })} />
+                <TextField label="Placas" value={form.v.plates} onChange={(e) => setForm({ ...form, v: { ...form.v, plates: e.target.value } })} />
                 <TextField label="Factura" value={form.v.invoice} onChange={(e) => setForm({ ...form, v: { ...form.v, invoice: e.target.value } })} />
               </>
             )}

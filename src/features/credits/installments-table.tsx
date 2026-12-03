@@ -53,7 +53,7 @@ export function InstallmentsTable({ credit, rows, maxHeight = "460px", showVat =
     ["Importe original", "", true],
     ["Saldo pendiente", "", true],
     ["Saldo vencido", "", true],
-    ["Moratorios", "Moratorio pendiente (ilustrativo)", true],
+    ["Moratorios", "Moratorio pendiente", true],
     ...(showVat ? ([["IVA", "Campo opcional del perfil de empresa", true]] as [string, string, boolean][]) : []),
     ["Pagos aplicados", "Saldo + moratorio + IVA pagados", true],
     ["Saldo restante", "Saldo + moratorio + IVA pendientes", true],

@@ -59,7 +59,7 @@ export function EmploymentBlocks({ employment, economic }: { employment?: Employ
           ]}
         />
       </Panel>
-      <Panel title="Información económica (ficticia)">
+      <Panel title="Información económica">
         {economic ? (
           <DefList
             items={[
@@ -102,7 +102,7 @@ export function DocChecklist({ documents }: { documents: ClientDocument[] }) {
           );
         })}
         <span className="flex items-center gap-1.5 rounded-lg bg-canvas px-2.5 py-1 text-muted">
-          <FileQuestion size={13} aria-hidden /> Estados de demostración; sin archivos ni imágenes reales.
+          <FileQuestion size={13} aria-hidden /> Checklist documental (estatus de cada documento).
         </span>
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

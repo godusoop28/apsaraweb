@@ -64,7 +64,7 @@ export default function ReportPage() {
 
   const doExport = () => {
     exportCsv(`reporte-${def.slug}-${prefs.company}-${CUTOFF}`, ["Empresa (contexto)", ...result.headers.map((h) => h.label)], result.rows.map((r) => [companyLabel, ...r.csv]));
-    toast({ title: "Exportación generada", body: `Archivo CSV (UTF-8, compatible con Excel) con ${result.count} filas ficticias.` });
+    toast({ title: "Exportación generada", body: `Archivo CSV (UTF-8, compatible con Excel) con ${result.count} filas.` });
   };
 
   return (
@@ -110,7 +110,7 @@ export default function ReportPage() {
             <div>
               <p className="font-serif text-[20px] font-semibold">{def.title}</p>
               <p className="text-[12.5px] text-muted">
-                Empresa: <b className="text-ink">{companyLabel}</b> · Fecha de corte {CUTOFF_LABEL} · {def.usesDates ? `Rango ${fdate(f.desde)} – ${fdate(f.hasta)}` : "Sin rango de fechas"} · Forma de pago: {ctx === "todas" ? "Todas" : ctx === "efectivo" ? "Efectivo" : "Transferencia"}{def.usesStatus && f.estatus ? ` · Estatus: ${f.estatus}` : ""}
+                Empresa: <b className="text-ink">{companyLabel}</b> · Fecha {CUTOFF_LABEL} · {def.usesDates ? `Rango ${fdate(f.desde)} – ${fdate(f.hasta)}` : "Sin rango de fechas"} · Forma de pago: {ctx === "todas" ? "Todas" : ctx === "efectivo" ? "Efectivo" : "Transferencia"}{def.usesStatus && f.estatus ? ` · Estatus: ${f.estatus}` : ""}
               </p>
             </div>
           </div>
@@ -125,7 +125,7 @@ export default function ReportPage() {
             </div>
           </div>
         </div>
-        <p className="mt-2 text-[11.5px] text-muted">{def.sums}. Datos ficticios de demostración.</p>
+        <p className="mt-2 text-[11.5px] text-muted">{def.sums}. </p>
         {result.count === 0 ? (
           <EmptyState title="Sin datos para estos filtros" description={def.needsCash && company && !company.cashEnabled ? `${company.shortName} no tiene caja física habilitada.` : "Amplía el periodo o cambia la forma de pago o la empresa."} action={<Button size="sm" onClick={clear}>Restablecer filtros</Button>} />
         ) : (
@@ -176,7 +176,7 @@ export default function ReportPage() {
           </div>
         )}
         <div className="mt-4 flex items-center justify-between text-[11px] text-muted">
-          <span>Generado en el entorno de demostración · corte {CUTOFF_LABEL}</span>
+          <span>Generado el {CUTOFF_LABEL}</span>
           <Badge tone="warn">Demostración · sin validez operativa</Badge>
         </div>
       </Card>

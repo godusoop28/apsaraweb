@@ -44,7 +44,7 @@ export type InstallmentStatus = "Pagada" | "Parcial" | "Vencida" | "Próxima" | 
 /** Las tres modalidades operativas documentadas. No equivalen a códigos de producto definitivos. */
 export type PlanMode = "capital_total" | "saldos_insolutos" | "pago_fijo";
 export type PersonType = "Persona física" | "Persona moral";
-export type MovementStatus = "Borrador" | "Emitido (demo)" | "Cancelado (demo)" | "Revertido (demo)";
+export type MovementStatus = "Borrador" | "Emitido" | "Cancelado" | "Revertido";
 export type DocStatus = "Disponible" | "Pendiente" | "En revisión" | "No aplica";
 
 export interface Rate {
@@ -218,6 +218,10 @@ export interface Credit extends Owned {
   notesGeneral: Note;
   notesCollection: Note;
   extraConcepts: ExtraConcept[];
+  /** Estatus original de Access (ACTIVO, PAGADO, CANCELADO, REESTRUCTURA). */
+  legacyStatus?: string;
+  /** Si el crédito fue cerrado (pagado/cancelado/reestructurado) no genera saldo pendiente. */
+  closedStatus?: "Liquidado" | "Cancelado" | "Reestructurado";
   demo?: boolean;
 }
 
@@ -343,7 +347,17 @@ export interface Investor extends Owned {
   createdAt: string;
 }
 
-export type InvestmentFrequency = "Mensual" | "Trimestral" | "Al vencimiento";
+export type InvestmentFrequency = "Mensual" | "Bimestral" | "Trimestral" | "Al vencimiento";
+
+/** Calendario de rendimientos registrado en el sistema (migrado de Access). */
+export interface InvestmentScheduleRow {
+  n: number;
+  date: string;
+  capital: number;
+  amount: number;
+  concept?: string;
+  docId?: string;
+}
 
 export interface Investment extends Owned {
   id: string;
@@ -361,6 +375,11 @@ export interface Investment extends Owned {
   promoterId?: string;
   notes: string;
   notesOps?: string;
+  advisor?: string;
+  vatApplies?: boolean;
+  withholdingApplies?: boolean;
+  legacyStatus?: string;
+  schedule?: InvestmentScheduleRow[];
   demo?: boolean;
 }
 
@@ -436,7 +455,7 @@ export interface CashCut extends Owned {
   openingCents?: number;
   expectedCents?: number;
   countedCents: number;
-  status: "Cerrado (demo)" | "Abierto";
+  status: "Cerrado" | "Abierto";
   operator: string;
   notes: string;
 }
@@ -460,7 +479,7 @@ export interface DocumentRecord extends Owned {
   sourceId: string;
   date: string;
   version: string;
-  status: "Generado (demo)" | "Borrador" | "Pendiente";
+  status: "Generado" | "Borrador" | "Pendiente";
 }
 
 /* ---------- Bitácora, usuarios, permisos ---------- */
@@ -473,7 +492,7 @@ export interface AuditEvent {
   action: string;
   folio: string;
   detail: string;
-  result: "Éxito (demo)" | "Simulación" | "Consulta" | "Rechazado (demo)";
+  result: "Éxito" | "Simulación" | "Consulta" | "Rechazado";
 }
 
 export type Role = "Administrador" | "Dirección" | "Operación de créditos" | "Cobranza" | "Inversiones" | "Tesorería" | "Consulta";

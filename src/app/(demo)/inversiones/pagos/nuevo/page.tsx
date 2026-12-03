@@ -66,7 +66,7 @@ export default function PagoInversionistaPage() {
     period && gross > period.amount && "El pago excede el saldo pendiente del periodo.",
     whC > gross && "La retención no puede exceder el importe bruto.",
     method === "transferencia" && !accountId && "Selecciona banco y cuenta.",
-    method === "transferencia" && reference.trim().length < 3 && "Captura la referencia (ficticia).",
+    method === "transferencia" && reference.trim().length < 3 && "Captura la referencia.",
     method === "efectivo" && !company?.cashEnabled && "La empresa no tiene caja física habilitada.",
   ].filter(Boolean) as string[];
 
@@ -79,7 +79,7 @@ export default function PagoInversionistaPage() {
       return;
     }
     setDone(r.id);
-    toast({ title: "Pago a inversionista simulado", body: method === "efectivo" ? "Salida registrada en caja." : "Salida registrada en la cuenta bancaria." });
+    toast({ title: "Pago a inversionista", body: method === "efectivo" ? "Salida registrada en caja." : "Salida registrada en la cuenta bancaria." });
   };
   const doneMv = done ? state.investmentMovements.find((m) => m.id === done) : undefined;
 
@@ -96,7 +96,7 @@ export default function PagoInversionistaPage() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ok-bg text-ok">
             <CheckCircle2 size={26} />
           </div>
-          <h2 className="mt-3 font-serif text-[22px] font-semibold">Pago simulado registrado</h2>
+          <h2 className="mt-3 font-serif text-[22px] font-semibold">Pago registrado</h2>
           <p className="mt-1 text-[14px] text-ink-2">
             <b>{doneMv.folio}</b> · neto <b>{money(doneMv.amountCents)}</b> · {inv?.key}
           </p>
@@ -271,7 +271,7 @@ export default function PagoInversionistaPage() {
               </ul>
             )}
             <Button variant="primary" icon={Coins} className="mt-3 w-full" disabled={problems.length > 0} onClick={() => setConfirm(true)}>
-              Confirmar pago simulado
+              Confirmar pago
             </Button>
             {inv && (
               <Link href={`/inversiones/${inv.id}?tab=cuotas`} className="mt-2 block text-center text-[12px] text-primary hover:underline">

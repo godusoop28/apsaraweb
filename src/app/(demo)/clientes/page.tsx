@@ -52,7 +52,7 @@ export default function ClientesPage() {
   const open = f.nuevo === "1" && canWrite;
   const [form, setForm] = useState({ name: "", personType: "Persona física" as PersonType, rfc: "", curp: "", mobile: "", email: "", street: "", colony: "", municipality: "", state: "Jalisco", zip: "", notes: "" });
   const [tried, setTried] = useState(false);
-  const nameErr = tried && form.name.trim().length < 3 ? "Requerido (usa un nombre ficticio)." : undefined;
+  const nameErr = tried && form.name.trim().length < 3 ? "Requerido." : undefined;
   const save = () => {
     setTried(true);
     if (form.name.trim().length < 3) return;
@@ -65,7 +65,7 @@ export default function ClientesPage() {
       address: { street: form.street || "Por capturar", colony: form.colony || "—", municipality: form.municipality || "—", state: form.state, zip: form.zip || "—" },
       notes: form.notes,
     });
-    toast({ title: "Simulación completada", body: "Cliente registrado en la demostración." });
+    toast({ title: "Simulación completada", body: "Cliente registrado en el sistemastración." });
     setF({ nuevo: "" });
     router.push(`/clientes/${id}`);
   };
@@ -111,7 +111,7 @@ export default function ClientesPage() {
             { key: "cred", header: "Créditos", align: "right", sort: (r) => r.credits, render: (r) => r.credits },
             { key: "saldo", header: "Saldo de capital", align: "right", sort: (r) => r.balance, render: (r) => <span className="font-semibold">{money(r.balance)}</span> },
             { key: "ult", header: "Última operación", sort: (r) => r.last ?? "", render: (r) => fdate(r.last) },
-            { key: "st", header: "Estatus (demo)", render: (r) => (r.credits ? <StatusBadge status={r.status} /> : <Badge>Sin créditos</Badge>) },
+            { key: "st", header: "Estatus", render: (r) => (r.credits ? <StatusBadge status={r.status} /> : <Badge>Sin créditos</Badge>) },
           ]}
         />
       </Card>
@@ -120,13 +120,13 @@ export default function ClientesPage() {
         open={open}
         onOpenChange={(o) => !o && setF({ nuevo: "" })}
         title="Nuevo cliente"
-        description="Captura ficticia; no ingreses información real."
+        description="Captura los datos del cliente."
         width="max-w-[560px]"
         footer={
           <>
             <Button onClick={() => setF({ nuevo: "" })}>Cancelar</Button>
             <Button variant="primary" onClick={save}>
-              Guardar cliente (demo)
+              Guardar cliente
             </Button>
           </>
         }

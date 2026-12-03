@@ -113,7 +113,7 @@ export default function MovimientosFinancierosPage() {
               { key: "k", header: "Clave", render: (m) => <Link href={m.href} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{m.key}</Link> },
               { key: "in", header: "Entrada", align: "right", sort: (m) => m.inCents, render: (m) => (m.inCents ? <span className="text-ok">{money(m.inCents)}</span> : ""), footer: money(inC) },
               { key: "out", header: "Salida", align: "right", sort: (m) => m.outCents, render: (m) => (m.outCents ? <span className="text-bad">{money(m.outCents)}</span> : ""), footer: money(outC) },
-              { key: "st", header: "Estatus", render: (m) => <StatusBadge status={m.status === "Aplicado (demo)" ? "Emitido (demo)" : m.status} label={m.status} /> },
+              { key: "st", header: "Estatus", render: (m) => <StatusBadge status={m.status === "Aplicado" ? "Emitido" : m.status} label={m.status} /> },
             ]}
           />
         </div>

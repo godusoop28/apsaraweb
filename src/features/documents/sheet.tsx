@@ -99,7 +99,7 @@ function Header({ title, folio, date, company }: { title: string; folio: string;
         <Monogram size={40} />
         <div>
           <p className="font-serif text-[22px] font-semibold leading-none text-[#09242B]">{company ?? "Empresa"}</p>
-          <p className="mt-1 text-[9px] uppercase tracking-[0.18em] text-[#52656C]">Plantilla visual · datos ficticios</p>
+          <p className="mt-1 text-[9px] uppercase tracking-[0.18em] text-[#52656C]">Plantilla de documento</p>
         </div>
       </div>
       <div className="text-right">
@@ -162,7 +162,7 @@ function Signatures({ labels }: { labels: string[] }) {
 function Footer() {
   return (
     <div className="absolute inset-x-[0.65in] bottom-[0.45in] border-t border-[#DCE4E7] pt-2 text-center text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#A1242D]">
-      {DEMO_MARK} · datos ficticios
+      {DEMO_MARK}
     </div>
   );
 }
@@ -282,9 +282,9 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
       body = (
         <>
           <H title="Carátula de expediente documental" folio={`EXP-${credit.key}`} date={CUTOFF} />
-          <Grid items={[["Cliente", client.name], ["Clave cliente", client.key], ["Crédito", credit.key], ["Id. heredado (ilustrativo)", credit.legacyId ?? "—"], ["Tipo de persona", client.personType], ["Estatus del cliente", client.status]]} />
+          <Grid items={[["Cliente", client.name], ["Clave cliente", client.key], ["Crédito", credit.key], ["Id. heredado", credit.legacyId ?? "—"], ["Tipo de persona", client.personType], ["Estatus del cliente", client.status]]} />
           <SimpleTable head={["Documento", "Grupo", "Estado"]} rows={client.documents.map((d) => [d.label, d.group, d.status])} foot={["Disponibles", "", `${client.documents.filter((d) => d.status === "Disponible").length} de ${client.documents.length}`]} />
-          <p className="mt-3 text-[10.5px] text-[#52656C]">Estados de demostración. No se almacenan archivos ni imágenes reales de identificaciones.</p>
+          <p className="mt-3 text-[10.5px] text-[#52656C]">Checklist documental capturado en el sistema.</p>
         </>
       );
     } else {
@@ -313,7 +313,7 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
       <>
         <H title="Recibo de cobro" folio={c.folio} date={c.paidAt} />
         <Grid items={[["Cliente", client.name], ["Crédito", credit.key], ["Fecha de registro", fdate(c.recordedAt)], ["Fecha de pago", fdate(c.paidAt)], ["Forma de pago", c.method === "efectivo" ? "Efectivo" : "Transferencia"], ["Banco / referencia", c.method === "transferencia" ? `${c.bank} · ${c.reference}` : "—"], ["Estatus", c.status], ["Operador", c.operator]]} />
-        {c.status === "Revertido (demo)" && <p className="mt-2 text-[11px] font-semibold text-[#A1242D]">COBRO REVERTIDO (simulación) el {fdate(c.reversedAt)}.</p>}
+        {c.status === "Revertido" && <p className="mt-2 text-[11px] font-semibold text-[#A1242D]">COBRO REVERTIDO (simulación) el {fdate(c.reversedAt)}.</p>}
         <SimpleTable
           head={["Concepto", "Vencimiento", "Pago a saldo", "Pago a moratorio", "Pago a IVA", "Total"]}
           rows={[...c.allocations.map((a) => [a.concept, fdate(a.dueDate), money(a.toBalanceCents), money(a.toLateFeeCents), money(a.toVatCents ?? 0), money(a.toBalanceCents + a.toLateFeeCents + (a.toVatCents ?? 0))]), ...c.extras.map((e) => [e.label, "—", money(e.cents), money(0), money(e.vatCents ?? 0), money(e.cents + (e.vatCents ?? 0))])]}
@@ -398,7 +398,7 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
     body = (
       <>
         <H title="Corte de caja" folio={`${cid === "ashir" ? "AS" : "AP"}-CC-${date.replace(/-/g, "")}`} date={date} />
-        <Grid items={[["Saldo inicial", money(d.opening)], ["Entradas", money(d.inC)], ["Salidas", money(d.outC)], ["Saldo esperado", money(d.expected)], ["Efectivo contado (demo)", cut ? money(cut.countedCents) : "Pendiente"], ["Diferencia (contado − esperado)", cut ? money(cut.countedCents - d.expected) : "—"], ["Operador", cut?.operator ?? "Caja demo"], ["Observación", cut?.notes || "—"]]} />
+        <Grid items={[["Saldo inicial", money(d.opening)], ["Entradas", money(d.inC)], ["Salidas", money(d.outC)], ["Saldo esperado", money(d.expected)], ["Efectivo contado", cut ? money(cut.countedCents) : "Pendiente"], ["Diferencia (contado − esperado)", cut ? money(cut.countedCents - d.expected) : "—"], ["Operador", cut?.operator ?? "Caja"], ["Observación", cut?.notes || "—"]]} />
         <SimpleTable head={["Folio · concepto", "Hora", "Entrada", "Salida"]} rows={d.rows.map((r) => [`${r.folio} · ${r.concept}`, r.time, r.direction === "entrada" ? money(r.amountCents) : "", r.direction === "salida" ? money(r.amountCents) : ""])} foot={["Totales del día", "", money(d.inC), money(d.outC)]} />
         <p className="mt-4 text-[11px] font-semibold text-[#A1242D]">{DEMO_MARK}. No cierra ninguna caja real.</p>
         <Signatures labels={["Elaboró (visual)", "Revisó (visual)"]} />

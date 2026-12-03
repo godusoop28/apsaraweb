@@ -7,7 +7,7 @@ import { CompanyBadge } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { ConfirmDialog, useToast } from "@/components/overlay";
 import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Money, Notice, PageHeader, StatusBadge, TextArea } from "@/components/ui";
-import { CASH_HISTORY_START } from "@/lib/demo-data";
+import { CASH_HISTORY_START } from "@/lib/config";
 import { CUTOFF, cn, fdate, money, parseMoney, centsToInput } from "@/lib/format";
 import { dayCashSummary } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
@@ -37,7 +37,7 @@ export default function CortePage() {
       <div className="anim-fade">
         <PageHeader title="Cortes" subtitle="Corte de caja física" />
         <Card>
-          <EmptyState icon={Landmark} title={`${company.shortName} no tiene caja física habilitada`} description="Los cortes de caja sólo aplican a la empresa con caja en el perfil demo. Las transferencias se concilian por cuenta bancaria." action={<LinkButton href="/tesoreria/cuentas" variant="primary">Ver cuentas</LinkButton>} />
+          <EmptyState icon={Landmark} title={`${company.shortName} no tiene caja física habilitada`} description="Los cortes de caja sólo aplican a la empresa con caja en el perfil de la empresa. Las transferencias se concilian por cuenta bancaria." action={<LinkButton href="/tesoreria/cuentas" variant="primary">Ver cuentas</LinkButton>} />
         </Card>
       </div>
     );
@@ -57,7 +57,7 @@ export default function CortePage() {
           <>
             {company ? <CompanyBadge id={company.id} /> : <Badge tone="warn">Consolidado · sólo consulta</Badge>}
             <Badge tone="primary">Efectivo</Badge>
-            <Badge tone="neutral">Operador: Caja demo</Badge>
+            <Badge tone="neutral">Operador: Caja</Badge>
           </>
         }
         actions={
@@ -163,7 +163,7 @@ export default function CortePage() {
             <div className="flex justify-between"><dt className="text-ink-2">− Salidas</dt><dd className="tnum font-medium text-warn">{money(d.outC)}</dd></div>
             <div className="flex justify-between border-t border-line pt-2.5 text-[15px]"><dt className="font-semibold">Saldo esperado</dt><dd className="tnum font-semibold">{money(d.expected)}</dd></div>
           </dl>
-          <Field label="Efectivo contado (demo)" htmlFor="cnt" className="mt-4">
+          <Field label="Efectivo contado" htmlFor="cnt" className="mt-4">
             <Input id="cnt" inputMode="decimal" className="tnum text-right text-[15px]" placeholder={centsToInput(d.expected)} value={counted === "" ? centsToInput(countedCents) : counted} onChange={(e) => setCounted(e.target.value.replace(/[^0-9.]/g, ""))} />
           </Field>
           <div className={cn("mt-3 flex justify-between rounded-lg px-3 py-2.5 text-[14px] font-semibold", diff === 0 ? "bg-ok-bg text-ok" : "bg-bad-bg text-bad")}>
@@ -188,15 +188,15 @@ export default function CortePage() {
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title="Confirmar corte de demostración"
+        title="Confirmar corte de caja"
         confirmLabel="Confirmar simulación"
         onConfirm={() => {
           const r = actions.saveCashCut(date, countedCents, notes, d.expected, d.opening);
           setConfirm(false);
-          toast(r.ok ? { title: "Corte simulado confirmado", body: `Corte del ${fdate(date)} guardado; documento de ejemplo generado. Los movimientos se conservan.` } : { title: "No se guardó", body: r.reason, tone: "info" });
+          toast(r.ok ? { title: "Corte confirmado", body: `Corte del ${fdate(date)} guardado; documento de ejemplo generado. Los movimientos se conservan.` } : { title: "No se guardó", body: r.reason, tone: "info" });
         }}
       >
-        Saldo esperado {money(d.expected)} · contado {money(countedCents)} · diferencia {money(diff)}. Vista de demostración: no afecta ningún sistema real.
+        Saldo esperado {money(d.expected)} · contado {money(countedCents)} · diferencia {money(diff)}. Se guardará el corte con el usuario y la hora.
       </ConfirmDialog>
     </div>
   );

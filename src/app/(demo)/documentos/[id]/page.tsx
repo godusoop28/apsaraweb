@@ -21,7 +21,7 @@ export default function DocumentPreviewPage() {
         <EmptyState
           icon={AlertTriangle}
           title={other ? "Documento de otra empresa" : "Documento no encontrado"}
-          description={other ? `Pertenece a ${other.toUpperCase()}. Por aislamiento no se muestra en la empresa activa.` : "El documento no existe en los datos de demostración."}
+          description={other ? `Pertenece a ${other.toUpperCase()}. Por aislamiento no se muestra en la empresa activa.` : "El documento no existe."}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               {other && <Button variant="primary" onClick={() => setPrefs({ company: other })}>Cambiar a {other.toUpperCase()}</Button>}
@@ -76,12 +76,12 @@ export default function DocumentPreviewPage() {
               ["Tipo", DOC_LABEL[type]],
               ["Entidad", docEntity(state, type, sourceId)],
               ["Formato", "Carta (8.5 × 11 in)"],
-              ["Fuente de datos", "Fixtures de demostración"],
+              ["Fuente de datos", "Base de datos Apsara"],
             ]}
           />
           <div className="mt-3 flex flex-wrap gap-1.5">
             <Badge tone="bad">{DEMO_MARK}</Badge>
-            <Badge>Datos ficticios</Badge>
+            <Badge>Datos del sistema</Badge>
           </div>
           <Notice className="mt-3">Plantilla visual. La redacción definitiva usará los documentos que el cliente autorice y valide.</Notice>
         </Card>

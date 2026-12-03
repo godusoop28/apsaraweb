@@ -10,7 +10,7 @@ import { Drawer, Modal } from "@/components/overlay";
 import { Badge, Button, Card, DefList, EmptyState, Field, Input, KpiCard, LinkButton, Money, Notice, PageHeader, Segmented, StatusBadge } from "@/components/ui";
 import { addDays, CUTOFF, CUTOFF_LABEL, fdate, money, parseMoney } from "@/lib/format";
 import { cashBalanceAt, cashWithRunning } from "@/lib/selectors";
-import { CASH_HISTORY_START } from "@/lib/demo-data";
+import { CASH_HISTORY_START } from "@/lib/config";
 import { useDemo } from "@/lib/store";
 import type { CashMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
@@ -56,7 +56,7 @@ export default function CajaPage() {
           <EmptyState
             icon={Landmark}
             title={company && !company.cashEnabled ? `${company.shortName} no tiene caja física habilitada` : "El filtro de transferencias no utiliza caja física"}
-            description={company && !company.cashEnabled ? "Según el perfil demo (provisional, pendiente de aprobación), esta empresa opera por transferencias. Sus cobros y pagos se reflejan en las cuentas bancarias, no en caja." : "Las transferencias se reflejan en cuentas bancarias, no en la caja física."}
+            description={company && !company.cashEnabled ? "Según el perfil de la empresa (provisional, pendiente de aprobación), esta empresa opera por transferencias. Sus cobros y pagos se reflejan en las cuentas bancarias, no en caja." : "Las transferencias se reflejan en cuentas bancarias, no en la caja física."}
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <LinkButton href="/tesoreria/movimientos" variant="primary">Ver movimientos bancarios</LinkButton>
@@ -81,7 +81,7 @@ export default function CajaPage() {
             {company ? <CompanyBadge id={company.id} /> : cashCompanies.map((c) => <CompanyBadge key={c.id} id={c.id} />)}
             <Badge tone="primary" icon={Banknote}>Efectivo</Badge>
             <Badge tone="neutral">Corte {CUTOFF_LABEL}</Badge>
-            <Badge tone="neutral">Operador: Caja demo</Badge>
+            <Badge tone="neutral">Operador: Caja</Badge>
           </>
         }
         actions={
@@ -149,7 +149,7 @@ export default function CajaPage() {
       </div>
       {closing < 0 && (
         <Notice tone="warn" className="mb-4">
-          El saldo de caja del periodo es negativo por un desembolso simulado en efectivo. En la operación real se registraría un fondeo de caja.
+          El saldo de caja del periodo es negativo por un desembolso en efectivo. En la operación real se registraría un fondeo de caja.
         </Notice>
       )}
       {f.vista === "cortes" ? (
@@ -171,7 +171,7 @@ export default function CajaPage() {
               { key: "doc", header: "Documento", render: (c) => <Link className="text-primary hover:underline" href={`/documentos/corte-caja--${c.companyId}~${c.date}`}>Ver corte</Link> },
             ]}
           />
-          <p className="mt-2 text-[11.5px] text-muted">Cortes ficticios. Cerrar un corte no elimina movimientos: el historial completo sigue disponible.</p>
+          <p className="mt-2 text-[11.5px] text-muted">Cortes de caja. Cerrar un corte no elimina movimientos: el historial completo sigue disponible.</p>
         </Card>
       ) : (
       <Card className="p-4">
@@ -222,7 +222,7 @@ export default function CajaPage() {
                 onClick={() => {
                   const r = actions.addCashOperation({ direction: op.direction, concept: op.concept.trim(), party: op.party, reference: op.reference || `${company?.folioPrefix}-OP-${Date.now() % 10000}`, amountCents: parseMoney(op.amount), time: op.time });
                   setOp(null);
-                  toast(r.ok ? { title: "Operación simulada registrada", body: "Se agregó al día en curso de la caja." } : { title: "No se registró", body: r.reason, tone: "info" });
+                  toast(r.ok ? { title: "Operación registrada", body: "Se agregó al día en curso de la caja." } : { title: "No se registró", body: r.reason, tone: "info" });
                 }}
               >
                 Registrar (simulación)
@@ -253,7 +253,7 @@ export default function CajaPage() {
                 <Input id="op-r" value={op.reference} onChange={(e) => setOp({ ...op, reference: e.target.value })} />
               </Field>
             </div>
-            <Notice tone="warn">Operación ficticia. Las reglas de movimientos de caja entre cuentas están pendientes de aprobación.</Notice>
+            <Notice tone="warn">Operación de caja. Las reglas de movimientos de caja entre cuentas están pendientes de aprobación.</Notice>
           </div>
         )}
       </Modal>
@@ -266,7 +266,7 @@ export default function CajaPage() {
               <p className="text-[12.5px] text-muted">{sel.direction === "entrada" ? "Entrada" : "Salida"} · {sel.origin}</p>
             </div>
             <DefList items={[["Fecha", fdate(sel.date)], ["Hora", sel.time], ["Concepto", sel.concept], ["Cliente / inversionista", sel.party], ["Referencia", sel.reference], ["Saldo posterior", money(sel.after)], ["Operador", sel.operator]]} />
-            <Notice>Los movimientos de caja no se editan desde la demo. No existe conciliación automática.</Notice>
+            <Notice>Los movimientos de caja no se editan desde esta pantalla. No existe conciliación automática.</Notice>
             {sel.sourceType === "collection" && <Link href={`/documentos/recibo-cobro--${sel.sourceId}`} className="text-[13px] font-medium text-primary hover:underline">Ver recibo de cobro</Link>}
           </div>
         )}
