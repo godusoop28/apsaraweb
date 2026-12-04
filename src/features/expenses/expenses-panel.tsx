@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { Ban, CheckCircle2, CircleDollarSign, Download, FileDown, HandCoins, Hourglass, Paperclip, Plus, ReceiptText, Undo2 } from "lucide-react";
+import { Ban, CheckCircle2, CircleDollarSign, Download, FileDown, Hourglass, Paperclip, Plus, ReceiptText, Undo2 } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { ConfirmDialog, Modal, useToast } from "@/components/overlay";
 import { Badge, Button, EmptyState, Field, Input, KpiCard, Notice, Select, TextArea } from "@/components/ui";
@@ -38,7 +38,6 @@ export function ExpensesPanel({ clientId, creditId, showClient }: { clientId?: s
   const canCancel = can("Gastos y gestiones", "cancelar");
   const canRecover = can("Cobranza", "registrar");
   const canCorrect = can("Tesorería", "autorizar");
-  const canRefund = can("Tesorería", "registrar");
   const [treasury, setTreasury] = useState<{ mode: "corregir" | "reembolso"; row: ExpenseRow } | null>(null);
   const build = useCallback((o: Parameters<typeof reportExpenses>[1], meta: Parameters<typeof reportExpenses>[2]) => reportExpenses(state, o, meta, { clientId, creditId }), [state, clientId, creditId]);
 
@@ -104,11 +103,6 @@ export function ExpensesPanel({ clientId, creditId, showClient }: { clientId?: s
                 {r.row.expense?.outflow && !r.row.expense.outflow.corrected && (r.row.expense.outflow.ledgerMovementId || r.row.expense.outflow.cashMovementId) && canCorrect && (
                   <button type="button" className="text-muted hover:text-warn" aria-label="Corregir registro de tesorería erróneo" title="Corregir registro de tesorería erróneo" onClick={() => setTreasury({ mode: "corregir", row: r })}>
                     <Undo2 size={15} />
-                  </button>
-                )}
-                {r.row.expense?.outflow && canRefund && (
-                  <button type="button" className="text-muted hover:text-ok" aria-label="Registrar reembolso recibido" title="Registrar reembolso recibido (entrada real)" onClick={() => setTreasury({ mode: "reembolso", row: r })}>
-                    <HandCoins size={15} />
                   </button>
                 )}
                 {r.status === "Pendiente" && canCancel && (

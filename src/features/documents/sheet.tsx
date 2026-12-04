@@ -7,6 +7,7 @@ import { CUTOFF, cn, fdate, fdateLong, money, rateLabel } from "@/lib/format";
 import { MODE_LABEL } from "@/lib/schedule";
 import { collectionBreakdown, collectionToBalance, collectionToLate, collectionToVat, collectionTotal, dayCashSummary, scopeState, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
 import type { CompanyId, DemoState, DocType } from "@/lib/types";
+import { accessPosition } from "@/lib/finance";
 
 export const DOC_LABEL: Record<DocType, string> = {
   solicitud: "Solicitud de crédito",
@@ -295,13 +296,13 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
             cols={[
               { title: "Datos del cliente", items: [["Clave", credit.key], ["Nombre", client.name], ["Dirección", client.address.street], ["Colonia", client.address.colony], ["Municipio", `${client.address.municipality}, ${client.address.state}`], ["Teléfono", client.contact.mobile]] },
               { title: "Datos del préstamo", items: [["Fecha de emisión", fdate(credit.startDate)], ["Monto inicial", money(credit.principalCents)], ["Plazo", `${credit.term} meses`], ["Tasa de interés", rateLabel(credit.rate)], ["Interés moratorio", rateLabel(credit.lateRate)], ["Interés mensual", money(sum.monthlyPayment)], ["Gastos apertura", "—"]] },
-              { title: "Situación actual", items: [["Fecha del reporte", fdate(CUTOFF)], ["Aumento capital", money(0)], ["Disminución capital", money(sum.capitalPaid)], ["Saldo capital", money(sum.capitalBalance)], ["Intereses pagados", money(sum.interestPaid)], ["Intereses pendientes", money(sum.interestPending)], ["Saldo vencido", money(sum.overdue)], ["Moratorios", money(sum.lateFee)], ["Otros conceptos", money(sum.otherPending)], ["Importe requerido (simulación)", money(sum.required)], ["Liquidación (simulación)", money(sum.liquidation)]] },
+              { title: "Situación actual", items: [["Fecha del reporte", fdate(CUTOFF)], ["Aumento capital", money(0)], ["Disminución capital", money(sum.capitalPaid)], ["Saldo capital", money(sum.capitalBalance)], ["Intereses pagados", money(sum.interestPaid)], ["Intereses pendientes", money(sum.interestPending)], ["Saldo vencido", money(sum.overdue)], ["Moratorios", money(sum.lateFee)], ["Otros conceptos", money(sum.otherPending)], ["Pago pendiente", money(accessPosition(sum).pagoPend)], ["Pago de liquidación", money(accessPosition(sum).pagoLiquid)]] },
             ]}
           />
           <div className="mt-4">
             <CreditStatementTable summary={sum} collections={state.collections} compact linkReceipts={false} />
           </div>
-          <p className="mt-2 text-[9.5px] text-[#52656C]">Rojo: vencido · negritas: vigente · gris azulado: futuro. Importe requerido y liquidación son simulaciones con corte {fdate(CUTOFF)}; la liquidación no incluye intereses futuros.</p>
+          <p className="mt-2 text-[9.5px] text-[#52656C]">Rojo: vencido · negritas: vigente · gris azulado: futuro. Pago pendiente y pago de liquidación con la consulta ConCliente de Access al {fdate(CUTOFF)}: intereses vencidos y moratorios (registrados o calculados con la regla de Access); la liquidación suma el saldo de capital y no incluye intereses futuros, gastos ni IVA.</p>
         </>
       );
     }

@@ -3,7 +3,6 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
-  Building2,
   CalendarDays,
   ClipboardList,
   Coins,
@@ -23,7 +22,6 @@ import {
   Receipt,
   ScrollText,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   UserCog,
   Users,
@@ -116,14 +114,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Diagnóstico y migración", href: "/configuracion/migracion", icon: Workflow },
     ],
   },
-  {
-    label: "Mejoras futuras · fuera de alcance",
-    future: true,
-    items: [
-      { label: "Comisiones automatizadas", href: "/mejoras#comisiones", icon: Sparkles, future: true },
-      { label: "Integración administrativa", href: "/mejoras#integracion", icon: Building2, future: true },
-    ],
-  },
 ];
 
 /** Rutas de escritura: se bloquean en la vista consolidada. */
@@ -158,7 +148,6 @@ export const SEGMENT_LABELS: Record<string, string> = {
   bitacora: "Bitácora",
   respaldo: "Respaldos",
   migracion: "Diagnóstico y migración",
-  mejoras: "Mejoras futuras",
   notificaciones: "Notificaciones",
   gastos: "Gastos y gestiones",
   conciliacion: "Conciliación bancaria",

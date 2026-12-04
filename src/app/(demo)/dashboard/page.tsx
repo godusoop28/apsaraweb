@@ -145,10 +145,10 @@ export default function DashboardPage() {
         <Kpi label="Saldo de capital pendiente" value={money(m.capital)} def="Capital por cobrar de créditos activos y en mora. No incluye intereses." href="/creditos?estatus=vigentes" />
         <Kpi label="Cartera vencida" value={money(m.vencida)} def="Partidas vencidas no pagadas (capital, interés y otros) al corte." href="/reportes/vencidos" tone={m.vencida ? "bad" : undefined} />
         <Kpi label="Intereses pendientes" value={money(m.intPend)} def="Interés ordinario programado aún no cobrado. Excluye moratorios y GPS." href="/reportes/intereses" />
-        <Kpi label="Moratorios pendientes" value={money(m.morPend)} def="Moratorios ilustrativos pendientes; fórmula por validar." href="/reportes/moratorios" tone={m.morPend ? "warn" : undefined} />
+        <Kpi label="Moratorios pendientes" value={money(m.morPend)} def="Moratorios registrados y no pagados. No incluye moratorios calculados ni estimados." href="/reportes/moratorios" tone={m.morPend ? "warn" : undefined} />
         <Kpi label="Capital recibido de inversionistas" value={money(m.invRecv)} def="Suma histórica de aportaciones de capital." href="/reportes/inversiones" />
         <Kpi label="Capital vigente de inversiones" value={money(m.invCap)} def="Aportaciones menos retiros de inversiones no liquidadas." href="/reportes/capital-inversiones" />
-        <Kpi label="Rendimientos pendientes" value={money(m.rendPend)} def="Rendimientos vencidos sin pago (estimación ilustrativa)." href="/inversiones/rendimientos" tone={m.rendPend ? "bad" : undefined} />
+        <Kpi label="Rendimientos pendientes" value={money(m.rendPend)} def="Rendimientos programados en el calendario de cada inversión, vencidos y sin pago." href="/inversiones/rendimientos" tone={m.rendPend ? "bad" : undefined} />
         <Kpi label={`Cobros del periodo`} value={money(m.colTotal)} def={`Total cobrado ${periodLabel}, sin revertidos. Capital recuperado: ${money(m.capRec)}.`} href="/reportes/cobros" />
         <Kpi label="Entradas / salidas" value={`${moneyShort(m.inC)} / ${moneyShort(m.outC)}`} def={`Movimientos financieros del periodo (${periodLabel}); cada operación cuenta una vez.`} href="/tesoreria/movimientos" />
         <Kpi label="Saldo de caja" value={cash === null ? "No aplica" : money(cash)} def={cash === null ? (consolidated ? "Consulta la caja por empresa; el consolidado no es saldo disponible." : "La empresa no tiene caja física habilitada.") : "Saldo de caja física al cierre del corte."} href="/caja" />

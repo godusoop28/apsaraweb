@@ -17,6 +17,7 @@ import { CREDIT_TEMPLATES } from "@/lib/templates";
 import { CUTOFF, CUTOFF_LABEL, diffDays, fdate, initials, money, rateLabel } from "@/lib/format";
 import { MODE_LABEL } from "@/lib/schedule";
 import { collectionBreakdown, collectionTotal, isVoid, summarizeCredit } from "@/lib/selectors";
+import { accessAforo, accessPosition } from "@/lib/finance";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
 import type { Collection } from "@/lib/types";
@@ -100,7 +101,8 @@ export default function CreditDetailPage() {
     { value: "gastos", label: <span>Gastos</span>, icon: ReceiptText },
     { value: "contratos", label: <span>Contratos</span>, icon: FileSignature },
   ];
-  const aforo = sum.capitalBalance ? gValue / sum.capitalBalance : 0;
+  const liquid = accessPosition(sum).pagoLiquid;
+  const aforo = accessAforo(gValue, liquid);
 
   return (
     <div className="anim-fade">
@@ -282,11 +284,11 @@ export default function CreditDetailPage() {
                 items={[
                   ["Valor de garantías vigentes", money(gValue)],
                   ["Monto del préstamo", money(credit.principalCents)],
-                  ["Saldo de capital vigente", money(sum.capitalBalance)],
-                  ["Relación garantía / saldo", aforo ? `${aforo.toFixed(2)}×` : "—"],
+                  ["Pago de liquidación (Access)", money(liquid)],
+                  ["Aforo", aforo !== null ? `${aforo.toFixed(2)}×` : "—"],
                 ]}
               />
-              <p className="mt-1.5 text-[11px] text-warn">Criterio de aforo ilustrativo (valor ÷ saldo de capital). Fórmula definitiva pendiente de validación.</p>
+              <p className="mt-1.5 text-[11px] text-warn">Aforo como en la consulta ConCliente1 de Access: valor de garantías ÷ pago de liquidación (saldo de capital + intereses vencidos + moratorios).</p>
             </Section>
 
             <Section title="Promotores" icon={Users}>

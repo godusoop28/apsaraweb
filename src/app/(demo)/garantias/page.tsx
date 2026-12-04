@@ -10,7 +10,7 @@ import { Drawer, useToast } from "@/components/overlay";
 import { Badge, Button, Card, DefList, LinkButton, Notice, PageHeader, Segmented, SelectField, StatusBadge, TextArea, TextField } from "@/components/ui";
 import { centsToInput, CUTOFF, fdate, fdateShort, integer, money, parseMoney } from "@/lib/format";
 import { summarizeCredit } from "@/lib/selectors";
-import { coverageStatus, DEFAULT_ALERT_DAYS, type CoverageStatus } from "@/lib/finance";
+import { accessAforo, accessPosition, coverageStatus, DEFAULT_ALERT_DAYS, type CoverageStatus } from "@/lib/finance";
 import { reportFilterFields, reportGuarantees } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 import { KpiCard } from "@/components/ui";
@@ -69,14 +69,15 @@ export default function GarantiasPage() {
   }, [state, f.q, f.tipo, f.rango, f.credito, f.seguro, f.gps, days]);
   const cov = (k: "insurance" | "gps", st: CoverageStatus[]) => rows.filter((g) => st.includes(coverageStatus(g[k]?.expiresAt, days))).length;
 
-  // Aforo por crédito (criterio ilustrativo)
+  // Aforo por crédito: consulta ConCliente1 de Access (valor de garantías ÷ PagoLiquid)
   const aforo = useMemo(() => {
     const ids = Array.from(new Set(rows.map((g) => g.creditId)));
     return ids.map((cid) => {
       const c = state.credits.find((x) => x.id === cid)!;
       const sum = summarizeCredit(c, state.installments);
       const value = state.guarantees.filter((g) => g.creditId === cid && g.status !== "Liberada").reduce((x, g) => x + g.valueCents, 0);
-      return { credit: c, sum, value, count: state.guarantees.filter((g) => g.creditId === cid).length };
+      const liquid = accessPosition(sum).pagoLiquid;
+      return { credit: c, sum, value, liquid, aforo: accessAforo(value, liquid), count: state.guarantees.filter((g) => g.creditId === cid).length };
     });
   }, [rows, state]);
   const total = rows.reduce((x, g) => x + g.valueCents, 0);
@@ -116,7 +117,6 @@ export default function GarantiasPage() {
     setTried(false);
   };
 
-  const aforoTxt = (value: number, bal: number) => (bal ? `${(value / bal).toFixed(2)}×` : "Sin saldo");
 
   return (
     <div className="anim-fade">
@@ -225,13 +225,12 @@ export default function GarantiasPage() {
                 { key: "n", header: "Garantías", align: "right", render: (a) => a.count },
                 { key: "v", header: "Valor total (vigentes)", align: "right", sort: (a) => a.value, render: (a) => money(a.value) },
                 { key: "m", header: "Monto del préstamo", align: "right", render: (a) => money(a.credit.principalCents) },
-                { key: "s", header: "Saldo vigente (capital)", align: "right", render: (a) => money(a.sum.capitalBalance) },
-                { key: "r1", header: "Valor ÷ monto", align: "right", render: (a) => aforoTxt(a.value, a.credit.principalCents) },
-                { key: "r2", header: "Valor ÷ saldo", align: "right", sort: (a) => (a.sum.capitalBalance ? a.value / a.sum.capitalBalance : 0), render: (a) => aforoTxt(a.value, a.sum.capitalBalance) },
+                { key: "s", header: "Pago de liquidación", align: "right", sort: (a) => a.liquid, render: (a) => money(a.liquid) },
+                { key: "r", header: "Aforo", align: "right", sort: (a) => a.aforo ?? 0, render: (a) => (a.aforo !== null ? `${a.aforo.toFixed(2)}×` : "Sin saldo") },
               ]}
             />
             <Notice tone="warn" className="mt-2">
-              <b>Criterio ilustrativo, pendiente de validación.</b> Se muestran dos relaciones posibles (valor de garantías vigentes ÷ monto original y ÷ saldo de capital). No se afirma cuál es la fórmula definitiva de aforo.
+              Aforo como en la consulta ConCliente1 de Access: valor de garantías ÷ pago de liquidación (saldo de capital + intereses vencidos de INT MES con saldo ≥ $0.50 + moratorios registrados o calculados con la regla de Access). Excluye gastos e IVA.
             </Notice>
           </>
         ) : (
@@ -316,7 +315,6 @@ export default function GarantiasPage() {
                 ["Identificación (enmascarada)", sel.identifier],
                 ["Documento", sel.documentRef],
                 ["Valor registrado", money(sel.valueCents)],
-                ["Fecha de registro de valor", fdate(sel.appraisalDate)],
                 ["Expediente", info(sel).credit.key],
                 ["Cliente", info(sel).client.name],
               ]}

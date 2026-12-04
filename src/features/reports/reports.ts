@@ -1,4 +1,5 @@
 import { CUTOFF, diffDays, fdate, money, monthLabel, pct, rateLabel } from "@/lib/format";
+import { accessAforo, accessPosition } from "@/lib/finance";
 import { financialMovements } from "@/lib/movements";
 import { MODE_SHORT } from "@/lib/schedule";
 import { balanceOf, collectionBreakdown, collectionTotal, dayCashSummary, installmentStatus, investmentSchedule, isVoid, lateOf, matchContext, scopeState, summarizeAll, summarizeInvestment } from "@/lib/selectors";
@@ -26,9 +27,9 @@ export const REPORTS: ReportDef[] = [
   { slug: "cobros", area: "Créditos", title: "Cobros por periodo", desc: "Cobros con desglose de capital, interés, moratorio y otros.", sums: "Suma: total cobrado (sin revertidos)", usesDates: true },
   { slug: "capital-recuperado", area: "Créditos", title: "Capital recuperado", desc: "Capital aplicado en cobros, por mes y crédito.", sums: "Suma: capital recuperado", usesDates: true },
   { slug: "intereses", area: "Créditos", title: "Intereses pendientes de cobro (matriz)", desc: "Matriz clientes × meses con importe y vencimiento, como en el sistema actual.", sums: "Suma: intereses pendientes del año", usesDates: false },
-  { slug: "moratorios", area: "Créditos", title: "Moratorios pendientes", desc: "Moratorios ilustrativos pendientes por crédito.", sums: "Suma: moratorios pendientes", usesDates: false },
+  { slug: "moratorios", area: "Créditos", title: "Moratorios pendientes", desc: "Moratorios registrados y no pagados por crédito (no incluye estimaciones).", sums: "Suma: moratorios pendientes", usesDates: false },
   { slug: "vencimientos", area: "Créditos", title: "Vencimientos", desc: "Partidas por cobrar en el rango con estatus.", sums: "Suma: importe pendiente", usesDates: true },
-  { slug: "garantias", area: "Créditos", title: "Garantías", desc: "Garantías por expediente con valor y relación ilustrativa con el saldo.", sums: "Suma: valor de garantías", usesDates: false },
+  { slug: "garantias", area: "Créditos", title: "Garantías", desc: "Garantías por expediente con valor y aforo de Access (valor ÷ pago de liquidación).", sums: "Suma: valor de garantías", usesDates: false },
   // Inversiones
   { slug: "inversiones", area: "Inversiones", title: "Inversiones recibidas por mes", desc: "Aportaciones de inversionistas agrupadas por mes.", sums: "Suma: capital recibido", usesDates: true },
   { slug: "capital-inversiones", area: "Inversiones", title: "Capital vigente", desc: "Capital vigente por inversión.", sums: "Suma: capital vigente", usesDates: false },
@@ -44,7 +45,6 @@ export const REPORTS: ReportDef[] = [
   { slug: "historico-caja", area: "Tesorería", title: "Histórico de caja", desc: "Movimientos de caja física con saldo posterior.", sums: "Entradas y salidas de caja", usesDates: true, needsCash: true },
   // Gerenciales
   { slug: "comparativo", area: "Gerenciales", title: "Comparativo entre empresas", desc: "Indicadores de APSARA y ASHIR lado a lado (siempre ambas, sólo consulta).", sums: "Totales diferenciados por empresa", usesDates: true },
-  { slug: "indicadores-cartera", area: "Gerenciales", title: "Indicadores de cartera", desc: "Cartera por modalidad: créditos, saldo, vencido e índice de morosidad.", sums: "Totales por modalidad", usesDates: false },
   { slug: "indicadores-cobranza", area: "Gerenciales", title: "Indicadores de cobranza", desc: "Cobranza mensual: cobros, capital, interés y moratorio.", sums: "Totales por mes", usesDates: true },
   { slug: "resumen-inversiones", area: "Gerenciales", title: "Resumen de inversiones", desc: "Inversiones por tipo: capital, rendimientos pagados y retiros.", sums: "Totales por tipo", usesDates: false },
 ];
@@ -152,11 +152,12 @@ export function runReport(s: DemoState, slug: string, f: { from: string; to: str
   if (slug === "garantias") {
     const list = s.guarantees;
     return {
-      headers: [{ label: "Empresa" }, { label: "Clave" }, { label: "Tipo" }, { label: "Descripción" }, { label: "Expediente" }, { label: "Valor", align: R }, { label: "Saldo de capital", align: R }, { label: "Relación (ilustr.)", align: R }, { label: "Estado" }],
+      headers: [{ label: "Empresa" }, { label: "Clave" }, { label: "Tipo" }, { label: "Descripción" }, { label: "Expediente" }, { label: "Valor", align: R }, { label: "Pago de liquidación del expediente", align: R }, { label: "Aforo del expediente", align: R }, { label: "Estado" }],
       rows: list.map((g) => {
         const sm = sums.find((x) => x.credit.id === g.creditId);
-        const bal = sm?.capitalBalance ?? 0;
-        return { cells: [emp(g.companyId), g.key, g.type, g.description, credit(g.creditId).key, money(g.valueCents), money(bal), bal ? `${(g.valueCents / bal).toFixed(2)}×` : "—", g.status], csv: [emp(g.companyId), g.key, g.type, g.description, credit(g.creditId).key, p(g.valueCents), p(bal), bal ? (g.valueCents / bal).toFixed(2) : "", g.status] };
+        const liquid = sm ? accessPosition(sm).pagoLiquid : 0;
+        const af = accessAforo(list.filter((x) => x.creditId === g.creditId && x.status !== "Liberada").reduce((a, x) => a + x.valueCents, 0), liquid);
+        return { cells: [emp(g.companyId), g.key, g.type, g.description, credit(g.creditId).key, money(g.valueCents), money(liquid), af !== null ? `${af.toFixed(2)}×` : "—", g.status], csv: [emp(g.companyId), g.key, g.type, g.description, credit(g.creditId).key, p(g.valueCents), p(liquid), af !== null ? af.toFixed(2) : "", g.status] };
       }),
       foot: ["Total", `${list.length} garantías`, "", "", "", money(list.reduce((a, g) => a + g.valueCents, 0)), "", "", ""],
       totalLabel: "Valor de garantías",
@@ -319,24 +320,6 @@ export function runReport(s: DemoState, slug: string, f: { from: string; to: str
       totalLabel: "Empresas comparadas",
       total: "2",
       count: lines.length,
-    };
-  }
-  if (slug === "indicadores-cartera") {
-    const modes = ["capital_total", "saldos_insolutos", "pago_fijo"] as const;
-    const rows = modes.map((mo) => {
-      const xs = sums.filter((x) => x.credit.mode === mo && x.status !== "Liquidado");
-      const bal = xs.reduce((a, x) => a + x.capitalBalance, 0);
-      const ven = xs.reduce((a, x) => a + x.overdue, 0);
-      const mora = xs.filter((x) => x.status === "En mora").length;
-      return { mo, n: xs.length, bal, ven, mora, idx: xs.length ? (mora / xs.length) * 100 : 0 };
-    });
-    return {
-      headers: [{ label: "Modalidad" }, { label: "Créditos vigentes", align: R }, { label: "En mora", align: R }, { label: "Saldo de capital", align: R }, { label: "Saldo vencido", align: R }, { label: "Índice de morosidad (créditos)", align: R }],
-      rows: rows.map((r) => ({ cells: [MODE_SHORT[r.mo], r.n, r.mora, money(r.bal), money(r.ven), pct(r.idx)], csv: [MODE_SHORT[r.mo], r.n, r.mora, p(r.bal), p(r.ven), r.idx.toFixed(2)] })),
-      foot: ["Totales", rows.reduce((a, r) => a + r.n, 0), rows.reduce((a, r) => a + r.mora, 0), money(rows.reduce((a, r) => a + r.bal, 0)), money(rows.reduce((a, r) => a + r.ven, 0)), ""],
-      totalLabel: "Saldo de capital vigente",
-      total: money(rows.reduce((a, r) => a + r.bal, 0)),
-      count: rows.length,
     };
   }
   if (slug === "indicadores-cobranza") {

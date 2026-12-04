@@ -7,12 +7,14 @@ import { Card, LinkButton, Notice, Segmented } from "@/components/ui";
 import { CUTOFF, CUTOFF_LABEL, cn, fdate, money } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/schedule";
 import { balanceOf, collectionBreakdown, collectionTotal, installmentStatus, isVoid, lateOf, type CreditSummary } from "@/lib/selectors";
+import { accessPosition } from "@/lib/finance";
 import type { Client, Collection } from "@/lib/types";
 import { rowTone } from "./installments-table";
 
 /** Resumen financiero del estado de cuenta: conceptos SIEMPRE separados. */
 export function StatementSummary({ summary, compact }: { summary: CreditSummary; compact?: boolean }) {
   const s = summary;
+  const ap = accessPosition(s);
   const items: [string, number, string?][] = [
     ["Monto inicial", s.credit.principalCents],
     ["Capital pagado", s.capitalPaid, "ok"],
@@ -23,8 +25,8 @@ export function StatementSummary({ summary, compact }: { summary: CreditSummary;
     ["Moratorios", s.lateFee, s.lateFee ? "warn" : undefined],
     ["Otros conceptos pendientes", s.otherPending],
     ...(s.vatPending || s.vatPaid ? ([["IVA pendiente", s.vatPending]] as [string, number][]) : []),
-    ["Importe requerido (ejemplo)", s.required, "sim"],
-    ["Liquidación ilustrativa", s.liquidation, "sim"],
+    ["Pago pendiente (Access)", ap.pagoPend, "sim"],
+    ["Pago de liquidación (Access)", ap.pagoLiquid, "sim"],
   ];
   return (
     <div className={cn("grid gap-1.5", compact ? "grid-cols-4" : "grid-cols-2 sm:grid-cols-4 xl:grid-cols-6")}>
@@ -32,7 +34,7 @@ export function StatementSummary({ summary, compact }: { summary: CreditSummary;
         <div key={l} className={cn("rounded-lg border px-2.5 py-1.5", t === "bad" ? "border-bad/25 bg-bad-bg" : t === "warn" ? "border-warn/25 bg-warn-bg" : t === "sim" ? "border-dashed border-gold bg-[#fffbf0]" : "border-line bg-white")}>
           <p className={cn("text-muted", compact ? "text-[9px]" : "text-[11px]")}>
             {l}
-            {t === "sim" && <span className="ml-1 font-semibold text-warn">· simulación</span>}
+            {t === "sim" && <span className="ml-1 font-semibold text-warn" title="Consulta ConCliente de Access: intereses vencidos + moratorios (registrados o calculados con la regla de Access); la liquidación suma el saldo de capital. Excluye gastos e IVA.">· regla Access</span>}
           </p>
           <p className={cn("tnum font-semibold", compact ? "text-[11px]" : "text-[14px]", t === "bad" ? "text-bad" : "text-ink")}>{money(v)}</p>
         </div>

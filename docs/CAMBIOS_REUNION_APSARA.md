@@ -27,7 +27,7 @@ Este documento resume qué se implementó, dónde está y qué queda pendiente. 
 | 21 | Reglas, pruebas y matriz | Implementado; reglas de Access sin validar del todo | `VALIDACION_FINANCIERA.md`, `apsaraapi/test/finance.test.ts` |
 | 22 | Permisos nuevos | Implementado | `lib/config.ts`, migración `002` |
 | 23 | Logotipos | Punto de conexión listo; faltan los logotipos oficiales | `CompanyProfile.logoUrl` (ruta `/branding/...`), `Wordmark` |
-| 24 | Solicitud externa | Implementado tras bandera, apagado por defecto | `apsaraapi/src/routes/applications.ts` |
+| 24 | Solicitud externa | **No aprobada:** desactivada (`FEATURE_EXTERNAL_APPLICATIONS=false`, rutas en 404); no se habilita sin confirmación | `apsaraapi/src/routes/applications.ts` |
 | 25–27 | Migraciones, aislamiento y seguridad | Implementado | `apsaraapi/src/migrate.ts` (migración `002`) |
 
 ## Detalle de reglas aplicadas

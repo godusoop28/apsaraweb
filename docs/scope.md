@@ -12,8 +12,8 @@
 ## Incluido (alcance contratado, representado visualmente)
 Multiempresa (APSARA / ASHIR / consolidado de consulta), clientes y expediente integral, cartera, expediente de crédito con pestañas de Access, cuotas y vencimientos, garantías (generales y vehiculares) y aforo ilustrativo, cobranza con distribución manual, estado de cuenta, inversionistas y beneficiarios, inversiones, rendimientos, pagos a inversionistas, retiros, bancos y cuentas, movimientos financieros, caja y cortes, documentos, reportes, catálogos, usuarios, permisos, bitácora, respaldos, diagnóstico y migración.
 
-## Fuera de alcance (`/mejoras`)
-Comisiones automatizadas, WhatsApp e integración administrativa. Separadas del menú operativo, sin cálculo ni integración.
+## Fuera de alcance
+Comisiones automatizadas, WhatsApp e integración administrativa. La página `/mejoras` se retiró en diciembre de 2026: lo que no está en Access ni en la reunión no se muestra (ver `TRAZABILIDAD_REQUERIMIENTOS.md`).
 
 ## Clasificación de lo que se muestra
 | Tipo | Ejemplos |

@@ -212,9 +212,9 @@ No se inventó ningún módulo de cálculo. Estado: **pendiente** (pregunta 4).
 |---|---|---|---|
 | Cancelar el derecho de cobro al cliente | `cancelExpense` | **Ninguno.** El gasto sale del adeudo y la salida de dinero sigue siendo real. | Gastos·cancelar |
 | Corregir un registro de tesorería erróneo | `correctExpenseOutflow(id, motivo)` | Libro de bancos: la salida pasa a Cancelado (se rechaza si ya está conciliada). Caja: asiento de «Ajuste: Corrección de registro erróneo». Solo una vez. | Tesorería·autorizar |
-| Registrar una devolución real del proveedor | `registerExpenseRefund` | Entrada en caja o depósito en bancos, con fecha, forma, cuenta y referencia. El total devuelto no puede superar el gasto más IVA. | Tesorería·registrar |
+| Registrar una devolución real del proveedor | Depósito manual en Tesorería | Entrada real en el libro de bancos o en caja. El botón dedicado (`registerExpenseRefund`) se retiró de la interfaz porque no tiene respaldo en Access ni en la reunión (ver `TRAZABILIDAD_REQUERIMIENTOS.md`). | Tesorería·registrar |
 
-**Pantalla:** el panel de gastos tiene un botón propio para cada operación, y el diálogo de cancelación explica que no mueve tesorería.
+**Pantalla:** el panel de gastos tiene botones para cancelar y para corregir, y el diálogo de cancelación explica que no mueve tesorería.
 
 **Pruebas:**
 - `test/finance.test.ts`: «cancelación sin entrada» y «corrección contra devolución»;
@@ -335,7 +335,7 @@ Las pruebas se hicieron en un Postgres local **embebido y temporal**, en el puer
 
 | Cambio solicitado | Dónde está | Estado |
 |---|---|---|
-| Gastos y gestiones por crédito, con recuperación y comprobantes | `features/expenses`, acciones `registerExpense`, `recoverExpense` y `cancelExpense` | Implementado; cancelación corregida (sección 7) |
+| Gastos y gestiones por crédito, con recuperación y comprobantes | `features/expenses`, acciones `registerExpense`, `cancelExpense` y recuperación con `registerCollection` | Implementado; cancelación corregida (sección 7) |
 | Estado de cuenta con cargos, abonos y saldo, filtrable por periodo | `finance.ts` (`statementOf`), reporte `estado-cuenta` | Implementado; concepto corregido |
 | Conciliación bancaria con CSV, sugerencias y cierres | `tesoreria/conciliacion` | Implementado; controles reforzados (sección 9) |
 | Reportes PDF y XLSX con logotipo | `features/reports` | Implementado; formato corregido y filtros ampliados (sección 8) |
@@ -350,16 +350,30 @@ Las pruebas se hicieron en un Postgres local **embebido y temporal**, en el puer
 
 1. **Recálculo de intereses tras abonos a capital y renovaciones.** ¿Qué regla debe usar el sistema para los créditos nuevos? Afecta a las 340 partidas sin explicación de ASHIR y a las 114 de APSARA.
 2. **Prorrateo del mes 0 y de cierre.** ¿Se calcula por días naturales o con meses de 30 días? ¿La regla de cierre es la misma en las dos empresas?
-3. **Moratorio.** ¿Se cobra siempre o a criterio? ¿Los 10 días de gracia y la base (saldo vencido) son correctos? ¿Un moratorio capturado en 0 debe registrarse como condonación?
+3. **Moratorio.** La consulta `DetalleSaldosX` de Access define la regla: saldo de INT MES × IntMoratorio, después del vencimiento + 10 días, con saldo ≥ $0.50, o el moratorio arrastrado (`SaldoMorat`). Pero en la práctica muchas veces se capturó en 0. ¿Se cobra siempre o a criterio? ¿Un moratorio capturado en 0 debe registrarse como condonación?
 4. **Comisiones.** ¿Cómo se calculan las comisiones de promotores y vendedores? ¿Deben gestionarse en el sistema?
 5. **Prelación de pagos.** ¿En qué orden se aplica un pago parcial entre capital, interés, moratorio, gastos e IVA?
 6. **Cargos sueltos.** ¿Cómo clasificar los 49 cargos emitidos de ASHIR (GPS, seguros, reparaciones, viáticos, comisión del vendedor)?
-7. **Residuos menores a $0.50** (3 en ASHIR). ¿Se condonan o se cobran?
+7. **Residuos menores a $0.50** (3 en ASHIR). Las consultas de Access (`DetalleSaldosX`) no los consideran saldo pendiente, y el sistema ya aplica ese umbral en el pago pendiente, la liquidación y el aforo. ¿Se aplica también en el estatus de cada partida?
 8. **IVA de ASHIR.** ¿ASHIR causa IVA sobre los intereses? La base de Access no tiene columnas de IVA.
 9. **Calendarios nuevos.** ¿Quién autoriza un calendario antes de emitir documentos oficiales?
 10. **Fecha de corte.** ¿Cuándo se entrega el Access actualizado para la carga incremental (`import:merge`)?
 
 ---
+
+## 14. Revisión de alcance y fidelidad a las fuentes
+
+Se revisó cada funcionalidad, atributo y regla contra las tres fuentes autorizadas: `APSARA.mdb`, `ASHIR.mdb` y la reunión. El resultado completo está en [`TRAZABILIDAD_REQUERIMIENTOS.md`](TRAZABILIDAD_REQUERIMIENTOS.md).
+
+**Retirado de la interfaz** (sin borrar datos):
+- el menú y la página «Mejoras futuras»;
+- el reporte con índice de morosidad;
+- el botón de reembolso de gastos;
+- la «fecha de registro de valor» de la garantía.
+
+**Sustituido por la consulta de Access que lo define:**
+- «Importe requerido» y «Liquidación ilustrativa» → `ConCliente.PagoPend` y `ConCliente.PagoLiquid`;
+- el aforo «ilustrativo» → `ConCliente1.Aforo`.
 
 ## Verificación
 
