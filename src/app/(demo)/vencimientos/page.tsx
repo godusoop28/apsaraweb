@@ -10,7 +10,7 @@ import { addMonths, CUTOFF, cn, fdate, fdateShort, money, monthLong, weekday } f
 import { agendaEvents, agendaTotals, AGENDA_LABEL, monthRange, type AgendaEvent, type AgendaType } from "@/lib/finance";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
-import { reportAgenda } from "@/features/reports/builders";
+import { reportAgenda, reportFilterFields } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 
 const FILTERS = [
@@ -77,7 +77,8 @@ export default function VencimientosPage() {
     const m = addMonths(month, n).slice(0, 7);
     setQ({ mes: m, dia: `${m}-01` });
   };
-  const build = useCallback((o: { from: string; to: string }, meta: Parameters<typeof reportAgenda>[2]) => reportAgenda(state, { from: o.from || from, to: o.to || to, filter: PREDICATE[filter], filterLabel: FILTERS.find((f) => f.value === filter)!.label }, meta), [state, from, to, filter]);
+  const build = useCallback((o: { from: string; to: string; extra: Record<string, string> }, meta: Parameters<typeof reportAgenda>[2]) => reportAgenda(state, { from: o.from || from, to: o.to || to, filter: PREDICATE[filter], filterLabel: FILTERS.find((f) => f.value === filter)!.label, extra: o.extra }, meta), [state, from, to, filter]);
+  const reportFields = useMemo(() => reportFilterFields(state, ["person"]), [state]);
 
   return (
     <div className="anim-fade">
@@ -242,7 +243,7 @@ export default function VencimientosPage() {
         </div>
       )}
 
-      <ReportModal open={report} onOpenChange={setReport} title="Reporte de agenda" description="Incluye todos los eventos del rango con el filtro activo." range defaultRange={{ from, to }} build={build} />
+      <ReportModal open={report} onOpenChange={setReport} title="Reporte de agenda" description="Incluye todos los eventos del rango con el filtro activo." range defaultRange={{ from, to }} fields={reportFields} build={build} />
     </div>
   );
 }

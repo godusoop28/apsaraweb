@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { integer } from "@/lib/format";
 import { useDemo } from "@/lib/store";
 import type { CompanyId } from "@/lib/types";
+import { ExtrasReview } from "@/features/treasury/extras-review";
 
 interface LegacyTable {
   company_id: CompanyId;
@@ -144,6 +145,7 @@ export default function MigracionPage() {
           </div>
         )}
       </Card>
+      <ExtrasReview />
     </div>
   );
 }

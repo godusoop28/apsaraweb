@@ -1,5 +1,6 @@
 "use client";
 
+import { ScheduleReviewNotice } from "@/features/credits/schedule-review";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -189,6 +190,7 @@ export default function CreditDetailPage() {
         </div>
       </Card>
 
+      <ScheduleReviewNotice kind="credit" id={credit.id} review={credit.scheduleReview} />
       <Tabs value={tab} onChange={(v) => setQ({ tab: v })} tabs={tabs} />
       <div className="mt-3">
         {tab === "registro" && (

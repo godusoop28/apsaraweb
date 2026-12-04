@@ -77,6 +77,8 @@ export function ReportModal({
     extra: Object.fromEntries((fields ?? []).map((f) => [f.key, f.options[0]?.value ?? ""])),
   });
   const [busy, setBusy] = useState<"" | "pdf" | "xlsx">("");
+  const [search, setSearch] = useState<Record<string, string>>({});
+  const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const invalidRange = !!(o.from && o.to && o.from > o.to);
 
   const doc = useMemo(() => {
@@ -90,7 +92,7 @@ export function ReportModal({
   }, [open, o, meta, build, invalidRange]);
 
   const run = async (fmt: "pdf" | "xlsx") => {
-    if (!doc || busy) return;
+    if (!doc?.sections.length || busy) return;
     setBusy(fmt);
     try {
       if (fmt === "pdf") await downloadPdf(doc);
@@ -121,12 +123,12 @@ export function ReportModal({
             Cerrar
           </Button>
           {formats.includes("xlsx") && (
-            <Button icon={busy === "xlsx" ? Loader2 : FileSpreadsheet} disabled={!doc || !!busy} onClick={() => run("xlsx")}>
+            <Button icon={busy === "xlsx" ? Loader2 : FileSpreadsheet} disabled={!doc?.sections.length || !!busy} onClick={() => run("xlsx")}>
               Excel
             </Button>
           )}
           {formats.includes("pdf") && (
-            <Button variant="primary" icon={busy === "pdf" ? Loader2 : FileDown} disabled={!doc || !!busy} onClick={() => run("pdf")}>
+            <Button variant="primary" icon={busy === "pdf" ? Loader2 : FileDown} disabled={!doc?.sections.length || !!busy} onClick={() => run("pdf")}>
               PDF
             </Button>
           )}
@@ -166,17 +168,25 @@ export function ReportModal({
             </Select>
           </Field>
         )}
-        {fields?.map((f) => (
-          <Field key={f.key} label={f.label}>
-            <Select value={o.extra[f.key] ?? ""} onChange={(e) => setO({ ...o, extra: { ...o.extra, [f.key]: e.target.value } })}>
-              {f.options.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ))}
+        {fields?.map((f) => {
+          const long = f.options.length > 12;
+          const q = norm(search[f.key] ?? "");
+          const opts = long && q ? f.options.filter((t, i) => i === 0 || t.value === o.extra[f.key] || norm(t.label).includes(q)) : f.options;
+          return (
+            <Field key={f.key} label={f.label} className={long ? "sm:col-span-2" : undefined}>
+              <div className={long ? "grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : undefined}>
+                {long && <Input type="search" aria-label={`Buscar ${f.label.toLowerCase()}`} placeholder={`Buscar ${f.label.toLowerCase()}…`} value={search[f.key] ?? ""} onChange={(e) => setSearch({ ...search, [f.key]: e.target.value })} />}
+                <Select aria-label={f.label} value={o.extra[f.key] ?? ""} onChange={(e) => setO({ ...o, extra: { ...o.extra, [f.key]: e.target.value } })}>
+                  {opts.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </Field>
+          );
+        })}
         {detail && (
           <Field label="Nivel de detalle">
             <Segmented
@@ -200,6 +210,8 @@ export function ReportModal({
         </div>
         {!doc ? (
           <p className="p-4 text-sm text-muted">{invalidRange ? "Corrige el rango de fechas." : "Selecciona los filtros del reporte."}</p>
+        ) : !doc.sections.length ? (
+          <p className="p-4 text-sm text-muted">{doc.notes?.[0] ?? "Selecciona los filtros del reporte."}</p>
         ) : (
           <div className="max-h-[42vh] overflow-auto p-3">
             <p className="text-sm font-semibold">{doc.title}</p>

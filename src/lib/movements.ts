@@ -36,7 +36,6 @@ export function financialMovements(s: DemoState): FinancialMovement[] {
   const out: FinancialMovement[] = [];
   const credit = (id: string) => s.credits.find((x) => x.id === id);
   const clientName = (creditId: string) => s.clients.find((x) => x.id === credit(creditId)?.clientId)?.name ?? "—";
-  const opAccount = (cid: CompanyId) => s.accounts.find((a) => a.companyId === cid && a.alias.startsWith("Operativa"));
   const bankName = (accountId?: string) => s.banks.find((b) => b.id === s.accounts.find((a) => a.id === accountId)?.bankId)?.name;
 
   for (const c of s.collections) {
@@ -51,7 +50,8 @@ export function financialMovements(s: DemoState): FinancialMovement[] {
     }
   }
   for (const cr of s.credits) {
-    const acc = cr.channel === "efectivo" ? `caja-${cr.companyId}` : opAccount(cr.companyId)?.id;
+    // Sin cuenta registrada no se supone ninguna: el desembolso aparece como «sin cuenta asignada» y no altera saldos por cuenta.
+    const acc = cr.channel === "efectivo" ? `caja-${cr.companyId}` : cr.disbursementAccountId && s.accounts.some((a) => a.id === cr.disbursementAccountId && a.companyId === cr.companyId) ? cr.disbursementAccountId : undefined;
     out.push({ id: `d-${cr.id}`, companyId: cr.companyId, folio: cr.key, date: cr.startDate, time: "12:30", type: "Desembolso", concept: "Desembolso de crédito", method: cr.channel, accountId: acc, bank: bankName(acc), reference: cr.channel === "transferencia" ? `SPEI-${cr.key}` : cr.key, party: clientName(cr.id), entity: "Crédito", key: cr.key, inCents: 0, outCents: cr.principalCents, status: "Aplicado", href: `/creditos/${cr.id}` });
   }
   for (const m of s.investmentMovements) {

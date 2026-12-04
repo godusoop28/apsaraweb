@@ -11,7 +11,7 @@ import { Drawer, useToast } from "@/components/overlay";
 import { Button, Card, ChannelBadge, KpiCard, LinkButton, PageHeader, StatusBadge, Tabs, TextArea, TextField, SelectField } from "@/components/ui";
 import { CUTOFF, fdate, integer, money, rateLabel } from "@/lib/format";
 import { investmentObligations, investmentRates, monthRange, nextMonthRange } from "@/lib/finance";
-import { INVESTMENT_TYPES, reportInvestments } from "@/features/reports/builders";
+import { INVESTMENT_TYPES, reportFilterFields, reportInvestments } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 import { matchContext, summarizeInvestment, type InvestmentSummary } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
@@ -220,6 +220,9 @@ export default function InversionesPage() {
         types={INVESTMENT_TYPES}
         range
         defaultRange={period ? { from: period.from, to: period.to } : undefined}
+        statuses={[{ value: "todos", label: "Todos" }, { value: "Vigente", label: "Vigente" }, { value: "Vencida", label: "Vencida" }, { value: "Liquidada", label: "Liquidada" }]}
+        fields={reportFilterFields(state, ["company", "investor", "frequency", "channel"], consolidated)}
+        detail
         build={(o, meta) => reportInvestments(state, o, meta)}
       />
 

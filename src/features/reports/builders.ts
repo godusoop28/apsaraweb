@@ -20,11 +20,76 @@ import {
 import { investmentSchedule, isVoid, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
 import type { DemoState } from "@/lib/types";
 import type { ReportDoc, ReportSection } from "./engine";
-import type { ReportMeta, ReportOptions } from "./report-modal";
+import type { ReportField, ReportMeta, ReportOptions } from "./report-modal";
+import { MODE_LABEL } from "@/lib/schedule";
 
 const rangeLabel = (from?: string, to?: string) => (from || to ? `${from ? fdateShort(from) : "inicio"} al ${to ? fdateShort(to) : "corte"}` : undefined);
 const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
 const base = (m: ReportMeta, title: string, extra: Partial<ReportDoc>): ReportDoc => ({ title, companyName: m.companyName, logoUrl: m.logoUrl, user: m.user, cutoff: m.cutoff, filters: [], sections: [], fileName: `${title} ${m.cutoff}`, ...extra });
+
+/* ---------------- Filtros comunes (cliente, inversionista, tipo, empresa…) ---------------- */
+const ALL = "todos";
+const pick = (x: Record<string, string> | undefined, k: string) => (x?.[k] && x[k] !== ALL ? x[k] : "");
+const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, "es");
+const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+
+export type ReportFilterKind = "client" | "investor" | "creditType" | "mode" | "channel" | "frequency" | "company" | "person";
+
+/** Construye los filtros adicionales de un reporte con los registros visibles (empresa activa o consolidado). */
+export function reportFilterFields(s: DemoState, kinds: ReportFilterKind[], consolidated = false): ReportField[] {
+  const out: ReportField[] = [];
+  const all = (label: string) => ({ value: ALL, label });
+  for (const k of kinds) {
+    if (k === "company" && consolidated) out.push({ key: "company", label: "Empresa", options: [all("Ambas"), { value: "apsara", label: "APSARA" }, { value: "ashir", label: "ASHIR" }] });
+    if (k === "client") out.push({ key: "client", label: "Cliente", options: [all("Todos los clientes"), ...s.clients.filter((c) => s.credits.some((cr) => cr.clientId === c.id)).map((c) => ({ value: c.id, label: `${c.name} · ${c.key}` })).sort(byName)] });
+    if (k === "investor") out.push({ key: "investor", label: "Inversionista", options: [all("Todos los inversionistas"), ...s.investors.filter((v) => s.investments.some((i) => i.investorId === v.id)).map((v) => ({ value: v.id, label: `${v.name} · ${v.key}` })).sort(byName)] });
+    if (k === "person")
+      out.push({
+        key: "person",
+        label: "Cliente o inversionista",
+        options: [all("Todos"), ...s.clients.filter((c) => s.credits.some((cr) => cr.clientId === c.id)).map((c) => ({ value: `c:${c.id}`, label: `${c.name} · cliente` })), ...s.investors.filter((v) => s.investments.some((i) => i.investorId === v.id)).map((v) => ({ value: `i:${v.id}`, label: `${v.name} · inversionista` }))].sort((a, b) => (a.value === ALL ? -1 : b.value === ALL ? 1 : byName(a, b))),
+      });
+    if (k === "creditType") out.push({ key: "creditType", label: "Tipo de crédito", options: [all("Todos"), ...uniq(s.credits.map((c) => c.creditType)).map((v) => ({ value: v, label: v }))] });
+    if (k === "mode") out.push({ key: "mode", label: "Modalidad", options: [all("Todas"), ...Object.entries(MODE_LABEL).map(([value, label]) => ({ value, label }))] });
+    if (k === "channel") out.push({ key: "channel", label: "Forma de pago", options: [all("Todas"), { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }] });
+    if (k === "frequency") out.push({ key: "frequency", label: "Periodicidad", options: [all("Todas"), ...uniq(s.investments.map((i) => i.frequency)).map((v) => ({ value: v, label: v }))] });
+  }
+  return out;
+}
+
+/** Créditos que cumplen los filtros comunes (cliente, tipo, modalidad, forma de pago, empresa). */
+function creditPasses(s: DemoState, x: Record<string, string> | undefined) {
+  const client = pick(x, "client"), type = pick(x, "creditType"), mode = pick(x, "mode"), channel = pick(x, "channel"), company = pick(x, "company");
+  const person = pick(x, "person");
+  return (c: DemoState["credits"][number]) =>
+    (!client || c.clientId === client) && (!type || c.creditType === type) && (!mode || c.mode === mode) && (!channel || c.channel === channel) && (!company || c.companyId === company) && (!person || person === `c:${c.clientId}`);
+}
+function investmentPasses(x: Record<string, string> | undefined) {
+  const inv = pick(x, "investor"), freq = pick(x, "frequency"), channel = pick(x, "channel"), company = pick(x, "company"), person = pick(x, "person");
+  return (i: DemoState["investments"][number]) => (!inv || i.investorId === inv) && (!freq || i.frequency === freq) && (!channel || i.channel === channel) && (!company || i.companyId === company) && (!person || person === `i:${i.investorId}`);
+}
+/** Filtra eventos de agenda por los filtros comunes de créditos e inversiones. */
+function agendaPasses(s: DemoState, x: Record<string, string> | undefined) {
+  const cr = new Set(s.credits.filter(creditPasses(s, x)).map((c) => c.id));
+  const iv = new Set(s.investments.filter(investmentPasses(x)).map((i) => i.id));
+  const onlyInv = !!(pick(x, "investor") || pick(x, "frequency") || pick(x, "person").startsWith("i:"));
+  const onlyCr = !!(pick(x, "client") || pick(x, "creditType") || pick(x, "mode") || pick(x, "person").startsWith("c:"));
+  return (e: AgendaEvent) => (e.type.startsWith("inversion") ? !onlyCr && iv.has(e.sourceId) : !onlyInv && cr.has(e.sourceId));
+}
+/** Leyendas de filtros para el encabezado del reporte. */
+function filterLegend(s: DemoState, x: Record<string, string> | undefined): [string, string][] {
+  const out: [string, string][] = [];
+  const c = pick(x, "client"), i = pick(x, "investor"), p = pick(x, "person");
+  if (pick(x, "company")) out.push(["Empresa", pick(x, "company").toUpperCase()]);
+  if (c) out.push(["Cliente", s.clients.find((v) => v.id === c)?.name ?? c]);
+  if (i) out.push(["Inversionista", s.investors.find((v) => v.id === i)?.name ?? i]);
+  if (p) out.push([p.startsWith("c:") ? "Cliente" : "Inversionista", (p.startsWith("c:") ? s.clients.find((v) => v.id === p.slice(2))?.name : s.investors.find((v) => v.id === p.slice(2))?.name) ?? p]);
+  if (pick(x, "creditType")) out.push(["Tipo de crédito", pick(x, "creditType")]);
+  if (pick(x, "mode")) out.push(["Modalidad", MODE_LABEL[pick(x, "mode") as keyof typeof MODE_LABEL] ?? pick(x, "mode")]);
+  if (pick(x, "channel")) out.push(["Forma de pago", pick(x, "channel")]);
+  if (pick(x, "frequency")) out.push(["Periodicidad", pick(x, "frequency")]);
+  return out;
+}
 
 /* ---------------- A. Estado de cuenta individual ---------------- */
 export function reportStatement(s: DemoState, creditId: string, o: { from?: string; to?: string; type?: StatementFilter }, m: ReportMeta): ReportDoc {
@@ -69,21 +134,23 @@ export function reportStatement(s: DemoState, creditId: string, o: { from?: stri
         note: "Saldos calculados en orden cronológico ascendente (fecha efectiva; en la misma fecha: otorgamiento, cargos, pagos y reversas). Los intereses se cargan al vencer; los futuros no forman parte del adeudo.",
       },
     ],
-    notes: ["El moratorio estimado con la regla de Access no se incluye en el adeudo hasta validarse contra registros históricos.", ...(debt.lateEstimated ? [`Moratorio estimado (pendiente de validar): ${money(debt.lateEstimated)}.`] : [])],
+    notes: [...(cr.scheduleReview?.status === "Pendiente de validar" ? ["Calendario generado por el sistema y PENDIENTE DE VALIDAR: los importes programados son una simulación y pueden diferir de las reglas de Access."] : []), "El moratorio estimado con la regla de Access no se incluye en el adeudo hasta validarse contra registros históricos.", ...(debt.lateEstimated ? [`Moratorio estimado (pendiente de validar): ${money(debt.lateEstimated)}.`] : [])],
     fileName: `Estado de cuenta ${cr.key} ${CUTOFF}`,
   });
 }
 
 /* ---------------- B. Resumen financiero consolidado del cliente ---------------- */
-export function reportClientSummary(s: DemoState, clientId: string, onlyActive: boolean, m: ReportMeta): ReportDoc {
+export function reportClientSummary(s: DemoState, clientId: string, onlyActive: boolean, m: ReportMeta, extra?: Record<string, string>): ReportDoc {
   const cl = s.clients.find((c) => c.id === clientId)!;
   const fin = clientFinancials(s, clientId);
-  const list = fin.rows.filter((r) => !onlyActive || (!r.summary.credit.closedStatus && r.summary.status !== "Liquidado"));
+  const passes = creditPasses(s, { ...extra, client: "" });
+  const only = pick(extra, "credit");
+  const list = fin.rows.filter((r) => (!onlyActive || (!r.summary.credit.closedStatus && r.summary.status !== "Liquidado")) && passes(r.summary.credit) && (!only || r.summary.credit.id === only));
   const t = list.reduce((a, r) => ({ cap: a.cap + r.debt.capital, int: a.int + r.debt.interest, late: a.late + r.debt.late, exp: a.exp + r.debt.expenses, vat: a.vat + r.debt.vat, tot: a.tot + r.debt.total }), { cap: 0, int: 0, late: 0, exp: 0, vat: 0, tot: 0 });
   return base(m, "Resumen financiero del cliente", {
     subtitle: `${cl.name} · ${cl.key}`,
     orientation: "landscape",
-    filters: [["Créditos", onlyActive ? "Sólo vigentes" : "Todos"]],
+    filters: [["Créditos", only ? (list[0]?.summary.credit.key ?? only) : onlyActive ? "Sólo vigentes" : "Todos"], ...filterLegend(s, { ...extra, client: "" })],
     kpis: [
       { label: "Capital pendiente", value: money(t.cap) },
       { label: "Intereses pendientes", value: money(t.int) },
@@ -121,7 +188,7 @@ export function reportClientSummary(s: DemoState, clientId: string, onlyActive: 
           { key: "seguro", label: "Vence seguro", type: "date" },
           { key: "gps", label: "Vence GPS", type: "date" },
         ],
-        rows: fin.guarantees.map((g) => ({ clave: g.key, tipo: g.type, desc: g.description, valor: g.valueCents, seguro: g.insurance?.expiresAt ?? "Pendiente de captura", gps: g.gps?.expiresAt ?? "Pendiente de captura" })),
+        rows: fin.guarantees.filter((g) => list.some((r) => r.summary.credit.id === g.creditId)).map((g) => ({ clave: g.key, tipo: g.type, desc: g.description, valor: g.valueCents, seguro: g.insurance?.expiresAt ?? "Pendiente de captura", gps: g.gps?.expiresAt ?? "Pendiente de captura" })),
       },
     ],
     fileName: `Resumen financiero ${cl.key} ${CUTOFF}`,
@@ -138,13 +205,19 @@ export const CARTERA_TYPES = [
   { value: "saldos", label: "Saldos por crédito" },
   { value: "intereses", label: "Intereses pendientes" },
   { value: "gastos", label: "Gastos pendientes" },
+  { value: "resumen-cliente", label: "Resumen financiero de un cliente" },
 ];
 
 export function reportCartera(s: DemoState, o: ReportOptions, m: ReportMeta): ReportDoc {
   if (o.type === "gastos") return reportExpenses(s, o, m);
+  if (o.type === "resumen-cliente") {
+    const c = pick(o.extra, "client");
+    return c ? reportClientSummary(s, c, false, m, o.extra) : base(m, "Resumen financiero del cliente", { notes: ["Selecciona un cliente en el filtro «Cliente» para generar su resumen con todos sus créditos."] });
+  }
   if (o.type === "proximos") return reportMaturities(s, { ...o, from: o.from || CUTOFF, to: o.to || addMonths(CUTOFF, 1) }, m);
+  const passes = creditPasses(s, o.extra);
   const clients = new Map(s.clients.map((c) => [c.id, c]));
-  let list = s.credits.map((c) => {
+  let list = s.credits.filter(passes).map((c) => {
     const sm = summarizeCredit(c, s.installments);
     return { sm, d: creditDebt(sm), client: clients.get(c.clientId)?.name ?? "—" };
   });
@@ -154,7 +227,6 @@ export function reportCartera(s: DemoState, o: ReportOptions, m: ReportMeta): Re
   if (o.type === "vencida") list = list.filter((x) => x.sm.overdue > 0 && !x.sm.credit.closedStatus);
   if (o.type === "intereses") list = list.filter((x) => x.d.interest > 0 || x.d.interestFuture > 0);
   if (o.status && o.status !== "todos") list = list.filter((x) => (x.sm.credit.closedStatus ?? x.sm.status) === o.status);
-  if (o.extra.channel && o.extra.channel !== "todos") list = list.filter((x) => x.sm.credit.channel === o.extra.channel);
   list.sort((a, b) => (o.type === "cliente" ? a.client.localeCompare(b.client, "es") : 0) || a.sm.credit.key.localeCompare(b.sm.credit.key, "es", { numeric: true }));
   const title = CARTERA_TYPES.find((t) => t.value === o.type)?.label ?? "Cartera";
   const detailed = o.detail === "detallado";
@@ -215,7 +287,7 @@ export function reportCartera(s: DemoState, o: ReportOptions, m: ReportMeta): Re
   return base(m, title, {
     period: rangeLabel(o.from, o.to) ? `Otorgados del ${rangeLabel(o.from, o.to)}` : undefined,
     orientation: "landscape",
-    filters: [["Estatus", o.status === "todos" ? "Todos" : o.status], ["Forma de pago", o.extra.channel && o.extra.channel !== "todos" ? o.extra.channel : "Todas"], ["Detalle", detailed ? "Detallado" : "Resumen"]],
+    filters: [["Estatus", o.status === "todos" ? "Todos" : o.status], ...filterLegend(s, o.extra), ["Detalle", detailed ? "Detallado" : "Resumen"]],
     kpis: [
       { label: "Créditos", value: list.length.toLocaleString("es-MX") },
       { label: "Saldo de capital", value: money(sum(list, (x) => x.d.capital)) },
@@ -248,21 +320,21 @@ function agendaSection(ev: AgendaEvent[], title?: string): ReportSection {
   };
 }
 
-export function reportMaturities(s: DemoState, o: Pick<ReportOptions, "from" | "to" | "status">, m: ReportMeta): ReportDoc {
+export function reportMaturities(s: DemoState, o: Pick<ReportOptions, "from" | "to" | "status"> & { extra?: Record<string, string> }, m: ReportMeta): ReportDoc {
   const from = o.from || CUTOFF;
   const to = o.to || addMonths(CUTOFF, 1);
-  let ev = agendaEvents(s, from, to).filter((e) => e.direction === "entrada");
+  let ev = agendaEvents(s, from, to).filter((e) => e.direction === "entrada").filter(agendaPasses(s, o.extra));
   if (o.status && o.status !== "todos") ev = ev.filter((e) => e.status === o.status);
-  return base(m, "Vencimientos de créditos", { period: rangeLabel(from, to), orientation: "landscape", filters: [["Estado", o.status && o.status !== "todos" ? o.status : "Todos"]], kpis: [{ label: "Partidas", value: String(ev.length) }, { label: "Por cobrar", value: money(sum(ev.filter((e) => e.status !== "Liquidado"), (e) => e.amount)) }, { label: "Vencidas", value: String(ev.filter((e) => e.status === "Vencido").length) }], sections: [agendaSection(ev)] });
+  return base(m, "Vencimientos de créditos", { period: rangeLabel(from, to), orientation: "landscape", filters: [["Estado", o.status && o.status !== "todos" ? o.status : "Todos"], ...filterLegend(s, o.extra)], kpis: [{ label: "Partidas", value: String(ev.length) }, { label: "Por cobrar", value: money(sum(ev.filter((e) => e.status !== "Liquidado"), (e) => e.amount)) }, { label: "Vencidas", value: String(ev.filter((e) => e.status === "Vencido").length) }], sections: [agendaSection(ev)] });
 }
 
-export function reportAgenda(s: DemoState, o: { from: string; to: string; filter: (e: AgendaEvent) => boolean; filterLabel: string }, m: ReportMeta): ReportDoc {
-  const ev = agendaEvents(s, o.from, o.to).filter(o.filter);
+export function reportAgenda(s: DemoState, o: { from: string; to: string; filter: (e: AgendaEvent) => boolean; filterLabel: string; extra?: Record<string, string> }, m: ReportMeta): ReportDoc {
+  const ev = agendaEvents(s, o.from, o.to).filter(o.filter).filter(agendaPasses(s, o.extra));
   const pend = ev.filter((e) => e.status !== "Liquidado");
   return base(m, "Agenda de vencimientos", {
     period: rangeLabel(o.from, o.to),
     orientation: "landscape",
-    filters: [["Filtro", o.filterLabel]],
+    filters: [["Filtro", o.filterLabel], ...filterLegend(s, o.extra)],
     kpis: [
       { label: "Entradas esperadas", value: money(sum(pend.filter((e) => e.direction === "entrada"), (e) => e.amount)) },
       { label: "Salidas esperadas", value: money(sum(pend.filter((e) => e.direction === "salida"), (e) => e.amount)) },
@@ -278,7 +350,8 @@ export function reportAgenda(s: DemoState, o: { from: string; to: string; filter
 export function reportGuarantees(s: DemoState, o: ReportOptions, m: ReportMeta, days: number[]): ReportDoc {
   const credits = new Map(s.credits.map((c) => [c.id, c]));
   const clients = new Map(s.clients.map((c) => [c.id, c]));
-  let list = s.guarantees;
+  const cp = new Set(s.credits.filter(creditPasses(s, o.extra)).map((c) => c.id));
+  let list = s.guarantees.filter((g) => cp.has(g.creditId));
   if (o.extra.tipo && o.extra.tipo !== "todos") list = list.filter((g) => g.type === o.extra.tipo);
   if (o.status && o.status !== "todos") list = list.filter((g) => coverageStatus(g.insurance?.expiresAt, days) === o.status || coverageStatus(g.gps?.expiresAt, days) === o.status);
   const rows = list.map((g) => {
@@ -288,7 +361,7 @@ export function reportGuarantees(s: DemoState, o: ReportOptions, m: ReportMeta, 
   const c = (k: "eseg" | "egps", v: string) => rows.filter((r) => r[k] === v).length;
   return base(m, "Reporte de garantías", {
     orientation: "landscape",
-    filters: [["Tipo", o.extra.tipo && o.extra.tipo !== "todos" ? o.extra.tipo : "Todos"], ["Vigencia", o.status === "todos" ? "Todas" : o.status]],
+    filters: [["Tipo", o.extra.tipo && o.extra.tipo !== "todos" ? o.extra.tipo : "Todos"], ["Vigencia", o.status === "todos" ? "Todas" : o.status], ...filterLegend(s, o.extra)],
     kpis: [
       { label: "Garantías", value: String(rows.length) },
       { label: "Pólizas vigentes", value: String(c("eseg", "Vigente")) },
@@ -322,7 +395,8 @@ export function reportGuarantees(s: DemoState, o: ReportOptions, m: ReportMeta, 
 
 /* ---------------- F. Gastos y gestiones ---------------- */
 export function reportExpenses(s: DemoState, o: Pick<ReportOptions, "from" | "to" | "status" | "extra">, m: ReportMeta, filter?: { clientId?: string; creditId?: string }): ReportDoc {
-  let rows = listExpenses(s, filter);
+  const cp = new Set(s.credits.filter(creditPasses(s, o.extra)).map((c) => c.id));
+  let rows = listExpenses(s, filter).filter((r) => cp.has(r.credit.id));
   if (o.from) rows = rows.filter((r) => r.date >= o.from);
   if (o.to) rows = rows.filter((r) => r.date <= o.to);
   if (o.status && o.status !== "todos") rows = rows.filter((r) => r.status === o.status);
@@ -330,7 +404,7 @@ export function reportExpenses(s: DemoState, o: Pick<ReportOptions, "from" | "to
   return base(m, "Gastos y gestiones", {
     period: rangeLabel(o.from, o.to),
     orientation: "landscape",
-    filters: [["Estatus", o.status && o.status !== "todos" ? o.status : "Todos"]],
+    filters: [["Estatus", o.status && o.status !== "todos" ? o.status : "Todos"], ...filterLegend(s, o.extra)],
     kpis: [
       { label: "Total registrado", value: money(t.registered) },
       { label: "Recuperado", value: money(t.recovered) },
@@ -368,6 +442,7 @@ export const INVESTMENT_TYPES = [
   { value: "rendimientos", label: "Rendimientos por pagar" },
   { value: "mensual", label: "Reporte mensual de obligaciones" },
   { value: "inversionista", label: "Por inversionista" },
+  { value: "estado-cuenta", label: "Estado de cuenta de un inversionista" },
 ];
 
 export function reportInvestments(s: DemoState, o: ReportOptions, m: ReportMeta): ReportDoc {
@@ -375,14 +450,20 @@ export function reportInvestments(s: DemoState, o: ReportOptions, m: ReportMeta)
   const from = o.from || CUTOFF;
   const to = o.to || addMonths(CUTOFF, 1);
   const title = INVESTMENT_TYPES.find((t) => t.value === o.type)?.label ?? "Inversiones";
+  if (o.type === "estado-cuenta") {
+    const v = pick(o.extra, "investor");
+    return v ? reportInvestorStatement(s, v, m, o) : base(m, "Estado de cuenta del inversionista", { notes: ["Selecciona un inversionista en el filtro «Inversionista» para generar su estado de cuenta con todas sus inversiones."] });
+  }
+  const ip = new Set(s.investments.filter(investmentPasses(o.extra)).map((i) => i.id));
+  const legend = filterLegend(s, o.extra);
   if (o.type === "capital" || o.type === "rendimientos") {
-    const ev = agendaEvents({ ...s, installments: [] }, from, to).filter((e) => e.type === (o.type === "capital" ? "inversion-capital" : "inversion-rendimiento") && e.status !== "Liquidado");
-    return base(m, title, { period: rangeLabel(from, to), orientation: "landscape", kpis: [{ label: "Obligaciones", value: String(ev.length) }, { label: "Importe", value: money(sum(ev, (e) => e.amount)) }], sections: [agendaSection(ev)] });
+    const ev = agendaEvents({ ...s, installments: [] }, from, to).filter((e) => ip.has(e.sourceId) && e.type === (o.type === "capital" ? "inversion-capital" : "inversion-rendimiento") && e.status !== "Liquidado");
+    return base(m, title, { period: rangeLabel(from, to), orientation: "landscape", filters: legend, kpis: [{ label: "Obligaciones", value: String(ev.length) }, { label: "Importe", value: money(sum(ev, (e) => e.amount)) }], sections: [agendaSection(ev)] });
   }
   if (o.type === "mensual") {
     const months: string[] = [];
     for (let d = from.slice(0, 7) + "-01"; d <= to; d = addMonths(d, 1)) months.push(d.slice(0, 7));
-    const ev = agendaEvents({ ...s, installments: [] }, `${months[0]}-01`, to).filter((e) => e.status !== "Liquidado");
+    const ev = agendaEvents({ ...s, installments: [] }, `${months[0]}-01`, to).filter((e) => ip.has(e.sourceId) && e.status !== "Liquidado");
     const rows = months.map((mo) => {
       const xs = ev.filter((e) => e.date.startsWith(mo));
       const cap = sum(xs.filter((e) => e.type === "inversion-capital"), (e) => e.amount);
@@ -391,6 +472,7 @@ export function reportInvestments(s: DemoState, o: ReportOptions, m: ReportMeta)
     });
     return base(m, "Capital y rendimientos por vencer (mensual)", {
       period: rangeLabel(from, to),
+      filters: legend,
       kpis: [{ label: "Capital por vencer", value: money(sum(rows, (r) => r.capital)) }, { label: "Rendimientos por pagar", value: money(sum(rows, (r) => r.rendimientos)) }, { label: "Total de obligaciones", value: money(sum(rows, (r) => r.total)) }],
       sections: [
         { title: "Resumen mensual", columns: [{ key: "mes", label: "Mes", width: 1.5 }, { key: "inv", label: "Inversiones", type: "number" }, { key: "capital", label: "Capital por vencer", type: "money" }, { key: "rendimientos", label: "Rendimientos por pagar", type: "money" }, { key: "total", label: "Total", type: "money" }], rows, totals: { mes: "Total", capital: sum(rows, (r) => r.capital), rendimientos: sum(rows, (r) => r.rendimientos), total: sum(rows, (r) => r.total) } },
@@ -399,10 +481,9 @@ export function reportInvestments(s: DemoState, o: ReportOptions, m: ReportMeta)
       notes: ["El capital y los rendimientos se calculan por separado: el vencimiento de capital no incluye rendimientos y viceversa."],
     });
   }
-  let list = s.investments.map((i) => ({ i, sm: summarizeInvestment(i, s.investmentMovements), inv: investors.get(i.investorId) }));
+  let list = s.investments.filter((i) => ip.has(i.id)).map((i) => ({ i, sm: summarizeInvestment(i, s.investmentMovements), inv: investors.get(i.investorId) }));
   if (o.type === "vigentes") list = list.filter((x) => x.sm.status === "Vigente");
   if (o.status && o.status !== "todos") list = list.filter((x) => x.sm.status === o.status);
-  if (o.extra.investor && o.extra.investor !== "todos") list = list.filter((x) => x.i.investorId === o.extra.investor);
   if (o.from) list = list.filter((x) => x.i.startDate >= o.from || x.i.dueDate >= o.from);
   if (o.to) list = list.filter((x) => x.i.startDate <= o.to);
   list.sort((a, b) => (o.type === "inversionista" ? (a.inv?.name ?? "").localeCompare(b.inv?.name ?? "", "es") : 0) || a.i.key.localeCompare(b.i.key, "es", { numeric: true }));
@@ -410,7 +491,7 @@ export function reportInvestments(s: DemoState, o: ReportOptions, m: ReportMeta)
   return base(m, title, {
     period: rangeLabel(o.from, o.to),
     orientation: "landscape",
-    filters: [["Estatus", o.status === "todos" ? "Todos" : o.status], ["Inversionista", o.extra.investor && o.extra.investor !== "todos" ? investors.get(o.extra.investor)?.name ?? "" : "Todos"]],
+    filters: [["Estatus", o.status === "todos" ? "Todos" : o.status], ...legend],
     kpis: [{ label: "Inversiones", value: String(rows.length) }, { label: "Capital vigente", value: money(sum(rows, (r) => r.capital)) }, { label: "Rendimientos pagados", value: money(sum(rows, (r) => r.pagado)) }, { label: "Rendimientos pendientes", value: money(sum(rows, (r) => r.pendiente)) }],
     sections: [
       {
@@ -437,15 +518,23 @@ export function reportInvestments(s: DemoState, o: ReportOptions, m: ReportMeta)
 }
 
 /* ---------------- I. Estado de cuenta del inversionista ---------------- */
-export function reportInvestorStatement(s: DemoState, investorId: string, m: ReportMeta): ReportDoc {
+export function reportInvestorStatement(s: DemoState, investorId: string, m: ReportMeta, o?: Partial<ReportOptions>): ReportDoc {
   const iv = s.investors.find((v) => v.id === investorId)!;
-  const invs = s.investments.filter((i) => i.investorId === investorId);
-  const sums = invs.map((i) => ({ i, sm: summarizeInvestment(i, s.investmentMovements) }));
-  const movs = s.investmentMovements.filter((mv) => invs.some((i) => i.id === mv.investmentId)).sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.folio.localeCompare(b.folio));
+  const only = pick(o?.extra, "investment");
+  const st = o?.status && o.status !== ALL ? o.status : "";
+  const from = o?.from ?? "", to = o?.to ?? "";
+  const sums = s.investments
+    .filter((i) => i.investorId === investorId && (!only || i.id === only) && investmentPasses(o?.extra)(i))
+    .map((i) => ({ i, sm: summarizeInvestment(i, s.investmentMovements) }))
+    .filter((x) => !st || x.sm.status === st);
+  const invs = sums.map((x) => x.i);
+  const movs = s.investmentMovements.filter((mv) => invs.some((i) => i.id === mv.investmentId) && (!from || mv.paidAt >= from) && (!to || mv.paidAt <= to)).sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.folio.localeCompare(b.folio));
   const pend = invs.flatMap((i) => investmentSchedule(i, s.investmentMovements).filter((r) => !r.paid && r.date >= CUTOFF).slice(0, 3).map((r) => ({ clave: i.key, fecha: r.date, concepto: `Rendimiento ${r.n}`, importe: r.amount })));
   return base(m, "Estado de cuenta del inversionista", {
     subtitle: `${iv.name} · ${iv.key}`,
+    period: rangeLabel(from, to) ? `Movimientos del ${rangeLabel(from, to)}` : undefined,
     orientation: "landscape",
+    filters: [["Inversiones", only ? (invs[0]?.key ?? only) : "Todas"], ["Estatus", st || "Todos"], ...filterLegend(s, { ...o?.extra, investor: "" })],
     kpis: [{ label: "Capital vigente", value: money(sum(sums, (x) => x.sm.capital)) }, { label: "Rendimientos pagados", value: money(sum(sums, (x) => x.sm.yieldsPaid)) }, { label: "Rendimientos pendientes", value: money(sum(sums, (x) => x.sm.yieldsPending)) }, { label: "Inversiones", value: String(invs.length) }],
     sections: [
       {

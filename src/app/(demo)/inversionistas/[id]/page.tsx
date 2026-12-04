@@ -14,7 +14,7 @@ import type { InvestmentMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 import { useState } from "react";
 import { investmentRates } from "@/lib/finance";
-import { reportInvestorStatement } from "@/features/reports/builders";
+import { reportFilterFields, reportInvestorStatement } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 
 type Tab = "generales" | "domicilio" | "laboral" | "beneficiarios" | "documentacion" | "inversiones" | "movimientos" | "observaciones";
@@ -79,7 +79,19 @@ export default function InvestorDetailPage() {
           </div>
         </div>
       </Card>
-      <ReportModal open={report} onOpenChange={setReport} title="Estado de cuenta del inversionista" description={`${iv.key} · ${iv.name}`} build={(_o, meta) => reportInvestorStatement(state, iv.id, meta)} />
+      <ReportModal
+        open={report}
+        onOpenChange={setReport}
+        title="Estado de cuenta del inversionista"
+        description={`${iv.key} · ${iv.name} · el rango filtra los movimientos`}
+        range
+        statuses={[{ value: "todos", label: "Todos" }, { value: "Vigente", label: "Vigente" }, { value: "Vencida", label: "Vencida" }, { value: "Liquidada", label: "Liquidada" }]}
+        fields={[
+          { key: "investment", label: "Inversión", options: [{ value: "todos", label: "Todas sus inversiones" }, ...state.investments.filter((i) => i.investorId === iv.id).map((i) => ({ value: i.id, label: `${i.key} · ${money(i.principalCents)}` }))] },
+          ...reportFilterFields(state, ["frequency", "channel"]),
+        ]}
+        build={(o, meta) => reportInvestorStatement(state, iv.id, meta, o)}
+      />
 
       <Tabs
         value={tab}

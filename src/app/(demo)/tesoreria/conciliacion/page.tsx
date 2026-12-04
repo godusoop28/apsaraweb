@@ -224,6 +224,7 @@ function ReviewDrawer({ line, onClose, taken }: { line: BankLine | null; onClose
   const toast = useToast();
   const [pick, setPick] = useState<string>("");
   const [note, setNote] = useState("");
+  const [unmatchReason, setUnmatchReason] = useState("");
   const [classify, setClassify] = useState<{ status: "Pendiente" | "No identificado" | "Requiere revisión"; classification: string; notes: string } | null>(null);
   const live = line ? state.bankLines.find((l) => l.id === line.id) ?? line : null;
   const sug = useMemo(() => (live && !live.match ? matchCandidates(state, live, taken) : null), [state, live, taken]);
@@ -289,15 +290,20 @@ function ReviewDrawer({ line, onClose, taken }: { line: BankLine | null; onClose
             {live.status === "Diferencia detectada" && <Notice tone="bad">Diferencia de {money(amount - live.match.amountCents)} entre el banco y el sistema.</Notice>}
             {live.notes && <p className="text-[12.5px] text-ink-2">Nota: {live.notes}</p>}
             {canEdit && (
-              <Button
-                icon={Unlink}
-                onClick={() => {
-                  const r = actions.unmatchLine(live.id, "Deshecho desde la revisión");
-                  if (!r.ok) toast({ tone: "bad", title: "No se deshizo", body: r.reason });
-                }}
-              >
-                Deshacer conciliación
-              </Button>
+              <div className="flex flex-wrap items-end gap-2">
+                <Input aria-label="Motivo para deshacer" placeholder="Motivo para deshacer (obligatorio)" value={unmatchReason} onChange={(e) => setUnmatchReason(e.target.value)} className="min-w-[220px] flex-1" />
+                <Button
+                  icon={Unlink}
+                  disabled={unmatchReason.trim().length < 3}
+                  onClick={() => {
+                    const r = actions.unmatchLine(live.id, unmatchReason.trim());
+                    if (!r.ok) toast({ tone: "bad", title: "No se deshizo", body: r.reason });
+                    else setUnmatchReason("");
+                  }}
+                >
+                  Deshacer conciliación
+                </Button>
+              </div>
             )}
           </>
         ) : (

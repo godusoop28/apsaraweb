@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { Ban, CheckCircle2, CircleDollarSign, Download, FileDown, Hourglass, Paperclip, Plus, ReceiptText } from "lucide-react";
+import { Ban, CheckCircle2, CircleDollarSign, Download, FileDown, HandCoins, Hourglass, Paperclip, Plus, ReceiptText, Undo2 } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { ConfirmDialog, Modal, useToast } from "@/components/overlay";
 import { Badge, Button, EmptyState, Field, Input, KpiCard, Notice, Select, TextArea } from "@/components/ui";
@@ -12,7 +12,7 @@ import { ACCEPTED_FILES, checkFile, downloadFile, uploadFile } from "@/lib/files
 import { useDemo } from "@/lib/store";
 import type { ExpenseStatus, PaymentMethod } from "@/lib/types";
 import { usePerm } from "@/lib/use-perm";
-import { reportExpenses } from "@/features/reports/builders";
+import { reportExpenses, reportFilterFields } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 
 const TONE: Record<ExpenseStatus, "ok" | "warn" | "neutral" | "bad"> = { Pendiente: "warn", "Parcialmente recuperado": "neutral", Recuperado: "ok", Cancelado: "bad" };
@@ -37,6 +37,9 @@ export function ExpensesPanel({ clientId, creditId, showClient }: { clientId?: s
   const canRegister = can("Gastos y gestiones", "registrar");
   const canCancel = can("Gastos y gestiones", "cancelar");
   const canRecover = can("Cobranza", "registrar");
+  const canCorrect = can("Tesorería", "autorizar");
+  const canRefund = can("Tesorería", "registrar");
+  const [treasury, setTreasury] = useState<{ mode: "corregir" | "reembolso"; row: ExpenseRow } | null>(null);
   const build = useCallback((o: Parameters<typeof reportExpenses>[1], meta: Parameters<typeof reportExpenses>[2]) => reportExpenses(state, o, meta, { clientId, creditId }), [state, clientId, creditId]);
 
   return (
@@ -98,6 +101,16 @@ export function ExpensesPanel({ clientId, creditId, showClient }: { clientId?: s
                     Recuperar
                   </Link>
                 )}
+                {r.row.expense?.outflow && !r.row.expense.outflow.corrected && (r.row.expense.outflow.ledgerMovementId || r.row.expense.outflow.cashMovementId) && canCorrect && (
+                  <button type="button" className="text-muted hover:text-warn" aria-label="Corregir registro de tesorería erróneo" title="Corregir registro de tesorería erróneo" onClick={() => setTreasury({ mode: "corregir", row: r })}>
+                    <Undo2 size={15} />
+                  </button>
+                )}
+                {r.row.expense?.outflow && canRefund && (
+                  <button type="button" className="text-muted hover:text-ok" aria-label="Registrar reembolso recibido" title="Registrar reembolso recibido (entrada real)" onClick={() => setTreasury({ mode: "reembolso", row: r })}>
+                    <HandCoins size={15} />
+                  </button>
+                )}
                 {r.status === "Pendiente" && canCancel && (
                   <button type="button" className="text-muted hover:text-bad" aria-label="Cancelar gasto" title="Cancelar" onClick={() => { setReason(""); setCancel(r); }}>
                     <Ban size={15} />
@@ -128,12 +141,98 @@ export function ExpensesPanel({ clientId, creditId, showClient }: { clientId?: s
         }}
       >
         <p>
-          El gasto <b>{cancel?.folio}</b> por <b>{cancel ? money(cancel.original) : ""}</b> se marcará como cancelado (no se borra). Si tuvo una salida de caja o banco, se registrará la compensación.
+          El gasto <b>{cancel?.folio}</b> por <b>{cancel ? money(cancel.original) : ""}</b> dejará de cobrarse al cliente (el registro se conserva).
+        </p>
+        <p className="mt-2 text-[12.5px] text-muted">
+          La salida de caja o banco <b>no se revierte</b>: el dinero sí salió. Si la salida se registró por error, usa «Corregir registro de tesorería»; si un tercero devolvió el dinero, usa «Registrar reembolso».
         </p>
         <TextArea label="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} className="mt-3" />
       </ConfirmDialog>
-      <ReportModal open={report} onOpenChange={setReport} title="Reporte de gastos y gestiones" range statuses={STATUSES.map((s) => ({ value: s, label: s === "todos" ? "Todos" : s }))} build={build} />
+      {treasury && <TreasuryDialog mode={treasury.mode} row={treasury.row} onClose={() => setTreasury(null)} />}
+      <ReportModal open={report} onOpenChange={setReport} title="Reporte de gastos y gestiones" range statuses={STATUSES.map((s) => ({ value: s, label: s === "todos" ? "Todos" : s }))} fields={creditId ? undefined : reportFilterFields(state, clientId ? ["creditType"] : ["client", "creditType"])} build={build} />
     </div>
+  );
+}
+
+/** Corrección de un registro de tesorería erróneo o registro de un reembolso real (operaciones distintas a cancelar el cobro). */
+function TreasuryDialog({ mode, row, onClose }: { mode: "corregir" | "reembolso"; row: ExpenseRow; onClose: () => void }) {
+  const { state, actions } = useDemo();
+  const toast = useToast();
+  const o = row.row.expense?.outflow;
+  const refunded = (row.row.expense?.refunds ?? []).reduce((x, f) => x + f.amountCents, 0);
+  const [reason, setReason] = useState("");
+  const [f, setF] = useState({ date: CUTOFF, amount: "", method: (o?.method ?? "transferencia") as PaymentMethod, accountId: o?.accountId ?? "", reference: "", notes: "" });
+  const accounts = state.accounts.filter((a) => a.companyId === row.row.companyId);
+  const save = () => {
+    const r =
+      mode === "corregir"
+        ? actions.correctExpenseOutflow(row.row.id, reason.trim())
+        : actions.registerExpenseRefund(row.row.id, { date: f.date, amountCents: parseMoney(f.amount), method: f.method, accountId: f.method === "transferencia" ? f.accountId : undefined, reference: f.reference.trim(), notes: f.notes.trim() });
+    if (r.ok) {
+      toast({ title: mode === "corregir" ? "Registro de tesorería corregido" : "Reembolso registrado", body: row.folio });
+      onClose();
+    } else toast({ tone: "bad", title: "No se pudo guardar", body: r.reason });
+  };
+  return (
+    <Modal
+      open
+      onOpenChange={(v) => !v && onClose()}
+      title={mode === "corregir" ? "Corregir registro de tesorería erróneo" : "Registrar reembolso recibido"}
+      description={`${row.folio} · ${row.concept} · ${money(row.original)}`}
+      footer={
+        <>
+          <Button onClick={onClose}>Cerrar</Button>
+          <Button variant="primary" onClick={save} disabled={mode === "corregir" ? reason.trim().length < 3 : !parseMoney(f.amount)}>
+            Guardar
+          </Button>
+        </>
+      }
+    >
+      {mode === "corregir" ? (
+        <>
+          <Notice tone="warn">
+            Úsalo sólo si la salida <b>nunca ocurrió</b> o se capturó mal. Banco: el movimiento queda «Cancelado» (no se borra). Caja: se registra un ajuste identificado como corrección. No cambia lo que el cliente debe.
+          </Notice>
+          <TextArea label="Motivo de la corrección" value={reason} onChange={(e) => setReason(e.target.value)} className="mt-3" />
+        </>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Notice tone="info" className="sm:col-span-2">
+            Entrada <b>real</b> de dinero devuelta por un tercero (p. ej. el proveedor). Reembolsado hasta hoy: {money(refunded)}. No cancela el cobro al cliente.
+          </Notice>
+          <Field label="Fecha">
+            <Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+          </Field>
+          <Field label="Importe">
+            <Input inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder="0.00" />
+          </Field>
+          <Field label="Forma de pago">
+            <Select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as PaymentMethod })}>
+              <option value="transferencia">Transferencia</option>
+              <option value="efectivo">Efectivo</option>
+            </Select>
+          </Field>
+          {f.method === "transferencia" && (
+            <Field label="Cuenta que recibe">
+              <Select value={f.accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>
+                <option value="">Selecciona…</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.alias} · {a.masked}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label="Referencia">
+            <Input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
+          </Field>
+          <Field label="Quién reembolsa / notas" className="sm:col-span-2">
+            <Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+          </Field>
+        </div>
+      )}
+    </Modal>
   );
 }
 

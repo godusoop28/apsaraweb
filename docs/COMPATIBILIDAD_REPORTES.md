@@ -12,3 +12,19 @@
 | Contratos y pagarés | Pestaña «Contratos» y plantillas | **Pendiente** | Requiere los formatos oficiales; hoy solo borradores sin validez |
 
 **Pendiente:** comparar uno a uno contra los reportes impresos de Access y contra el Excel de la contadora una vez que se entreguen.
+
+## Auditoría final (diciembre de 2026)
+
+**PDF y XLSX inspeccionados visualmente, con estas correcciones:**
+- ancho de columna según el texto más largo;
+- números alineados a la derecha, incluidos los totales;
+- filas que no se cortan entre páginas;
+- concepto de interés sin prefijo duplicado.
+
+**Filtros nuevos:** empresa, cliente, inversionista, persona, tipo de crédito, modalidad, forma de pago y frecuencia.
+
+**Reportes nuevos**
+- **Resumen por cliente:** todos los créditos de una persona.
+- **Estado de cuenta por inversionista:** todas las inversiones de una persona y sus movimientos.
+
+El encabezado del reporte indica los filtros aplicados.

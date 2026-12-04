@@ -9,7 +9,7 @@ import { Button, Card, EmptyState, KpiCard, Notice, Select, StatusBadge } from "
 import { fdateShort, money } from "@/lib/format";
 import { clientFinancials, type ClientCreditRow } from "@/lib/finance";
 import { useDemo } from "@/lib/store";
-import { reportClientSummary } from "@/features/reports/builders";
+import { reportClientSummary, reportFilterFields } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 
 const STATUSES = ["Todos", "Activo", "En mora", "Liquidado", "Cancelado", "Reestructurado"];
@@ -23,7 +23,8 @@ export function ClientFinancialHistory({ clientId }: { clientId: string }) {
   const [summary, setSummary] = useState(false);
   const rows = status === "Todos" ? fin.rows : fin.rows.filter((r) => r.status === status);
   const t = fin.total;
-  const build = useCallback((o: { type: string }, meta: Parameters<typeof reportClientSummary>[3]) => reportClientSummary(state, clientId, o.type === "vigentes", meta), [state, clientId]);
+  const build = useCallback((o: { type: string; extra: Record<string, string> }, meta: Parameters<typeof reportClientSummary>[3]) => reportClientSummary(state, clientId, o.type === "vigentes", meta, o.extra), [state, clientId]);
+  const fields = useMemo(() => [{ key: "credit", label: "Crédito", options: [{ value: "todos", label: "Todos sus créditos" }, ...fin.rows.map((r) => ({ value: r.summary.credit.id, label: `${r.summary.credit.key} · ${r.status}` }))] }, ...reportFilterFields(state, ["creditType", "mode", "channel"])], [state, fin]);
 
   return (
     <div className="space-y-3">
@@ -96,6 +97,7 @@ export function ClientFinancialHistory({ clientId }: { clientId: string }) {
           { value: "todos", label: "Todos los créditos" },
           { value: "vigentes", label: "Sólo créditos vigentes" },
         ]}
+        fields={fields}
         build={build}
       />
     </div>

@@ -16,7 +16,7 @@ import { MODE_SHORT } from "@/lib/schedule";
 import { matchContext, summarizeAll, type CreditSummary } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
-import { CARTERA_TYPES, reportCartera } from "@/features/reports/builders";
+import { CARTERA_TYPES, reportCartera, reportFilterFields } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 
 const DEFAULTS = { q: "", estatus: "", plan: "", persona: "", promotor: "", desde: "", hasta: "", vdesde: "", vhasta: "", min: "", max: "" };
@@ -204,7 +204,8 @@ export default function CreditosPage() {
         types={CARTERA_TYPES}
         range
         statuses={[{ value: "todos", label: "Todos" }, { value: "Activo", label: "Activo" }, { value: "En mora", label: "En mora" }, { value: "Liquidado", label: "Liquidado" }, { value: "Cancelado", label: "Cancelado" }]}
-        fields={[{ key: "channel", label: "Forma de pago", options: [{ value: "todos", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }] }]}
+        fields={reportFilterFields(state, ["company", "client", "creditType", "mode", "channel"], consolidated)}
+        detail
         build={(o, meta) => reportCartera(state, o, meta)}
       />
       <PageHeader

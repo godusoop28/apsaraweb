@@ -37,6 +37,7 @@ Son conteos de las tablas de Access usados como referencia para reconciliar la m
 
 ## Limitaciones de esta entrega
 
-- En este equipo no hay Python ni Postgres, así que **no se volvió a ejecutar** la migración ni `import:merge` contra la base de datos. La migración `002` se aplica sola al iniciar la API.
+- La migración `002` y `import:merge` (modo simulación) **se probaron en un Postgres local aislado** con datos sintéticos el 4 de diciembre de 2026. Resultado: sin pérdida de registros, migración idempotente y 0 registros nuevos en las tablas existentes. Detalle en [`AUDITORIA_FINAL_APSARA_ASHIR.md`](AUDITORIA_FINAL_APSARA_ASHIR.md), sección 10.
+- No se ejecutó nada contra la base de producción de Render.
 - **Pendiente:** después del despliegue hay que ejecutar el paso 3 y anexar el reporte de diferencias a este documento.
 - No se debe afirmar que la migración está validada mientras no se comparen los totales con Access.

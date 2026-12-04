@@ -58,3 +58,25 @@ Para ejecutarlas: `cd apsaraapi && npm test`. Los datos de prueba son ficticios 
 - Las reglas de prorrateo tras un abono a capital.
 - La regla de cierre de ASHIR.
 - La aplicación de un pago entre conceptos (prelación). El sistema usa la prelación capturada en cada cobro; la regla general debe confirmarse.
+
+## Auditoría final (diciembre de 2026)
+
+La auditoría final amplió la validación: probó cada partida contra todas las reglas candidatas de Access, sin forzar fórmulas.
+
+| Regla | APSARA | ASHIR |
+|---|---|---|
+| Interés ordinario | 951 de 1,065 partidas explicadas | 4,671 de 5,011 partidas explicadas |
+| Moratorio | 120 de 330 coinciden con la regla; 157 capturadas en 0 | 329 de 1,464 coinciden; 701 en 0; 372 dentro de la gracia |
+| Rendimientos | 98 % explicados | 6 sin explicar |
+
+- **Interés:** las partidas sin explicación se concentran en créditos con renovaciones o con abonos a capital.
+- **Moratorio:** se aplicaba de forma discrecional.
+
+Detalle en [`AUDITORIA_FINAL_APSARA_ASHIR.md`](AUDITORIA_FINAL_APSARA_ASHIR.md).
+
+Pruebas nuevas:
+- la cancelación de un gasto no crea una entrada;
+- corrección de registro contra devolución real;
+- dirección, periodo cerrado y traslape en la conciliación;
+- calendario pendiente de validar y su autorización;
+- revisión de cargos sueltos.

@@ -10,3 +10,12 @@
 8. **Libro Movimientos y movimientos de inversión con cuenta**: confirmar que no hay doble registro al conciliar cuentas con historial de Access.
 9. **Access actualizado** a la fecha de arranque, para la carga incremental (`import:merge`).
 10. **Comparación de totales** contra reportes impresos y contra el Excel de la contadora.
+
+## Actualización de la auditoría final (diciembre de 2026)
+
+- **Punto 5 (cargos sueltos):** ASHIR tiene 142 filas. 49 son cargos emitidos; el resto son restos de captura en 0. La revisión se hace en Configuración › Migración y conserva la trazabilidad.
+- **Punto 6 (comisiones):** las tablas se conservan íntegras en la copia fiel. La regla sigue pendiente.
+- **Punto 8 (doble registro):** confirmado que no hay. Los cobros migrados no tienen cuenta.
+- **Matriz de atributos:** [`MATRIZ_EQUIVALENCIAS_ACCESS.csv`](MATRIZ_EQUIVALENCIAS_ACCESS.csv) cubre los 1,259 campos.
+
+Las preguntas abiertas para el cliente están en [`AUDITORIA_FINAL_APSARA_ASHIR.md`](AUDITORIA_FINAL_APSARA_ASHIR.md), sección 13.

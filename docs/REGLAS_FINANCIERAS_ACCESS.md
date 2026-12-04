@@ -22,3 +22,20 @@ Los porcentajes indican cuántos registros reales reproduce cada fórmula. El de
 - **Valores nulos:** un nulo no equivale a cero. Los campos sin dato se muestran como «pendiente de captura».
 - **Fechas:** se guardan sin hora ni zona horaria, para que no se recorran un día.
 - **Claves y folios:** se tratan como texto y conservan sus ceros a la izquierda.
+
+## Estado tras la auditoría final (diciembre de 2026)
+
+**Confirmadas contra los datos**
+- IVA de APSARA = (PagoSaldo + PagoMorat) × 0.16.
+- Los gastos no generan moratorio.
+- Rendimiento = monto × tasa × M.
+
+**Explican la mayoría del interés ordinario:** monto × tasa, la generación de partidas y el recálculo 1A/1B.
+
+**Pendientes**
+- El recálculo secuencial tras abonos a capital y renovaciones depende del orden físico de captura (`Last()`).
+- La regla del moratorio: en la práctica se aplicaba a criterio del operador.
+
+**Créditos e inversiones nuevos:** su calendario queda «Pendiente de validar» hasta que alguien con permiso de autorizar lo apruebe.
+
+Ver [`AUDITORIA_FINAL_APSARA_ASHIR.md`](AUDITORIA_FINAL_APSARA_ASHIR.md).

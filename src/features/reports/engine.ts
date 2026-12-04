@@ -97,12 +97,66 @@ async function loadImage(url: string): Promise<{ data: string; w: number; h: num
   }
 }
 
+/**
+ * Anchos de columna: ninguna palabra, fecha o importe se parte en dos renglones (mínimo = su texto indivisible
+ * más largo, incluidos encabezado y totales); el espacio restante se reparte entre las columnas de texto
+ * según su peso, hasta el ancho que necesitan.
+ */
+function columnWidths(pdf: { getStringUnitWidth: (t: string) => number }, sec: ReportSection, numeric: boolean[], avail: number, fontSize: number): number[] {
+  const pad = 8;
+  const tw = (t: string, bold = false) => pdf.getStringUnitWidth(t) * fontSize * (bold ? 1.08 : 1) + pad;
+  const cells = (c: ReportColumn) => [...sec.rows.map((r) => fmtCell(r[c.key], c.type)), ...(sec.totals?.[c.key] !== undefined ? [fmtCell(sec.totals[c.key], c.type)] : [])];
+  const min: number[] = [];
+  const pref: number[] = [];
+  sec.columns.forEach((c, i) => {
+    const vals = cells(c);
+    const whole = numeric[i] || c.type === "date";
+    let mn = Math.max(...c.label.split(/\s+/).map((w) => tw(w, true)));
+    let pf = tw(c.label, true);
+    for (const v of vals) {
+      const full = tw(v);
+      pf = Math.max(pf, full);
+      mn = Math.max(mn, whole ? full : Math.max(...v.split(/\s+/).map((w) => tw(w))));
+    }
+    min.push(Math.min(mn, avail * 0.3));
+    pref.push(Math.min(Math.max(pf, mn), avail * 0.45));
+  });
+  const sumMin = min.reduce((x, v) => x + v, 0);
+  if (sumMin >= avail) return min.map((v) => (v * avail) / sumMin);
+  const w = [...min];
+  let extra = avail - sumMin;
+  for (let pass = 0; pass < 4 && extra > 0.5; pass++) {
+    const open = sec.columns.map((c, i) => (!numeric[i] && w[i] < pref[i] ? c.width ?? 1 : 0));
+    const tot = open.reduce((x, v) => x + v, 0);
+    if (!tot) break;
+    let used = 0;
+    open.forEach((o, i) => {
+      if (!o) return;
+      const add = Math.min((extra * o) / tot, pref[i] - w[i]);
+      w[i] += add;
+      used += add;
+    });
+    extra -= used;
+  }
+  if (extra > 0.5) {
+    const wt = sec.columns.reduce((x, c, i) => x + (numeric[i] ? 0.35 : c.width ?? 1), 0);
+    sec.columns.forEach((c, i) => (w[i] += (extra * (numeric[i] ? 0.35 : c.width ?? 1)) / wt));
+  }
+  return w;
+}
+
 const INK: [number, number, number] = [28, 37, 46];
 const MUTED: [number, number, number] = [110, 118, 128];
 const LINE: [number, number, number] = [222, 226, 230];
 const HEAD: [number, number, number] = [36, 52, 66];
 
 export async function downloadPdf(doc: ReportDoc) {
+  const logo = doc.logoUrl && !doc.logoUrl.endsWith(".svg") ? await loadImage(doc.logoUrl) : null;
+  download(await buildPdf(doc, logo), `${slug(doc.fileName)}.pdf`);
+}
+
+/** Genera el PDF como Blob (sin descargar): lo usan la descarga y las pruebas de formato. */
+export async function buildPdf(doc: ReportDoc, logo: { data: string; w: number; h: number } | null = null): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
   const landscape = doc.orientation === "landscape" || doc.sections.some((s) => s.columns.length > 7);
@@ -110,7 +164,6 @@ export async function downloadPdf(doc: ReportDoc) {
   const W = pdf.internal.pageSize.getWidth();
   const H = pdf.internal.pageSize.getHeight();
   const M = 36;
-  const logo = doc.logoUrl && !doc.logoUrl.endsWith(".svg") ? await loadImage(doc.logoUrl) : null;
   const generated = nowStamp();
 
   // ---------- encabezado (primera página) ----------
@@ -166,8 +219,10 @@ export async function downloadPdf(doc: ReportDoc) {
       pdf.setFont("helvetica", "bold").setFontSize(10.5).setTextColor(...INK).text(sec.title, M, y + 4);
       y += 12;
     }
-    const total = sec.columns.reduce((x, c) => x + (c.width ?? 1), 0);
     const avail = W - 2 * M;
+    const fontSize = sec.columns.length > 9 ? 6.8 : 7.8;
+    const numeric = sec.columns.map((c) => c.type === "money" || c.type === "number" || c.type === "pct");
+    const widths = columnWidths(pdf, sec, numeric, avail, fontSize);
     const body = sec.rows.length ? sec.rows.map((r) => sec.columns.map((c) => fmtCell(r[c.key], c.type))) : [[{ content: "Sin registros con los filtros seleccionados.", colSpan: sec.columns.length, styles: { halign: "center" as const, textColor: MUTED } }]];
     const foot = sec.totals ? [sec.columns.map((c) => (sec.totals![c.key] === undefined ? "" : fmtCell(sec.totals![c.key], c.type)))] : undefined;
     autoTable(pdf, {
@@ -177,13 +232,21 @@ export async function downloadPdf(doc: ReportDoc) {
       foot,
       showHead: "everyPage",
       showFoot: "lastPage",
+      rowPageBreak: "avoid",
       margin: { left: M, right: M, top: M + 6, bottom: 48 },
       theme: "plain",
-      styles: { font: "helvetica", fontSize: sec.columns.length > 9 ? 6.8 : 7.8, cellPadding: 3.5, textColor: INK, lineColor: LINE, lineWidth: { bottom: 0.4 }, overflow: "linebreak" },
+      styles: { font: "helvetica", fontSize, cellPadding: 3.5, textColor: INK, lineColor: LINE, lineWidth: { bottom: 0.4 }, overflow: "linebreak" },
       headStyles: { fillColor: HEAD, textColor: [255, 255, 255], fontStyle: "bold", lineWidth: 0 },
       footStyles: { fillColor: [244, 245, 246], textColor: INK, fontStyle: "bold" },
       alternateRowStyles: { fillColor: [252, 252, 251] },
-      columnStyles: Object.fromEntries(sec.columns.map((c, i) => [i, { halign: c.type === "money" || c.type === "number" || c.type === "pct" ? ("right" as const) : ("left" as const), cellWidth: ((c.width ?? 1) / total) * avail }])),
+      columnStyles: Object.fromEntries(sec.columns.map((_c, i) => [i, { halign: numeric[i] ? ("right" as const) : ("left" as const), cellWidth: widths[i] }])),
+      // Encabezado, cuerpo y totales con la misma alineación; los importes nunca se parten en dos renglones.
+      didParseCell: (d) => {
+        if (numeric[d.column.index] && !(d.section === "body" && !sec.rows.length)) {
+          d.cell.styles.halign = "right";
+          if (d.section !== "head") d.cell.styles.overflow = "visible";
+        }
+      },
     });
     y = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
     if (sec.note) {
@@ -212,7 +275,7 @@ export async function downloadPdf(doc: ReportDoc) {
     pdf.text(CONFIDENTIAL, M, H - 13);
     pdf.text(`Página ${p} de ${pages}`, W - M, H - 22, { align: "right" });
   }
-  download(pdf.output("blob"), `${slug(doc.fileName)}.pdf`);
+  return pdf.output("blob");
 }
 
 const NUM_FMT: Record<ColType, string | undefined> = { money: '"$"#,##0.00;[Red]-"$"#,##0.00', date: "dd/mm/yyyy", number: "#,##0", pct: '0.00"%"', text: undefined };

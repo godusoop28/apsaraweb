@@ -41,6 +41,7 @@ interface Draft {
   promoterId: string;
   notes: string;
   cashOut: boolean;
+  disbursementAccountId: string;
 }
 
 const EMPTY: Draft = {
@@ -69,6 +70,7 @@ const EMPTY: Draft = {
   promoterId: "",
   notes: "",
   cashOut: true,
+  disbursementAccountId: "",
 };
 
 export default function NuevoCreditoPage() {
@@ -156,6 +158,7 @@ export default function NuevoCreditoPage() {
       credit: {
         clientId,
         channel: d.channel,
+        disbursementAccountId: d.channel === "transferencia" && d.disbursementAccountId ? d.disbursementAccountId : undefined,
         mode: d.mode,
         creditType: d.creditType,
         startDate: d.start,
@@ -237,6 +240,18 @@ export default function NuevoCreditoPage() {
                 <Field label="Forma de pago del desembolso">
                   <Segmented label="Forma de pago" value={d.channel} onChange={(v) => set({ channel: v })} options={[{ value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
                 </Field>
+                {d.channel === "transferencia" && (
+                  <SelectField label="Cuenta de desembolso" value={d.disbursementAccountId} onChange={(e) => set({ disbursementAccountId: e.target.value })}>
+                    <option value="">Sin cuenta asignada</option>
+                    {state.accounts
+                      .filter((a) => a.companyId === company?.id)
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.alias} · {a.masked}
+                        </option>
+                      ))}
+                  </SelectField>
+                )}
                 {d.channel === "efectivo" && cashAllowed && (
                   <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-ink-2 sm:col-span-3">
                     <input type="checkbox" checked={d.cashOut} onChange={(e) => set({ cashOut: e.target.checked })} className="h-4 w-4 accent-[#087F65]" />

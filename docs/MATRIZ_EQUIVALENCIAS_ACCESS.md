@@ -1,6 +1,16 @@
 # Matriz de equivalencias Access → sistema web
 
-La versión tabular está en [`MATRIZ_EQUIVALENCIAS_ACCESS.csv`](MATRIZ_EQUIVALENCIAS_ACCESS.csv). El script de migración es `apsaraapi/tools/migrate_access.py`.
+La matriz exhaustiva está en [`MATRIZ_EQUIVALENCIAS_ACCESS.csv`](MATRIZ_EQUIVALENCIAS_ACCESS.csv).
+- Cubre 1,259 atributos de las dos bases.
+- Por cada atributo indica: tipo, longitud, nulable, relación, entidad y campo en el sistema, ubicación en la interfaz, uso en reglas y en consultas, registros con dato, clasificación, estado de migración y justificación.
+
+Resumen:
+- 788 atributos se migraron a entidades del sistema;
+- 446 solo están en la copia fiel (`legacy_rows`);
+- 17 son imágenes que no se migran;
+- 8 no se migran por seguridad.
+
+La tabla siguiente resume los atributos principales. El script de migración es `apsaraapi/tools/migrate_access.py`.
 
 | Access (tabla.campo) | Sistema web (entidad.campo) | Conversión | Clasificación |
 |---|---|---|---|

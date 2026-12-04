@@ -11,7 +11,7 @@ import { Badge, Button, Card, DefList, LinkButton, Notice, PageHeader, Segmented
 import { centsToInput, CUTOFF, fdate, fdateShort, integer, money, parseMoney } from "@/lib/format";
 import { summarizeCredit } from "@/lib/selectors";
 import { coverageStatus, DEFAULT_ALERT_DAYS, type CoverageStatus } from "@/lib/finance";
-import { reportGuarantees } from "@/features/reports/builders";
+import { reportFilterFields, reportGuarantees } from "@/features/reports/builders";
 import { ReportModal } from "@/features/reports/report-modal";
 import { KpiCard } from "@/components/ui";
 import { useDemo } from "@/lib/store";
@@ -435,7 +435,7 @@ export default function GarantiasPage() {
         onOpenChange={setReport}
         title="Reporte de garantías"
         statuses={[{ value: "todos", label: "Todas" }, { value: "Vigente", label: "Vigentes" }, { value: "Por vencer", label: "Por vencer" }, { value: "Vencido", label: "Vencidas" }, { value: "Sin fecha", label: "Pendiente de captura" }]}
-        fields={[{ key: "tipo", label: "Tipo", options: [{ value: "todos", label: "Todos" }, ...TYPES.map((t) => ({ value: t, label: t }))] }]}
+        fields={[{ key: "tipo", label: "Tipo", options: [{ value: "todos", label: "Todos" }, ...TYPES.map((t) => ({ value: t, label: t }))] }, ...reportFilterFields(state, ["company", "client", "creditType"], prefs.company === "consolidado")]}
         build={(o, meta) => reportGuarantees(state, o, meta, days)}
       />
     </div>
