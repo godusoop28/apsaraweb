@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, FileDown, Landmark, List, PiggyBank, Receipt, Percent } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { DataTable } from "@/components/data-table";
-import { Button, Card, EmptyState, KpiCard, Notice, PageHeader, Segmented, Select, StatusBadge } from "@/components/ui";
+import { Button, Card, EmptyState, KpiCard, Notice, PageHeader, Segmented, StatusBadge } from "@/components/ui";
 import { addMonths, CUTOFF, cn, fdate, fdateShort, money, monthLong, weekday } from "@/lib/format";
 import { agendaEvents, agendaTotals, AGENDA_LABEL, monthRange, type AgendaEvent, type AgendaType } from "@/lib/finance";
 import { useDemo } from "@/lib/store";

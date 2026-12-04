@@ -9,7 +9,7 @@ import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { Badge, Button, Card, Notice, PageHeader, StatusBadge, Tabs } from "@/components/ui";
 import { CATEGORY_LABEL, DEMO_MARK, DOC_CATEGORY, DOC_LABEL, docEntity, type DocCategory } from "@/features/documents/sheet";
-import { addDays, CUTOFF, fdate } from "@/lib/format";
+import { addDays, addMonths, CUTOFF, fdate, monthLabel, monthStart } from "@/lib/format";
 import { useDemo } from "@/lib/store";
 import type { DocType, DocumentRecord } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
@@ -111,7 +111,7 @@ export default function DocumentosPage() {
             <FilterBar className="mb-2">
               <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Expediente, cliente, folio…" />
               <MiniSelect label="Tipo" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todos" }, ...types.map((t) => ({ value: t, label: DOC_LABEL[t] }))]} />
-              <MiniSelect label="Periodo" value={f.periodo} onChange={(v) => setF({ periodo: v })} options={[{ value: "", label: "Todos" }, { value: "2026-11", label: "Noviembre 2026" }, { value: "2026-10", label: "Octubre 2026" }, { value: "2026", label: "2026" }]} />
+              <MiniSelect label="Periodo" value={f.periodo} onChange={(v) => setF({ periodo: v })} options={[{ value: "", label: "Todos" }, { value: CUTOFF.slice(0, 7), label: monthLabel(CUTOFF.slice(0, 7)) }, { value: addMonths(monthStart(), -1).slice(0, 7), label: monthLabel(addMonths(monthStart(), -1).slice(0, 7)) }, { value: CUTOFF.slice(0, 4), label: CUTOFF.slice(0, 4) }]} />
             </FilterBar>
             <DataTable<DocumentRecord>
               caption="Documentos generados"

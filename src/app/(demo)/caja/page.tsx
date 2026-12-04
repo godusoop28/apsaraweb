@@ -8,7 +8,7 @@ import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { Drawer, Modal } from "@/components/overlay";
 import { Badge, Button, Card, DefList, EmptyState, Field, Input, KpiCard, LinkButton, Money, Notice, PageHeader, Segmented, StatusBadge } from "@/components/ui";
-import { addDays, CUTOFF, CUTOFF_LABEL, fdate, money, parseMoney } from "@/lib/format";
+import { addDays, CUTOFF, CUTOFF_LABEL, fdate, money, monthLabel, monthStart, parseMoney } from "@/lib/format";
 import { cashBalanceAt, cashWithRunning } from "@/lib/selectors";
 import { CASH_HISTORY_START } from "@/lib/config";
 import { useDemo } from "@/lib/store";
@@ -30,8 +30,8 @@ export default function CajaPage() {
   const range = useMemo(() => {
     if (effRango === "hoy") return { from: CUTOFF, to: CUTOFF, label: `Operación del día · ${CUTOFF_LABEL}` };
     if (effRango === "semana") return { from: addDays(CUTOFF, -6), to: CUTOFF, label: "Últimos 7 días" };
-    if (effRango === "mes") return { from: "2026-11-01", to: CUTOFF, label: "Noviembre 2026" };
-    if (effRango === "rango") return { from: f.desde || "2026-11-01", to: f.hasta || CUTOFF, label: "Rango personalizado" };
+    if (effRango === "mes") return { from: monthStart(), to: CUTOFF, label: monthLabel(CUTOFF.slice(0, 7)) };
+    if (effRango === "rango") return { from: f.desde || monthStart(), to: f.hasta || CUTOFF, label: "Rango personalizado" };
     return { from: CASH_HISTORY_START, to: CUTOFF, label: `Histórico desde ${fdate(CASH_HISTORY_START)}` };
   }, [effRango, f.desde, f.hasta]);
 
@@ -133,7 +133,7 @@ export default function CajaPage() {
         />
         {f.rango === "rango" && (
           <div className="flex items-center gap-1">
-            <input aria-label="Desde" type="date" value={f.desde || "2026-11-01"} min={CASH_HISTORY_START} max={CUTOFF} onChange={(e) => setF({ desde: e.target.value })} className="h-9 rounded-lg border border-line bg-white px-2 text-[12.5px]" />
+            <input aria-label="Desde" type="date" value={f.desde || monthStart()} min={CASH_HISTORY_START} max={CUTOFF} onChange={(e) => setF({ desde: e.target.value })} className="h-9 rounded-lg border border-line bg-white px-2 text-[12.5px]" />
             <span className="text-muted">–</span>
             <input aria-label="Hasta" type="date" value={f.hasta || CUTOFF} min={CASH_HISTORY_START} max={CUTOFF} onChange={(e) => setF({ hasta: e.target.value })} className="h-9 rounded-lg border border-line bg-white px-2 text-[12.5px]" />
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BarChart3, Building2, Landmark, Layers, PiggyBank } from "lucide-react";
+import { ArrowRight, BarChart3, Landmark, Layers, PiggyBank } from "lucide-react";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { REPORTS, type ReportArea } from "@/features/reports/reports";
 import { CUTOFF_LABEL } from "@/lib/format";
@@ -11,7 +11,6 @@ const AREAS: { area: ReportArea; icon: typeof Layers }[] = [
   { area: "Créditos", icon: Layers },
   { area: "Inversiones", icon: PiggyBank },
   { area: "Tesorería", icon: Landmark },
-  { area: "Gerenciales", icon: Building2 },
 ];
 
 export default function ReportesPage() {

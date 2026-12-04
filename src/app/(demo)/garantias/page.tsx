@@ -8,7 +8,7 @@ import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { Drawer, useToast } from "@/components/overlay";
 import { Badge, Button, Card, DefList, LinkButton, Notice, PageHeader, Segmented, SelectField, StatusBadge, TextArea, TextField } from "@/components/ui";
-import { centsToInput, CUTOFF, fdate, fdateShort, integer, money, parseMoney } from "@/lib/format";
+import { centsToInput, CUTOFF, fdateShort, integer, money, parseMoney } from "@/lib/format";
 import { summarizeCredit } from "@/lib/selectors";
 import { accessAforo, accessPosition, coverageStatus, DEFAULT_ALERT_DAYS, type CoverageStatus } from "@/lib/finance";
 import { reportFilterFields, reportGuarantees } from "@/features/reports/builders";

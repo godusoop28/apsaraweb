@@ -20,58 +20,64 @@ Fecha de la auditoría: 4 de diciembre de 2026.
 ## 1. Validación financiera contra las consultas de Access
 
 **Método**
-1. Para cada partida de interés, moratorio y rendimiento se buscó qué regla de Access la explica.
-2. Las reglas candidatas salen de las consultas y macros: `AnexarIntMes*`, `ActIntMen1A/1B`, `DetalleSaldosX`, `ActRendMen2A/2B` y `Generacion*`.
-3. Una partida se considera explicada solo si coincide al centavo con una regla documentada.
-4. **No se ajustó ninguna fórmula** para aumentar el porcentaje de coincidencia. Las partidas sin explicación se reportan como tales.
+1. Para cada partida de interés, moratorio y rendimiento se buscó qué regla la explica, al centavo.
+2. **No se ajustó ninguna fórmula** para aumentar el porcentaje de coincidencia. Las partidas sin explicación se reportan como tales.
+3. Cada coincidencia se clasifica en uno de tres grupos:
+   - **Regla verificada:** la fórmula está escrita en una consulta o macro de Access (`AnexarIntMesN`, `Generacion*` sobre `DetalleClientes`/`DetalleInversores`, `ActIntMen1A/1B`, `ActRendMen2A/2B`, `DetalleSaldosX`).
+   - **Interpretación:** el importe coincide con un cálculo que yo propuse a partir de los registros históricos, pero **ninguna consulta de Access lo contiene así**. Ejemplos: saldo × tasa, amortización programada, capital documentado menos abonos, prorrateos por días.
+   - **Sin explicación.**
+
+Las interpretaciones **no se implementan como reglas**. Solo describen los datos y quedan pendientes de confirmar.
 
 ### 1.1 Interés ordinario
 
-| Empresa | Partidas | Explicadas | Sin explicar | Reglas que las explican |
+| Empresa | Partidas | Regla verificada | Interpretación | Sin explicación |
 |---|---|---|---|---|
-| APSARA | 1,065 | 951 (89.3 %) | 114 | monto × tasa; generación de partida; recálculo tras abono (1A/1B); 28 por «capital documentado menos abonos» |
-| ASHIR | 5,011 | 4,671 (93.2 %) | 340 | Ver el desglose de ASHIR debajo. |
+| APSARA | 1,065 | 848 (79.6 %) | 103 (9.7 %) | 114 (10.7 %) |
+| ASHIR | 5,011 | 4,241 (84.6 %) | 430 (8.6 %) | 340 (6.8 %) |
 
-Desglose de las 4,671 partidas explicadas de ASHIR:
-- generación de partida: 1,887;
-- monto × tasa: 1,348;
-- recálculo tras abono 1A: 999;
-- saldo × tasa: 195;
-- amortización programada: 192;
-- prorrateo de corte o liquidación: 32;
-- otras categorías menores: el resto.
+**Desglose de las reglas verificadas**
+- **APSARA:** generación de partida desde `DetalleClientes` 536, recálculo tras abono `ActIntMen1A` 310 y `ActIntMen1B` 2. En APSARA ninguna partida coincide con monto × tasa sin pasar por la generación de partidas.
+- **ASHIR:** generación de partida 1,887, monto × tasa (`AnexarIntMesN`) 1,348, `ActIntMen1A` 999 y `ActIntMen1B` 7.
 
-**Dónde se concentran las 340 partidas sin explicación de ASHIR:**
-- Están en pocos clientes con muchas renovaciones o con muchos abonos a capital: 48 créditos tienen renovaciones y 105 tienen abonos a capital.
-- En esos casos Access recalcula partida por partida, en el orden físico de la tabla (`Last()`), y el resultado depende del orden de captura.
-- Esta regla **no se puede reconstruir con seguridad**. Estado: **pendiente**.
+**Desglose de las interpretaciones**
+- **APSARA:** saldo × tasa 46, capital documentado menos abonos 28, prorrateo por días 23, prorrateo de cierre 5, prorrateo del mes 0 1.
+- **ASHIR:** saldo × tasa 195, amortización programada 192, prorrateo de cierre 32, prorrateo por días 8, y 1 caso de cada uno de mes 0, renovación y saldo al vencimiento.
+- Las consultas `AnexarIntMes0` y `AnexarIntMesF` existen, pero no queda claro cómo prorratean. Por eso estos casos se dejan como interpretación.
+
+**Dónde se concentran las partidas sin explicación**
+- Están en pocos clientes con muchas renovaciones o con muchos abonos a capital. En ASHIR, 48 créditos tienen renovaciones y 105 tienen abonos a capital.
+- Access recalcula esas partidas una por una, en el orden físico de la tabla (`Last()`), así que el resultado depende del orden de captura.
+- **No se puede reconstruir con seguridad. Estado: pendiente.**
 
 **Decisión: el historial migrado no se recalcula.** Las partidas de Access son la fuente de verdad.
 
 ### 1.2 Moratorio
 
+**Regla verificada (consulta `DetalleSaldosX`):** el moratorio de cada partida de interés vencida se calcula así:
+- si la partida tiene moratorio arrastrado (`SaldoMorat > 0`), se usa ese importe;
+- si no, y han pasado más de 10 días desde el vencimiento con saldo de al menos $0.50, es saldo × `IntMoratorio`.
+
+**Lo que muestran los registros de cobro (`DetalleCobros.Morat`):**
+
 | Empresa | Líneas con saldo vencido | Coinciden con la regla | Arrastre | Dentro de la gracia, sin moratorio | Capturado en 0 pese a la regla | Otro importe | Condonado o parcial |
 |---|---|---|---|---|---|---|---|
-| APSARA | 330 | 120 | 1 | — | 157 | 52 | — |
+| APSARA | 330 | 120 | 1 | — | 157 | 52 | 5 arrastres parciales |
 | ASHIR | 1,464 | 329 | 33 | 372 | 701 | 29 | 9 condonados y 43 arrastres parciales |
 
-La regla documentada es: saldo vencido × `IntMoratorio`, cuando el cobro llega después del vencimiento más 10 días.
-- Se cumple cuando se cobró moratorio.
-- Pero en la mayoría de los casos el operador capturó 0 o un importe distinto.
-
-**Conclusión (probable):** en Access el moratorio se aplicaba de forma **discrecional**.
+**Interpretación (no es una regla de Access):** en la práctica el operador capturó 0 o un importe distinto en muchos casos. Esto sugiere que el moratorio se aplicaba a criterio. **Pendiente** de confirmar con el cliente.
 
 **En el sistema:**
 - el moratorio registrado se suma al adeudo una sola vez;
-- el estimado se muestra aparte y nunca se suma;
-- la condonación queda en la bitácora.
+- el moratorio calculado con la regla de `DetalleSaldosX` se muestra aparte y no se suma al adeudo;
+- **no hay condonación automática**, y un moratorio capturado en 0 no se reinterpreta.
 
 ### 1.3 Rendimientos de inversión
 
-| Empresa | Explicados | Sin explicar | Reglas |
-|---|---|---|---|
-| APSARA | 98 % | 5 | monto × tasa × multiplicador M |
-| ASHIR | casi todos | 6 | generación 36; monto × tasa 226; recálculo 2A 23; recálculo 2B 4; prorrateos |
+| Empresa | Partidas | Regla verificada | Interpretación | Sin explicación |
+|---|---|---|---|---|
+| APSARA | 254 | 249: monto × tasa 234, `ActRendMen2A` 14, `ActRendMen2B` 1 | 0 | 5 |
+| ASHIR | 304 | 289: monto × tasa 226, generación de partida 36, `ActRendMen2A` 23, `ActRendMen2B` 4 | 9 (prorrateos por días) | 6 |
 
 ### 1.4 IVA, gastos y residuos
 
@@ -374,6 +380,13 @@ Se revisó cada funcionalidad, atributo y regla contra las tres fuentes autoriza
 **Sustituido por la consulta de Access que lo define:**
 - «Importe requerido» y «Liquidación ilustrativa» → `ConCliente.PagoPend` y `ConCliente.PagoLiquid`;
 - el aforo «ilustrativo» → `ConCliente1.Aforo`.
+
+**Segunda revisión**
+- Se conservan el panel ejecutivo (mostrado en la reunión), los filtros por cliente e inversionista, el resumen de inversiones y la cobranza mensual. La cobranza mensual se limitó a conceptos de `DetalleCobros` y ahora muestra el IVA.
+- Se retira el comparativo entre empresas.
+- Las fechas fijas se cambiaron por fechas relativas a hoy.
+- Se eliminó la suposición de la cuenta «Concentradora».
+- La sección 1 separa las reglas verificadas de las interpretaciones de los registros.
 
 ## Verificación
 

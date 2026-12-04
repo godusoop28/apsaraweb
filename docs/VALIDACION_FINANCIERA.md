@@ -65,9 +65,9 @@ La auditoría final amplió la validación: probó cada partida contra todas las
 
 | Regla | APSARA | ASHIR |
 |---|---|---|
-| Interés ordinario | 951 de 1,065 partidas explicadas | 4,671 de 5,011 partidas explicadas |
+| Interés ordinario | 848 de 1,065 con regla verificada, 103 por interpretación, 114 sin explicar | 4,241 de 5,011 con regla verificada, 430 por interpretación, 340 sin explicar |
 | Moratorio | 120 de 330 coinciden con la regla; 157 capturadas en 0 | 329 de 1,464 coinciden; 701 en 0; 372 dentro de la gracia |
-| Rendimientos | 98 % explicados | 6 sin explicar |
+| Rendimientos | 249 de 254 con regla verificada, 5 sin explicar | 289 de 304 con regla verificada, 9 por interpretación, 6 sin explicar |
 
 - **Interés:** las partidas sin explicación se concentran en créditos con renovaciones o con abonos a capital.
 - **Moratorio:** se aplicaba de forma discrecional.

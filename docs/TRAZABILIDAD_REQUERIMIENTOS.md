@@ -97,15 +97,16 @@ Lo que no viene de una de las tres fuentes se clasifica así:
 
 | Nombre | Módulo | Fuente | Access | Reunión | Frontend | Backend | Implementación | Validación | Observaciones |
 |---|---|---|---|---|---|---|---|---|---|
-| Interés ordinario | Créditos | A, S | `AnexarIntMesN` (Monto × TasaInteres), `ActIntMen1A/1B`, `Generacion*` | R13 | Cuotas | `schedule.ts` | Historial migrado; créditos nuevos pendientes de validar | APSARA 951/1,065 y ASHIR 4,671/5,011 explicadas | El recálculo tras abonos y renovaciones es **P** |
+| Interés ordinario | Créditos | A, S | `AnexarIntMesN` (Monto × TasaInteres), `ActIntMen1A/1B`, `Generacion*` sobre `DetalleClientes` | R13 | Cuotas | `schedule.ts` | Historial migrado; créditos nuevos pendientes de validar | Regla verificada: APSARA 848/1,065 y ASHIR 4,241/5,011. Por interpretación: 103 y 430. Sin explicar: 114 y 340 | Las interpretaciones no se implementan. El recálculo tras abonos y renovaciones es **P** |
 | Prorrateo del mes 0 y del cierre | Créditos | A, S | `AnexarIntMes0`, `AnexarIntMesF` | R13 | — | `pendingCreditRules` | Marcado como pendiente | **P** | No se inventó ninguna fórmula |
 | Saldo vencido | Créditos | A, S | `DetalleSaldosX.SaldoVenc`: `Date() > Vencimiento` y saldo ≥ $0.50 | R10 | Cartera, estado de cuenta | `finance.ts › accessPosition` | Implementado | Fórmula leída de la consulta | Access ignora saldos menores a $0.50 |
 | Moratorio | Créditos, Cobranza | A, S | `DetalleSaldosX.Morat` = `SaldoMorat` si es > 0; si no, saldo × IntMoratorio cuando `Date() > Vencimiento + 10` y saldo ≥ $0.50; se captura en `DetalleCobros.Morat/PagoMorat` | R13 | Estado de cuenta, historial del cliente | `finance.ts › creditDebt/accessPosition`, `LATE_GRACE_DAYS = 10` | El registrado se suma al adeudo; el calculado se muestra aparte | Regla leída; en la práctica se capturó en 0 muchas veces | Decidir si un 0 es condonación: **P** |
 | Pago pendiente | Créditos | A, S | `ConCliente.PagoPend` = SaldoVenc + Moratorios | R4 | Estado de cuenta (resumen e impreso) | `accessPosition().pagoPend` | Implementado | Fórmula leída | Sustituye al «Importe requerido (ejemplo)», que era inventado |
 | Pago de liquidación | Créditos | A, S | `ConCliente.PagoLiquid` = SaldoCapital + SaldoVenc + Moratorios | R4 | Estado de cuenta, crédito, garantías | `accessPosition().pagoLiquid` | Implementado | Fórmula leída | Sustituye a la «Liquidación ilustrativa», que era inventada; excluye gastos e IVA, como Access |
+| Adeudo total del cliente (distinto del pago de liquidación) | Créditos, Clientes | R4 | Partidas de `DetalleDocumentos` (capital, INT MES vencidos, gastos, IVA) y moratorio registrado | R4, R5 | Estado de cuenta cronológico (Capital, Interés exigible, Moratorios, Gastos pendientes, IVA pendiente, Adeudo total), historial del cliente | `finance.ts › creditDebt` | Implementado | Prueba | Los gastos y el IVA pendientes siempre se muestran. El pago de liquidación de Access los excluye y se muestra aparte, con su nombre |
 | Aforo | Garantías | A, S | `ConCliente1.Aforo` = Garantia ÷ PagoLiquid; `Garantia` = Σ `ConGarantias.Valor` | R7 | `garantias` (vista Aforo), `creditos/[id]`, reporte de garantías | `finance.ts › accessAforo` | Implementado | Fórmula leída | Sustituye las dos relaciones «ilustrativas» (÷ monto y ÷ saldo) |
 | IVA | Créditos, Cobranza | A | `DetalleCobros.PagoIVA` = (PagoSaldo + PagoMorat) × 0.16 | R13 | Cobranza | `vatOf`, perfil de empresa | Implementado | Validado APSARA 418/418 | ASHIR no tiene columnas de IVA: **P** |
-| Rendimiento de inversión | Inversiones | A, S | REND = Monto × TasaRend × M (`DetalleDocumentos2`, `ActRendMen2A/2B`) | R12 | `inversiones/[id]`, `inversiones/rendimientos` | `selectors.ts › investmentSchedule` | Implementado (calendario de Access o regla para inversiones nuevas) | APSARA 98 %; ASHIR 6 sin explicar | — |
+| Rendimiento de inversión | Inversiones | A, S | REND = Monto × TasaRend × M (`DetalleDocumentos2`, `ActRendMen2A/2B`) | R12 | `inversiones/[id]`, `inversiones/rendimientos` | `selectors.ts › investmentSchedule` | Implementado (calendario de Access o regla para inversiones nuevas) | Regla verificada: APSARA 249/254 y ASHIR 289/304. Por interpretación: 0 y 9. Sin explicar: 5 y 6 | — |
 | Retención ISR del rendimiento | Inversiones | A | `DetallePagos.RETISR`, `Inversores.RET` | — | `inversiones/pagos/nuevo` (captura manual) | `withholdingCents` | Captura manual | — | El factor del perfil de empresa es una ayuda opcional: **P** |
 | Gastos sin interés y sin capitalización | Gastos | A, S + R5 | Partidas GTOS, NOTARIA y COM APERTURA en `DetalleDocumentos`; 0 con moratorio | R5 | `gastos`, pestaña Gastos | Acciones `registerExpense` y `registerCollection` (recuperación); `creditDebt` | Implementado | Prueba; Validado Access | — |
 | Aplicación de pagos (prelación) | Cobranza | A, S | `DetalleCobros.PagoSaldo/PagoMorat/PagoIVA` por partida, capturados a mano | — | `cobranza/nuevo` (distribución manual) | Acción `registerCollection` | Captura manual por partida | Prueba (sin sobrepago) | No existe una regla automática en Access: **P** |
@@ -155,11 +156,13 @@ Lo que no viene de una de las tres fuentes se clasifica así:
 | Estado de cuenta cronológico | Créditos | A, S + R6 | `RpteEdoCta`, `DetalleCobros` | R6 | `features/credits/chrono-statement.tsx` | `creditStatement`, `reportStatement` | Implementado | Prueba (orden estable) | El concepto de interés ya no duplica el prefijo |
 | Resumen consolidado del cliente | Clientes | R4 | `ConCliente` | R4 | `features/clients/financial-history.tsx` | `clientFinancials`, `reportClientSummary` | Implementado | — | Capital, intereses y gastos por separado |
 | Reportes de cartera y cartera vencida | Reportes | R10 | `ConCliente`, `ConVencimientos` | R10 | `creditos` › Generar reporte, `reportes` | `reportCartera`, `reports.ts` | Implementado | Inspección visual | — |
-| Filtros por persona y atributo en los reportes | Reportes | Solicitud posterior a la reunión del responsable del proyecto | — | R4, R7, R10, R11 (ampliación) | Ventana de reportes | `builders.ts › reportFilterFields` | Implementado | Inspección visual | Solo filtra datos existentes; no agrega reglas |
+| Filtros por cliente, inversionista y atributo en los reportes | Reportes | R (consulta individual y general de créditos, garantías e inversiones) | — | R3, R7, R10, R11 | Ventana de reportes | `builders.ts › reportFilterFields` | Implementado | Inspección visual | Solo filtra datos existentes; no agrega reglas |
 | Moratorios pendientes (tarjeta y reporte) | Reportes | A, S | `DetalleCobros.SaldoMorat` registrado | R10 | Panel, `reportes/moratorios` | `reports.ts` | Implementado | — | Solo el moratorio registrado; la etiqueta «ilustrativo» se corrigió |
 | «Indicadores de cartera» con índice de morosidad | Reportes | — | No existe en Access | — | **Retirado** | — | **X** | — | Indicador inventado |
-| Panel ejecutivo | General | Propuesta de diseño (`scope.md`) | Agrega datos de A y S | — | `dashboard` | — | Implementado | — | Solo agrega datos existentes, sin reglas nuevas: **P** |
-| Reportes «Gerenciales» (comparativo entre empresas, indicadores de cobranza, resumen de inversiones) | Reportes | Agregaciones de A y S | `Cobros`, `Pagos` | — | `reportes` | `reports.ts` | Implementado | — | Totales de datos reales, sin índices nuevos: **P** |
+| Panel ejecutivo | General | R (mostrado en la reunión; se pidió ampliar su calendario con créditos y rendimientos) | Agrega datos de A y S | R1 | `dashboard` | — | Implementado | — | Totales de datos reales con fecha relativa a hoy. Se retiró su sección «Comparativo entre empresas» |
+| Comparativo entre empresas (reporte y sección del panel) | Reportes | — | No existe en Access | No solicitado | **Retirado de la interfaz** | — | **X** | — | La vista consolidada de consulta sigue disponible; no se borró ningún dato |
+| Cobranza mensual (antes «Indicadores de cobranza») | Reportes | A, S | `DetalleCobros.PagoSaldo` por concepto (CAPITAL, INT MES), `PagoMorat`, `PagoIVA`; `ConCliente.PagoCapital/PagoIntereses/PagoTotal` | R10 | `reportes/indicadores-cobranza` (área Créditos) | `reports.ts` | Implementado | — | Solo conceptos de Access. Se agregó la columna IVA para que el total coincida con la suma de las columnas |
+| Resumen de inversiones | Reportes | R12 | `Inversores`, `Pagos`, `DetallePagos` | R11, R12 | `reportes/resumen-inversiones` (área Inversiones) e Inversiones › Generar reporte | `reports.ts`, `builders.ts › reportInvestments` | Implementado | Inspección visual | El capital por vencer y los rendimientos por pagar por periodo están en Inversiones › Generar reporte (tipos capital y rendimientos, con rango) y en «Rendimientos pendientes» y «Próximos vencimientos». El resumen por tipo muestra capital vigente, rendimientos pagados y retiros |
 | Diseño de PDF y XLSX | Reportes | T (mejora visual permitida) | — | R10, R17 | `features/reports/engine.ts` | — | Implementado | Inspección visual | Solo presentación |
 | Exportación de la conciliación a Excel | Tesorería | R17 | — | R17 | Conciliación › Exportar | `reportReconciliation` | Implementado | — | — |
 
@@ -167,7 +170,7 @@ Lo que no viene de una de las tres fuentes se clasifica así:
 
 | Nombre | Módulo | Fuente | Access | Reunión | Frontend | Backend | Implementación | Validación | Observaciones |
 |---|---|---|---|---|---|---|---|---|---|
-| Libro de movimientos bancarios | Tesorería | A, S | `Movimientos` (TipoMov, Status, IdCuenta, Importe, Concepto, Referencia) | R16 | `tesoreria/movimientos` | `ledger_movements` | Implementado | Migración | — |
+| Libro de movimientos bancarios y saldo por cuenta | Tesorería | A, S | `Movimientos` (TipoMov, Status, IdCuenta, Importe, Concepto, Referencia) | R16 | `tesoreria/movimientos`, `tesoreria/cuentas` | `ledger_movements` | Implementado | Migración | Saldo = 0 (Access no guarda saldo inicial) + entradas − salidas de la cuenta. Se retiró la suposición de que los depósitos de caja van a una cuenta «Concentradora» |
 | Importación CSV y conciliación | Tesorería | R15 | — | R15 | `tesoreria/conciliacion` | `importBankStatement`, `confirmMatch`, `unmatchLine`, `classifyLine`, `closeReconciliation` | Implementado | Prueba | Dirección, periodo cerrado, traslape y motivo al deshacer (T) |
 
 ## 9. Documentos, administración y seguridad
@@ -184,6 +187,29 @@ Lo que no viene de una de las tres fuentes se clasifica así:
 | Página y menú «Mejoras futuras» (comisiones automatizadas, integración administrativa) | — | — | — | — | **Retirados** | — | **X** | — | Fuera de alcance |
 
 ---
+
+## Precisiones de la segunda revisión (diciembre de 2026)
+
+**Se conserva**
+- El panel ejecutivo, que se mostró en la reunión.
+- Los filtros por cliente e inversionista.
+- El resumen de inversiones.
+- La cobranza mensual, limitada a conceptos de `DetalleCobros`.
+- Las funcionalidades mostradas y aprobadas aunque no existieran en Access.
+
+**Se retira de la interfaz:** el comparativo entre empresas, tanto el reporte como la sección del panel.
+
+**Fechas:** ya no hay fechas fijas de noviembre de 2026 en filtros, periodos, años ni etiquetas. Todo se calcula a partir de la fecha de hoy (`CUTOFF` = hoy, `monthStart()`).
+
+**Datos presentados como reales**
+- Se eliminó el componente de estado de cuenta sin uso que hablaba de «simulaciones».
+- Se eliminó el saldo de caja atribuido a una cuenta «Concentradora».
+- Ya no se usa ningún archivo de datos ficticios; la información proviene de la API.
+
+**Reglas sin respaldo suficiente:** no hay condonación, cancelación, recálculo, prorrateo, prelación ni cierre automáticos. El cálculo de interés por interpretación no se implementa.
+
+**Validación:** cada regla se clasifica como regla verificada (consulta de Access), interpretación (solo registros históricos) o sin explicación. Ver `AUDITORIA_FINAL_APSARA_ASHIR.md` §1.
+
 
 ## Cambios de esta revisión
 

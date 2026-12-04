@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowLeftRight, BarChart3, CalendarClock, CalendarDays, ChartPie, Coins, PiggyBank, TrendingUp, Activity, Building2 } from "lucide-react";
 import { Bars, DonutChart, PairBars, TrendArea } from "@/components/charts";
-import { COMPANY_COLOR, CompanyBadge } from "@/components/company";
+import { CompanyBadge } from "@/components/company";
 import { Badge, EmptyState, Input, PageHeader, SectionCard, Segmented, StatusBadge } from "@/components/ui";
-import { addDays, addMonths, CUTOFF, CUTOFF_LABEL, cn, diffDays, fdate, money, moneyShort, monthShort, pct } from "@/lib/format";
+import { addDays, addMonths, CUTOFF, monthStart, CUTOFF_LABEL, cn, diffDays, fdate, money, moneyShort, monthShort, pct } from "@/lib/format";
 import { financialMovements } from "@/lib/movements";
 import { MODE_SHORT } from "@/lib/schedule";
-import { balanceOf, cashBalanceAt, collectionBreakdown, investmentSchedule, isVoid, matchContext, portfolioAt, scopeState, summarizeAll, summarizeInvestment } from "@/lib/selectors";
+import { balanceOf, cashBalanceAt, collectionBreakdown, investmentSchedule, isVoid, matchContext, portfolioAt, summarizeAll, summarizeInvestment } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import type { CompanyId, DemoState } from "@/lib/types";
 
@@ -54,19 +54,18 @@ function metrics(s: DemoState, ctx: "todas" | "efectivo" | "transferencia", from
 }
 
 export default function DashboardPage() {
-  const { state, fullState, prefs, company } = useDemo();
+  const { state, prefs, company } = useDemo();
   const ctx = prefs.context;
   const consolidated = prefs.company === "consolidado";
   const [period, setPeriod] = useState<Period>("mes");
-  const [custom, setCustom] = useState({ from: "2026-11-01", to: CUTOFF });
-  const range = period === "mes" ? { from: "2026-11-01", to: CUTOFF } : period === "6m" ? { from: "2026-06-01", to: CUTOFF } : custom;
+  const [custom, setCustom] = useState({ from: monthStart(), to: CUTOFF });
+  const range = period === "mes" ? { from: monthStart(), to: CUTOFF } : period === "6m" ? { from: addMonths(monthStart(), -5), to: CUTOFF } : custom;
   const periodLabel = period === "mes" ? "noviembre 2026" : period === "6m" ? "jun – nov 2026" : `${fdate(range.from)} – ${fdate(range.to)}`;
 
   const m = useMemo(() => metrics(state, ctx, range.from, range.to), [state, ctx, range.from, range.to]);
-  const perCompany = useMemo(() => (consolidated ? (["apsara", "ashir"] as CompanyId[]).map((cid) => ({ cid, m: metrics(scopeState(fullState, cid), ctx, range.from, range.to) })) : []), [consolidated, fullState, ctx, range.from, range.to]);
 
   const charts = useMemo(() => {
-    const months = Array.from({ length: 6 }, (_, k) => addMonths("2026-06-01", k));
+    const months = Array.from({ length: 6 }, (_, k) => addMonths(monthStart(), k - 5));
     const end = (k: number, mStart: string) => (k === 5 ? CUTOFF : addDays(addMonths(mStart, 1), -1));
     const trend = months.map((ms, k) => ({ label: monthShort(ms.slice(0, 7)), full: k === 5 ? `Al ${CUTOFF_LABEL}` : `Cierre ${fdate(end(k, ms))}`, value: portfolioAt(state, end(k, ms), ctx) }));
     const allCols = state.collections.filter((c) => !isVoid(c.status) && matchContext(ctx, c.method));
@@ -154,51 +153,6 @@ export default function DashboardPage() {
         <Kpi label="Saldo de caja" value={cash === null ? "No aplica" : money(cash)} def={cash === null ? (consolidated ? "Consulta la caja por empresa; el consolidado no es saldo disponible." : "La empresa no tiene caja física habilitada.") : "Saldo de caja física al cierre del corte."} href="/caja" />
       </div>
 
-      {consolidated && (
-        <SectionCard className="mt-3" title="Comparativo entre empresas" subtitle="Totales diferenciados · sólo consulta · no representan saldos disponibles para operar" icon={Building2} actions={<Link href="/reportes/comparativo" className="text-[12.5px] font-semibold text-primary hover:underline">Reporte completo</Link>}>
-          <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full text-[12.5px]">
-              <caption className="sr-only">Comparativo entre empresas</caption>
-              <thead className="bg-[#f6f8f9] text-[11.5px] text-ink-2">
-                <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Indicador</th>
-                  {perCompany.map((p) => (
-                    <th key={p.cid} className="px-3 py-2 text-right font-semibold">
-                      <CompanyBadge id={p.cid} />
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(
-                  [
-                    ["Capital colocado", "placed"],
-                    ["Saldo de capital pendiente", "capital"],
-                    ["Cartera vencida", "vencida"],
-                    ["Intereses pendientes", "intPend"],
-                    ["Moratorios pendientes", "morPend"],
-                    ["Cobros del periodo", "colTotal"],
-                    ["Capital vigente de inversiones", "invCap"],
-                    ["Rendimientos pendientes", "rendPend"],
-                  ] as [string, keyof ReturnType<typeof metrics>][]
-                ).map(([l, k]) => (
-                  <tr key={l} className="border-t border-line-soft">
-                    <td className="px-3 py-1.5">{l}</td>
-                    {perCompany.map((p) => (
-                      <td key={p.cid} className="tnum px-3 py-1.5 text-right">
-                        {money(p.m[k] as number)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-3">
-            <PairBars height={170} data={perCompany.length ? [{ label: "Saldo capital", a: perCompany[0].m.capital, b: perCompany[1].m.capital }, { label: "Vencido", a: perCompany[0].m.vencida, b: perCompany[1].m.vencida }, { label: "Cobros", a: perCompany[0].m.colTotal, b: perCompany[1].m.colTotal }, { label: "Inversiones", a: perCompany[0].m.invCap, b: perCompany[1].m.invCap }] : []} a={{ name: "APSARA", color: COMPANY_COLOR.apsara }} b={{ name: "ASHIR", color: COMPANY_COLOR.ashir }} />
-          </div>
-        </SectionCard>
-      )}
 
       <div className="mt-3 grid gap-3 xl:grid-cols-12">
         <SectionCard className="xl:col-span-5" title="Evolución de cartera" subtitle="Saldo de capital al cierre de cada mes" icon={TrendingUp}>

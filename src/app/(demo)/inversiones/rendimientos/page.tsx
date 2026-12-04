@@ -31,7 +31,7 @@ interface Row {
 export default function RendimientosPage() {
   const { state, canWrite, prefs } = useDemo();
   const toast = useToast();
-  const [f, setF] = useQueryState({ q: "", estatus: "pendientes", desde: "", hasta: "2026-12-31" });
+  const [f, setF] = useQueryState({ q: "", estatus: "pendientes", desde: "", hasta: `${CUTOFF.slice(0, 4)}-12-31` });
 
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];

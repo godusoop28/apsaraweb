@@ -5,16 +5,16 @@ import { CompanyBadge } from "@/components/company";
 import { MiniSelect } from "@/components/filters";
 import { Card, LinkButton, Notice, PageHeader } from "@/components/ui";
 import { AccountsTable } from "@/features/treasury/accounts";
-import { cn, money, monthLabel } from "@/lib/format";
+import { addMonths, cn, money, monthLabel, monthStart } from "@/lib/format";
 import { financialMovements } from "@/lib/movements";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
 
-const MONTHS = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
 
 export default function CuentasPage() {
   const { state } = useDemo();
   const [f, setF] = useQueryState({ vista: "neto" });
+  const MONTHS = Array.from({ length: 6 }, (_, k) => addMonths(monthStart(), k - 5).slice(0, 7));
   const movs = useMemo(() => financialMovements(state), [state]);
   const accounts = [...state.accounts.map((a) => ({ id: a.id, label: `${a.alias} ${a.masked}`, companyId: a.companyId })), ...state.companies.filter((c) => c.cashEnabled && state.cashMovements.some((m) => m.companyId === c.id)).map((c) => ({ id: `caja-${c.id}`, label: `Caja física ${c.shortName}`, companyId: c.id }))];
   const cell = (acc: string, ym: string) => {

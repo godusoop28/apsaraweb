@@ -66,7 +66,7 @@ export default function InversionesPage() {
   }, [state.investors, sums, f.q, prefs.context, obligations]);
 
   const vig = sums.filter((s) => s.status === "Vigente");
-  const monthMovs = state.investmentMovements.filter((m) => m.paidAt.startsWith("2026-11") && matchContext(prefs.context, m.method));
+  const monthMovs = state.investmentMovements.filter((m) => m.paidAt.startsWith(CUTOFF.slice(0, 7)) && matchContext(prefs.context, m.method));
   const nextDates = vig.map((s) => s.nextYield).filter(Boolean).sort((a, b) => a!.date.localeCompare(b!.date));
 
   const saveInvestor = () => {

@@ -2,10 +2,10 @@ import { CUTOFF, diffDays, fdate, money, monthLabel, pct, rateLabel } from "@/li
 import { accessAforo, accessPosition } from "@/lib/finance";
 import { financialMovements } from "@/lib/movements";
 import { MODE_SHORT } from "@/lib/schedule";
-import { balanceOf, collectionBreakdown, collectionTotal, dayCashSummary, installmentStatus, investmentSchedule, isVoid, lateOf, matchContext, scopeState, summarizeAll, summarizeInvestment } from "@/lib/selectors";
+import { balanceOf, collectionBreakdown, dayCashSummary, installmentStatus, investmentSchedule, isVoid, lateOf, matchContext, scopeState, summarizeAll, summarizeInvestment } from "@/lib/selectors";
 import type { CompanyId, ContextFilter, DemoState } from "@/lib/types";
 
-export type ReportArea = "Créditos" | "Inversiones" | "Tesorería" | "Gerenciales";
+export type ReportArea = "Créditos" | "Inversiones" | "Tesorería";
 
 export interface ReportDef {
   slug: string;
@@ -43,10 +43,8 @@ export const REPORTS: ReportDef[] = [
   { slug: "movimientos", area: "Tesorería", title: "Entradas y salidas", desc: "Libro de movimientos financieros del periodo.", sums: "Entradas y salidas por separado", usesDates: true },
   { slug: "corte", area: "Tesorería", title: "Cortes diarios", desc: "Saldo inicial, entradas, salidas, esperado, contado y diferencia por día.", sums: "Sin suma acumulada (saldos diarios)", usesDates: true, needsCash: true },
   { slug: "historico-caja", area: "Tesorería", title: "Histórico de caja", desc: "Movimientos de caja física con saldo posterior.", sums: "Entradas y salidas de caja", usesDates: true, needsCash: true },
-  // Gerenciales
-  { slug: "comparativo", area: "Gerenciales", title: "Comparativo entre empresas", desc: "Indicadores de APSARA y ASHIR lado a lado (siempre ambas, sólo consulta).", sums: "Totales diferenciados por empresa", usesDates: true },
-  { slug: "indicadores-cobranza", area: "Gerenciales", title: "Indicadores de cobranza", desc: "Cobranza mensual: cobros, capital, interés y moratorio.", sums: "Totales por mes", usesDates: true },
-  { slug: "resumen-inversiones", area: "Gerenciales", title: "Resumen de inversiones", desc: "Inversiones por tipo: capital, rendimientos pagados y retiros.", sums: "Totales por tipo", usesDates: false },
+  { slug: "indicadores-cobranza", area: "Créditos", title: "Cobranza mensual", desc: "Cobros por mes con capital, interés, moratorio, otros conceptos e IVA (conceptos de DetalleCobros).", sums: "Totales por mes", usesDates: true },
+  { slug: "resumen-inversiones", area: "Inversiones", title: "Resumen de inversiones", desc: "Inversiones por tipo: capital, rendimientos pagados y retiros.", sums: "Totales por tipo", usesDates: false },
 ];
 
 export interface ReportResult {
@@ -282,61 +280,21 @@ export function runReport(s: DemoState, slug: string, f: { from: string; to: str
     }
     return { headers: [{ label: "Empresa" }, { label: "Fecha" }, { label: "Saldo inicial", align: R }, { label: "Entradas", align: R }, { label: "Salidas", align: R }, { label: "Saldo esperado", align: R }, { label: "Contado", align: R }, { label: "Diferencia", align: R }, { label: "Corte" }], rows, totalLabel: "Días con movimientos", total: String(rows.length), count: rows.length };
   }
-  if (slug === "comparativo") {
-    const full = f.full ?? s;
-    const metric = (cid: CompanyId) => {
-      const cs = scopeState(full, cid);
-      const sm = summarizeAll(cs);
-      const cols = cs.collections.filter((c) => !isVoid(c.status) && inRange(c.paidAt));
-      const inv = cs.investments.map((i) => summarizeInvestment(i, cs.investmentMovements));
-      return {
-        creditos: sm.filter((x) => x.status !== "Liquidado").length,
-        colocado: sm.reduce((a, x) => a + x.credit.principalCents, 0),
-        capital: sm.reduce((a, x) => a + x.capitalBalance, 0),
-        vencido: sm.reduce((a, x) => a + x.overdue, 0),
-        intPend: sm.reduce((a, x) => a + x.interestPending, 0),
-        mor: sm.reduce((a, x) => a + x.lateFee, 0),
-        cobrado: cols.reduce((a, c) => a + collectionTotal(c), 0),
-        invCap: inv.reduce((a, x) => a + x.capital, 0),
-        rendPag: inv.reduce((a, x) => a + x.yieldsPaid, 0),
-      };
-    };
-    const a = metric("apsara");
-    const b = metric("ashir");
-    const lines: [string, keyof typeof a, boolean][] = [
-      ["Créditos vigentes", "creditos", false],
-      ["Capital colocado (monto original)", "colocado", true],
-      ["Saldo de capital", "capital", true],
-      ["Saldo vencido", "vencido", true],
-      ["Intereses pendientes", "intPend", true],
-      ["Moratorios pendientes", "mor", true],
-      ["Cobrado en el periodo", "cobrado", true],
-      ["Capital vigente de inversiones", "invCap", true],
-      ["Rendimientos pagados (bruto)", "rendPag", true],
-    ];
-    return {
-      headers: [{ label: "Indicador" }, { label: "APSARA", align: R }, { label: "ASHIR", align: R }, { label: "Suma informativa", align: R }],
-      rows: lines.map(([l, k, isMoney]) => ({ cells: [l, isMoney ? money(a[k]) : a[k], isMoney ? money(b[k]) : b[k], isMoney ? money(a[k] + b[k]) : a[k] + b[k]], csv: [l, isMoney ? p(a[k]) : a[k], isMoney ? p(b[k]) : b[k], isMoney ? p(a[k] + b[k]) : a[k] + b[k]] })),
-      totalLabel: "Empresas comparadas",
-      total: "2",
-      count: lines.length,
-    };
-  }
   if (slug === "indicadores-cobranza") {
     const list = s.collections.filter((c) => !isVoid(c.status) && matchContext(f.ctx, c.method) && inRange(c.paidAt));
-    const g = new Map<string, { n: number; cap: number; int: number; mor: number; otr: number; t: number }>();
+    const g = new Map<string, { n: number; cap: number; int: number; mor: number; otr: number; iva: number; t: number }>();
     for (const c of list) {
       const k = c.paidAt.slice(0, 7);
       const b = collectionBreakdown(c, s.installments);
-      const cur = g.get(k) ?? { n: 0, cap: 0, int: 0, mor: 0, otr: 0, t: 0 };
-      g.set(k, { n: cur.n + 1, cap: cur.cap + b.capital, int: cur.int + b.interes, mor: cur.mor + b.moratorio, otr: cur.otr + b.otros, t: cur.t + b.total });
+      const cur = g.get(k) ?? { n: 0, cap: 0, int: 0, mor: 0, otr: 0, iva: 0, t: 0 };
+      g.set(k, { n: cur.n + 1, cap: cur.cap + b.capital, int: cur.int + b.interes, mor: cur.mor + b.moratorio, otr: cur.otr + b.otros, iva: cur.iva + b.iva, t: cur.t + b.total });
     }
     const entries = Array.from(g.entries()).sort();
-    const T = entries.reduce((a, [, v]) => ({ n: a.n + v.n, cap: a.cap + v.cap, int: a.int + v.int, mor: a.mor + v.mor, otr: a.otr + v.otr, t: a.t + v.t }), { n: 0, cap: 0, int: 0, mor: 0, otr: 0, t: 0 });
+    const T = entries.reduce((a, [, v]) => ({ n: a.n + v.n, cap: a.cap + v.cap, int: a.int + v.int, mor: a.mor + v.mor, otr: a.otr + v.otr, iva: a.iva + v.iva, t: a.t + v.t }), { n: 0, cap: 0, int: 0, mor: 0, otr: 0, iva: 0, t: 0 });
     return {
-      headers: [{ label: "Mes" }, { label: "Cobros", align: R }, { label: "Capital", align: R }, { label: "Interés", align: R }, { label: "Moratorio", align: R }, { label: "Otros", align: R }, { label: "Total", align: R }],
-      rows: entries.map(([k, v]) => ({ cells: [monthLabel(k), v.n, money(v.cap), money(v.int), money(v.mor), money(v.otr), money(v.t)], csv: [k, v.n, p(v.cap), p(v.int), p(v.mor), p(v.otr), p(v.t)] })),
-      foot: ["Totales", T.n, money(T.cap), money(T.int), money(T.mor), money(T.otr), money(T.t)],
+      headers: [{ label: "Mes" }, { label: "Cobros", align: R }, { label: "Capital", align: R }, { label: "Interés", align: R }, { label: "Moratorio", align: R }, { label: "Otros", align: R }, { label: "IVA", align: R }, { label: "Total", align: R }],
+      rows: entries.map(([k, v]) => ({ cells: [monthLabel(k), v.n, money(v.cap), money(v.int), money(v.mor), money(v.otr), money(v.iva), money(v.t)], csv: [k, v.n, p(v.cap), p(v.int), p(v.mor), p(v.otr), p(v.iva), p(v.t)] })),
+      foot: ["Totales", T.n, money(T.cap), money(T.int), money(T.mor), money(T.otr), money(T.iva), money(T.t)],
       totalLabel: "Total cobrado",
       total: money(T.t),
       count: entries.length,

@@ -10,7 +10,7 @@ import { Badge, Button, Card, EmptyState, LinkButton, Segmented } from "@/compon
 import { Monogram } from "@/components/layout/logo";
 import { REPORTS, runReport } from "@/features/reports/reports";
 import { InterestMatrix } from "@/features/reports/interest-matrix";
-import { CUTOFF, CUTOFF_LABEL, cn, fdate, integer, monthLabel } from "@/lib/format";
+import { addMonths, CUTOFF, CUTOFF_LABEL, cn, fdate, integer, monthLabel, monthStart } from "@/lib/format";
 import { exportCsv } from "@/lib/export";
 import { useDemo } from "@/lib/store";
 import type { ContextFilter } from "@/lib/types";
@@ -22,7 +22,7 @@ export default function ReportPage() {
   const companyLabel = tipo === "comparativo" ? "APSARA y ASHIR (comparativo)" : company ? company.shortName : "Consolidado APSARA + ASHIR";
   const toast = useToast();
   const def = REPORTS.find((r) => r.slug === tipo);
-  const [f, setF, clear] = useQueryState({ desde: "2026-06-01", hasta: CUTOFF, contexto: "", estatus: "", agrupar: "mes", anio: "2026" });
+  const [f, setF, clear] = useQueryState({ desde: addMonths(monthStart(), -5), hasta: CUTOFF, contexto: "", estatus: "", agrupar: "mes", anio: CUTOFF.slice(0, 4) });
   const ctx = (f.contexto || prefs.context) as ContextFilter;
   const result = useMemo(() => (def ? runReport(state, def.slug, { from: def.usesDates ? f.desde : "", to: def.usesDates ? f.hasta : "", ctx, status: f.estatus, full: fullState }) : null), [state, fullState, def, f.desde, f.hasta, ctx, f.estatus]);
 
@@ -47,7 +47,7 @@ export default function ReportPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <MiniSelect label="Año" value={f.anio} onChange={(v) => setF({ anio: v })} options={[{ value: "2025", label: "2025" }, { value: "2026", label: "2026" }, { value: "2027", label: "2027" }]} />
+            <MiniSelect label="Año" value={f.anio} onChange={(v) => setF({ anio: v })} options={[-1, 0, 1].map((k) => String(Number(CUTOFF.slice(0, 4)) + k)).map((y) => ({ value: y, label: y }))} />
             <MiniSelect label="Forma de pago" value={f.contexto} onChange={(v) => setF({ contexto: v })} options={[{ value: "", label: "Filtro global" }, { value: "todas", label: "Todas" }, { value: "efectivo", label: "Efectivo" }, { value: "transferencia", label: "Transferencia" }]} />
           </div>
         </div>
