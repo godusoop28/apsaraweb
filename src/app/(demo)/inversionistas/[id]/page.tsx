@@ -2,16 +2,20 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, FolderCheck, HeartHandshake, ListChecks, MapPin, MessageSquareText, PiggyBank, Plus, User } from "lucide-react";
+import { ArrowLeft, Briefcase, FileDown, FolderCheck, HeartHandshake, ListChecks, MapPin, MessageSquareText, PiggyBank, Plus, User } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
 import { DataTable } from "@/components/data-table";
-import { Badge, Card, ChannelBadge, DefList, EmptyState, LinkButton, Notice, StatusBadge, Tabs } from "@/components/ui";
+import { Badge, Button, Card, ChannelBadge, DefList, EmptyState, LinkButton, Notice, StatusBadge, Tabs } from "@/components/ui";
 import { addressRows, contactRows, DocChecklist, EmploymentBlocks, Panel } from "@/features/people/blocks";
 import { fdate, initials, money, pct, rateLabel } from "@/lib/format";
 import { summarizeInvestment, type InvestmentSummary } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import type { InvestmentMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
+import { useState } from "react";
+import { investmentRates } from "@/lib/finance";
+import { reportInvestorStatement } from "@/features/reports/builders";
+import { ReportModal } from "@/features/reports/report-modal";
 
 type Tab = "generales" | "domicilio" | "laboral" | "beneficiarios" | "documentacion" | "inversiones" | "movimientos" | "observaciones";
 
@@ -19,6 +23,7 @@ export default function InvestorDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { state, canWrite } = useDemo();
+  const [report, setReport] = useState(false);
   const [q, setQ] = useQueryState({ tab: "generales" });
   const iv = state.investors.find((x) => x.id === id);
   if (!iv) return <NotInCompany kind="investors" id={id} backHref="/inversiones?tab=inversionistas" backLabel="Volver a inversionistas" />;
@@ -61,7 +66,11 @@ export default function InvestorDetailPage() {
                 <p className="text-[10.5px] text-muted">Rend. pagados</p>
                 <p className="tnum text-[14px] font-semibold">{money(sums.reduce((x, s) => x + s.yieldsPaid, 0))}</p>
               </div>
+              <p className="col-span-3 text-[11px] text-muted">Tasas: {investmentRates(sums.map((s) => s.investment))}</p>
             </div>
+            <Button size="sm" icon={FileDown} onClick={() => setReport(true)}>
+              Estado de cuenta
+            </Button>
             {canWrite && (
               <LinkButton size="sm" variant="primary" icon={Plus} href={`/inversiones/nueva?inversionista=${iv.id}`}>
                 Nueva inversión
@@ -70,6 +79,7 @@ export default function InvestorDetailPage() {
           </div>
         </div>
       </Card>
+      <ReportModal open={report} onOpenChange={setReport} title="Estado de cuenta del inversionista" description={`${iv.key} · ${iv.name}`} build={(_o, meta) => reportInvestorStatement(state, iv.id, meta)} />
 
       <Tabs
         value={tab}
@@ -167,7 +177,9 @@ export default function InvestorDetailPage() {
                 { key: "i", header: "Apertura", render: (s) => fdate(s.investment.startDate) },
                 { key: "c0", header: "Capital inicial", align: "right", render: (s) => money(s.investment.principalCents) },
                 { key: "c", header: "Capital vigente", align: "right", render: (s) => <b>{money(s.capital)}</b> },
-                { key: "r", header: "Tasa", render: (s) => rateLabel(s.investment.rate) },
+                { key: "r", header: "Tasa individual", render: (s) => rateLabel(s.investment.rate) },
+                { key: "fr", header: "Periodicidad", render: (s) => s.investment.frequency },
+                { key: "nx", header: "Próximo rendimiento", render: (s) => (s.nextYield ? `${fdate(s.nextYield.date)} · ${money(s.nextYield.amount)}` : "—") },
                 { key: "y", header: "Rend. pagados", align: "right", render: (s) => money(s.yieldsPaid) },
                 { key: "v", header: "Vencimiento", render: (s) => fdate(s.investment.dueDate) },
                 { key: "ch", header: "Forma", render: (s) => <ChannelBadge channel={s.investment.channel} /> },

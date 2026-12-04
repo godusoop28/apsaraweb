@@ -2,25 +2,49 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowDownCircle, ArrowUpCircle, Download, ExternalLink, Scale } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Ban, Download, ExternalLink, Plus, Scale } from "lucide-react";
 import { CompanyBadge } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { ActiveChips, DateRange, FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { Drawer, useToast } from "@/components/overlay";
 import { Badge, Button, Card, ChannelBadge, DefList, KpiCard, LinkButton, Notice, PageHeader, StatusBadge } from "@/components/ui";
-import { CUTOFF, fdate, integer, money } from "@/lib/format";
+import { CUTOFF, fdate, integer, money, parseMoney } from "@/lib/format";
+import { monthRange } from "@/lib/finance";
+import { usePerm } from "@/lib/use-perm";
+import type { CashCategory } from "@/lib/types";
+import { ConfirmDialog } from "@/components/overlay";
+import { Segmented, SelectField, TextArea, TextField } from "@/components/ui";
 import { centsPlain, exportCsv } from "@/lib/export";
 import { financialMovements, type FinancialMovement, type FinancialType } from "@/lib/movements";
 import { matchContext } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
 
-const TYPES: FinancialType[] = ["Cobro", "Reversa de cobro", "Desembolso", "Aportación", "Rendimiento", "Retiro de capital", "Retiro total", "Ajuste de caja", "Traspaso caja/banco"];
+const TYPES: FinancialType[] = ["Cobro", "Reversa de cobro", "Desembolso", "Aportación", "Rendimiento", "Retiro de capital", "Retiro total", "Ajuste de caja", "Traspaso caja/banco", "Gasto recuperable", "Movimiento bancario"];
+type LedgerForm = { type: "deposito" | "retiro"; accountId: string; date: string; concept: string; party: string; reference: string; amount: string; category: CashCategory };
 
 export default function MovimientosFinancierosPage() {
-  const { state, prefs } = useDemo();
+  const { state, prefs, actions } = useDemo();
   const toast = useToast();
-  const [f, setF, clear] = useQueryState({ q: "", tipo: "", cuenta: "", forma: "", desde: "2026-11-01", hasta: CUTOFF });
+  const can = usePerm();
+  const [f, setF, clear] = useQueryState({ q: "", tipo: "", cuenta: "", forma: "", desde: monthRange(CUTOFF).from, hasta: CUTOFF });
+  const [lf, setLf] = useState<LedgerForm | null>(null);
+  const [tried, setTried] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const ledgerOf = (id?: string) => (state.ledgerMovements ?? []).find((l) => l.id === id);
+  const saveLedger = () => {
+    if (!lf) return;
+    setTried(true);
+    const cents = parseMoney(lf.amount);
+    if (!lf.accountId || !lf.concept.trim() || cents <= 0 || !lf.date) return;
+    const r = actions.addLedgerMovement({ type: lf.type, accountId: lf.accountId, date: lf.date, concept: lf.concept.trim(), party: lf.party.trim(), reference: lf.reference.trim(), amountCents: cents, category: lf.category, method: "transferencia" });
+    if (r.ok) {
+      toast({ title: "Movimiento registrado", body: `${lf.type === "deposito" ? "Depósito" : "Retiro"} · ${money(cents)}` });
+      setLf(null);
+      setTried(false);
+    } else toast({ tone: "bad", title: "No se registró", body: r.reason });
+  };
   const [sel, setSel] = useState<FinancialMovement | null>(null);
   const all = useMemo(() => financialMovements(state), [state]);
   const accLabel = (id?: string) => {
@@ -59,6 +83,12 @@ export default function MovimientosFinancierosPage() {
         title="Movimientos financieros"
         subtitle="Libro único derivado de cobros, desembolsos, inversiones y caja: cada operación aparece una sola vez"
         actions={
+          <>
+          {can("Tesorería", "registrar") && (
+            <Button size="sm" variant="primary" icon={Plus} onClick={() => { setTried(false); setLf({ type: "retiro", accountId: state.accounts.find((a) => a.status === "Activa")?.id ?? "", date: CUTOFF, concept: "", party: "", reference: "", amount: "", category: "administrativo" }); }}>
+              Registrar movimiento
+            </Button>
+          )}
           <Button
             size="sm"
             icon={Download}
@@ -69,6 +99,7 @@ export default function MovimientosFinancierosPage() {
           >
             Exportar CSV
           </Button>
+          </>
         }
       />
       <div className="mb-3 grid gap-3 sm:grid-cols-3">
@@ -117,7 +148,7 @@ export default function MovimientosFinancierosPage() {
             ]}
           />
         </div>
-        <Notice className="mt-2">Una transferencia afecta la cuenta bancaria correspondiente y no la caja física. Las reglas de traspasos entre cuentas y excepciones están pendientes de aprobación.</Notice>
+        <Notice className="mt-2">Una transferencia afecta la cuenta bancaria correspondiente y no la caja física. El libro histórico de bancos de Access no se suma aquí porque replica cobros y pagos ya migrados; se consulta por cuenta en Conciliación bancaria.</Notice>
       </Card>
 
       <Drawer
@@ -127,9 +158,18 @@ export default function MovimientosFinancierosPage() {
         description={sel?.concept}
         footer={
           sel && (
-            <LinkButton href={sel.href} variant="primary" icon={ExternalLink}>
-              Abrir {sel.entity === "Cobro" ? "cobro" : sel.entity === "Crédito" ? "crédito" : sel.entity === "Inversión" ? "inversión" : "caja"}
-            </LinkButton>
+            <>
+              {sel.entity === "Banco" && ledgerOf(sel.id)?.sourceType === "manual" && can("Tesorería", "cancelar") && (
+                <Button variant="danger" icon={Ban} onClick={() => { setCancelReason(""); setCancelOpen(true); }}>
+                  Cancelar movimiento
+                </Button>
+              )}
+              {sel.entity !== "Banco" && (
+                <LinkButton href={sel.href} variant="primary" icon={ExternalLink}>
+                  Abrir {sel.entity === "Cobro" ? "cobro" : sel.entity === "Crédito" ? "crédito" : sel.entity === "Inversión" ? "inversión" : "caja"}
+                </LinkButton>
+              )}
+            </>
           )
         }
       >
@@ -152,6 +192,8 @@ export default function MovimientosFinancierosPage() {
                 ["Entrada", money(sel.inCents)],
                 ["Salida", money(sel.outCents)],
                 ["Estatus", sel.status],
+                ...(sel.category ? [["Categoría", sel.category === "administrativo" ? "Gasto administrativo" : sel.category === "gasto-recuperable" ? "Gasto recuperable del cliente" : "Operativo"] as [string, string]] : []),
+                ...(ledgerOf(sel.id) ? [["Capturado por", ledgerOf(sel.id)!.operator] as [string, string]] : []),
               ]}
             />
             {sel.entity === "Cobro" && (
@@ -159,6 +201,70 @@ export default function MovimientosFinancierosPage() {
                 Ver recibo
               </LinkButton>
             )}
+          </div>
+        )}
+      </Drawer>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title="Cancelar movimiento"
+        danger
+        confirmLabel="Cancelar movimiento"
+        onConfirm={() => {
+          if (!sel || cancelReason.trim().length < 3) {
+            toast({ tone: "bad", title: "Indica el motivo" });
+            return;
+          }
+          const r = actions.cancelLedgerMovement(sel.id, cancelReason.trim());
+          if (r.ok) {
+            toast({ title: "Movimiento cancelado", body: sel.folio });
+            setSel(null);
+          } else toast({ tone: "bad", title: "No se canceló", body: r.reason });
+          setCancelOpen(false);
+        }}
+      >
+        <p>El movimiento se conserva con estatus cancelado; no se elimina.</p>
+        <TextArea label="Motivo" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} className="mt-3" />
+      </ConfirmDialog>
+
+      <Drawer
+        open={!!lf}
+        onOpenChange={(o) => !o && setLf(null)}
+        title="Registrar movimiento bancario"
+        description="Depósito o retiro de una cuenta que no proviene de un cobro, crédito o inversión (p. ej. comisiones, nómina, servicios)."
+        footer={
+          <>
+            <Button onClick={() => setLf(null)}>Cancelar</Button>
+            <Button variant="primary" onClick={saveLedger}>
+              Registrar
+            </Button>
+          </>
+        }
+      >
+        {lf && (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <Segmented label="Tipo" value={lf.type} onChange={(v) => setLf({ ...lf, type: v })} options={[{ value: "retiro", label: "Retiro" }, { value: "deposito", label: "Depósito" }]} />
+            </div>
+            <SelectField className="col-span-2" label="Cuenta" required value={lf.accountId} onChange={(e) => setLf({ ...lf, accountId: e.target.value })} hint={tried && !lf.accountId ? "Selecciona la cuenta." : undefined}>
+              <option value="">Selecciona…</option>
+              {state.accounts.filter((a) => a.status === "Activa").map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.alias} {a.masked}
+                </option>
+              ))}
+            </SelectField>
+            <TextField label="Fecha" type="date" required value={lf.date} max={CUTOFF} onChange={(e) => setLf({ ...lf, date: e.target.value })} />
+            <TextField label="Importe" required inputMode="decimal" value={lf.amount} onChange={(e) => setLf({ ...lf, amount: e.target.value })} error={tried && parseMoney(lf.amount) <= 0 ? "Mayor a cero." : undefined} />
+            <TextField className="col-span-2" label="Concepto" required value={lf.concept} maxLength={300} onChange={(e) => setLf({ ...lf, concept: e.target.value })} error={tried && !lf.concept.trim() ? "Requerido." : undefined} />
+            <TextField label="Contraparte" value={lf.party} maxLength={200} onChange={(e) => setLf({ ...lf, party: e.target.value })} />
+            <TextField label="Referencia" value={lf.reference} maxLength={120} onChange={(e) => setLf({ ...lf, reference: e.target.value })} />
+            <SelectField className="col-span-2" label="Categoría" value={lf.category} onChange={(e) => setLf({ ...lf, category: e.target.value as CashCategory })}>
+              <option value="administrativo">Gasto administrativo de la empresa</option>
+              <option value="operativo">Operativo</option>
+            </SelectField>
+            <p className="col-span-2 text-[12px] text-muted">Los gastos recuperables de un cliente se registran desde «Gastos y gestiones» para que se sumen a su adeudo. Este registro no crea cobros.</p>
           </div>
         )}
       </Drawer>

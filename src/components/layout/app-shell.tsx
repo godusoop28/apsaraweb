@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, ChevronDown, ChevronRight, CircleHelp, KeyRound, Loader2, Lock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, X } from "lucide-react";
 import { CUTOFF_LABEL, cn, fdate, money } from "@/lib/format";
 import { useDemo } from "@/lib/store";
-import { installmentStatus, balanceOf, summarizeAll } from "@/lib/selectors";
+import { useNotifications } from "@/features/notifications/use-notifications";
 import type { CompanyId, ContextFilter } from "@/lib/types";
 import { NAV_GROUPS, SEGMENT_LABELS, WRITE_ROUTES, type NavItem } from "./nav";
 import { COMPANY_COLOR, COMPANY_LABEL, CompanyBadge, CompanySwitcher, ReadOnlyBlock } from "../company";
@@ -44,7 +44,7 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
     <nav aria-label="Navegación principal" className="sidebar-bg flex h-full flex-col text-white/80">
       <div className={cn("flex h-[56px] shrink-0 items-center", collapsed ? "justify-center px-2" : "px-5")}>
         <Link href="/dashboard" aria-label="Panel ejecutivo" onClick={onNavigate}>
-          <Wordmark collapsed={collapsed} />
+          <Wordmark collapsed={collapsed} logoUrl={company?.logoUrl} />
         </Link>
       </div>
       {!collapsed && (
@@ -290,47 +290,45 @@ function Popover({ open, onClose, children, className }: { open: boolean; onClos
 }
 
 function Alerts() {
-  const { state, company } = useDemo();
+  const { items, unread, markRead, canMark } = useNotifications();
   const [open, setOpen] = useState(false);
-  const items = useMemo(() => {
-    const sums = summarizeAll(state);
-    const mora = sums.filter((s) => s.status === "En mora").slice(0, 3);
-    const upcoming = state.installments.filter((r) => installmentStatus(r) === "Próxima" && balanceOf(r) > 0);
-    const dates = Array.from(new Set(upcoming.map((r) => r.creditId))).slice(0, 3);
-    return [
-      ...mora.map((s) => ({ href: `/creditos/${s.credit.id}`, title: `${s.credit.key} con saldo vencido`, sub: `${money(s.overdue)} · ${s.overdueDays} días`, tone: "bad" as const })),
-      ...dates.map((cid) => {
-        const c = state.credits.find((x) => x.id === cid)!;
-        const r = upcoming.find((x) => x.creditId === cid)!;
-        return { href: `/creditos/${cid}?tab=cuotas`, title: `${c.key} vence el ${fdate(r.dueDate)}`, sub: "Vencimiento próximo", tone: "warn" as const };
-      }),
-      ...(company?.cashEnabled ? [{ href: "/caja/corte", title: "Corte diario pendiente", sub: `Caja ${company.shortName} del ${CUTOFF_LABEL}`, tone: "info" as const }] : []),
-    ];
-  }, [state, company]);
   return (
     <div className="relative">
-      <button type="button" aria-label="Alertas internas" title="Alertas internas" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="relative flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-canvas hover:text-ink">
+      <button type="button" aria-label={`Notificaciones: ${unread.length} sin leer`} title="Notificaciones" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="relative flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-canvas hover:text-ink">
         <Bell size={18} strokeWidth={1.9} />
-        <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary ring-2 ring-white" aria-hidden />
+        {unread.length > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-bad px-1 text-[10px] font-semibold text-white ring-2 ring-white">{unread.length > 99 ? "99+" : unread.length}</span>}
       </button>
-      <Popover open={open} onClose={() => setOpen(false)} className="w-[min(340px,calc(100vw-24px))] max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[66px] max-sm:w-auto">
-        <div className="border-b border-line px-4 py-3">
-          <p className="text-[14px] font-semibold text-ink">Alertas internas</p>
-          <p className="text-[12px] text-muted">Avisos internos; no se envían al cliente.</p>
+      <Popover open={open} onClose={() => setOpen(false)} className="w-[min(360px,calc(100vw-24px))] max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[66px] max-sm:w-auto">
+        <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
+          <div>
+            <p className="text-[14px] font-semibold text-ink">Notificaciones</p>
+            <p className="text-[12px] text-muted">Vencimientos de seguros y GPS · avisos internos</p>
+          </div>
+          {unread.length > 0 && canMark && (
+            <button type="button" className="text-[12px] font-semibold text-primary hover:underline" onClick={() => markRead(unread.map((i) => i.key))}>
+              Marcar todas como leídas
+            </button>
+          )}
         </div>
         <ul className="max-h-[360px] overflow-y-auto p-1.5">
-          {items.map((it, i) => (
-            <li key={i}>
-              <Link href={it.href} onClick={() => setOpen(false)} className="flex items-start gap-3 rounded-lg px-3 py-2.5 hover:bg-canvas">
+          {items.slice(0, 8).map((it) => (
+            <li key={it.key}>
+              <Link href={it.href} onClick={() => { setOpen(false); if (!it.read) markRead([it.key]); }} className={cn("flex items-start gap-3 rounded-lg px-3 py-2.5 hover:bg-canvas", it.read && "opacity-60")}>
                 <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", it.tone === "bad" ? "bg-bad" : it.tone === "warn" ? "bg-[#d99a1e]" : "bg-info")} aria-hidden />
                 <span className="min-w-0">
                   <span className="block text-[13px] font-medium text-ink">{it.title}</span>
-                  <span className="block text-[12px] text-muted">{it.sub}</span>
+                  <span className="block truncate text-[12px] text-muted">{it.sub}</span>
                 </span>
               </Link>
             </li>
           ))}
+          {!items.length && <li className="px-3 py-6 text-center text-[12.5px] text-muted">Sin notificaciones. Las alertas aparecen al capturar vigencias de seguro y GPS en Garantías.</li>}
         </ul>
+        <div className="border-t border-line px-4 py-2 text-right">
+          <Link href="/notificaciones" onClick={() => setOpen(false)} className="text-[12.5px] font-semibold text-primary hover:underline">
+            Ver todas
+          </Link>
+        </div>
       </Popover>
     </div>
   );

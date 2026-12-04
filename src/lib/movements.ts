@@ -6,7 +6,7 @@ import type { CompanyId, ContextFilter, DemoState, MovementStatus, PaymentMethod
  * (cobros, desembolsos, movimientos de inversión, ajustes y traspasos de caja).
  * Al derivarse, cada operación aparece exactamente una vez: no hay duplicados en totales.
  */
-export type FinancialType = "Cobro" | "Reversa de cobro" | "Desembolso" | "Aportación" | "Rendimiento" | "Retiro de capital" | "Retiro total" | "Ajuste de caja" | "Traspaso caja/banco";
+export type FinancialType = "Cobro" | "Reversa de cobro" | "Desembolso" | "Aportación" | "Rendimiento" | "Retiro de capital" | "Retiro total" | "Ajuste de caja" | "Traspaso caja/banco" | "Gasto recuperable" | "Movimiento bancario";
 
 export interface FinancialMovement {
   id: string;
@@ -23,7 +23,8 @@ export interface FinancialMovement {
   bank?: string;
   reference?: string;
   party: string;
-  entity: "Crédito" | "Cobro" | "Inversión" | "Caja";
+  entity: "Crédito" | "Cobro" | "Inversión" | "Caja" | "Banco";
+  category?: string;
   key: string;
   inCents: number;
   outCents: number;
@@ -66,6 +67,14 @@ export function financialMovements(s: DemoState): FinancialMovement[] {
   for (const c of s.cashMovements) {
     if (c.sourceType) continue; // ya representado por su registro de origen
     out.push({ id: c.id, companyId: c.companyId, folio: c.folio, date: c.date, time: c.time, type: c.origin === "Traspaso" ? "Traspaso caja/banco" : "Ajuste de caja", concept: c.concept, method: "efectivo", accountId: `caja-${c.companyId}`, reference: c.reference, party: c.party, entity: "Caja", key: c.reference, inCents: c.direction === "entrada" ? c.amountCents : 0, outCents: c.direction === "salida" ? c.amountCents : 0, status: "Aplicado", href: `/caja?q=${encodeURIComponent(c.folio)}` });
+  }
+  // Movimientos del libro capturados en el sistema (salidas de gastos por transferencia y movimientos manuales).
+  // El libro histórico de Access (tabla Movimientos) NO se suma aquí: replica cobros y pagos ya migrados
+  // desde sus tablas de origen y se duplicaría. Se consulta por cuenta en conciliación bancaria.
+  for (const l of s.ledgerMovements ?? []) {
+    if (l.origin !== "sistema" || l.status === "Cancelado") continue;
+    const isIn = l.type === "deposito";
+    out.push({ id: l.id, companyId: l.companyId, folio: l.folio, date: l.date, time: l.time, dueDate: l.dueDate, type: l.sourceType === "expense" ? "Gasto recuperable" : "Movimiento bancario", concept: l.concept, method: l.method === "efectivo" ? "efectivo" : "transferencia", accountId: l.accountId, bank: bankName(l.accountId), reference: l.reference, party: l.party, entity: "Banco", key: l.sourceKey ?? l.folio, inCents: isIn ? l.amountCents : 0, outCents: isIn ? 0 : l.amountCents, status: "Aplicado", href: `/tesoreria/movimientos?q=${encodeURIComponent(l.folio)}`, category: l.category });
   }
   return out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.folio.localeCompare(a.folio));
 }

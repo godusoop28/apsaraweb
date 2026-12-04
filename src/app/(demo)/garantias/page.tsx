@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Camera, Car, Cog, Home, Package, Pencil, Plus } from "lucide-react";
+import { Camera, Car, Cog, FileDown, Home, MapPinned, Package, Pencil, Plus, ShieldAlert, ShieldCheck, ShieldX } from "lucide-react";
 import { CompanyBadge, ConsolidatedNotice } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
 import { Drawer, useToast } from "@/components/overlay";
 import { Badge, Button, Card, DefList, LinkButton, Notice, PageHeader, Segmented, SelectField, StatusBadge, TextArea, TextField } from "@/components/ui";
-import { centsToInput, CUTOFF, fdate, integer, money, parseMoney } from "@/lib/format";
+import { centsToInput, CUTOFF, fdate, fdateShort, integer, money, parseMoney } from "@/lib/format";
 import { summarizeCredit } from "@/lib/selectors";
+import { coverageStatus, DEFAULT_ALERT_DAYS, type CoverageStatus } from "@/lib/finance";
+import { reportGuarantees } from "@/features/reports/builders";
+import { ReportModal } from "@/features/reports/report-modal";
+import { KpiCard } from "@/components/ui";
 import { useDemo } from "@/lib/store";
 import type { Guarantee, GuaranteeType, VehicleDetails } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
@@ -17,14 +21,27 @@ import { useQueryState } from "@/lib/use-query-state";
 const ICON: Record<GuaranteeType, typeof Car> = { Vehículo: Car, Inmueble: Home, Maquinaria: Cog, Otro: Package };
 const TYPES: GuaranteeType[] = ["Vehículo", "Inmueble", "Maquinaria", "Otro"];
 
-type Form = { id?: string; creditId: string; type: GuaranteeType; description: string; identifier: string; value: string; ref: string; notes: string; photos: string; status: Guarantee["status"]; v: VehicleDetails };
+type Form = { id?: string; creditId: string; type: GuaranteeType; description: string; identifier: string; value: string; ref: string; notes: string; photos: string; status: Guarantee["status"]; v: VehicleDetails; insPolicy: string; insInsurer: string; insStart: string; insExpires: string; gpsProvider: string; gpsDevice: string; gpsStart: string; gpsExpires: string };
+const COVERAGE_TONE: Record<CoverageStatus, "ok" | "warn" | "bad" | "neutral"> = { Vigente: "ok", "Por vencer": "warn", "Vence hoy": "warn", Vencido: "bad", "Sin fecha": "neutral" };
+function Coverage({ date, days }: { date?: string; days: number[] }) {
+  if (!date) return <span className="text-[12px] text-muted">Pendiente de captura</span>;
+  const st = coverageStatus(date, days);
+  return (
+    <span className="flex flex-col">
+      <span className="tnum">{fdateShort(date)}</span>
+      <Badge tone={COVERAGE_TONE[st]}>{st}</Badge>
+    </span>
+  );
+}
 const emptyVeh: VehicleDetails = { vehicleType: "", brand: "", model: "", year: 2022, serial: "", engine: "", plates: "", invoice: "" };
-const emptyForm = (creditId = ""): Form => ({ creditId, type: "Vehículo", description: "", identifier: "", value: "", ref: "", notes: "", photos: "0", status: "En revisión", v: { ...emptyVeh } });
+const emptyForm = (creditId = ""): Form => ({ creditId, type: "Vehículo", description: "", identifier: "", value: "", ref: "", notes: "", photos: "0", status: "En revisión", v: { ...emptyVeh }, insPolicy: "", insInsurer: "", insStart: "", insExpires: "", gpsProvider: "", gpsDevice: "", gpsStart: "", gpsExpires: "" });
 
 export default function GarantiasPage() {
-  const { state, actions, canWrite, prefs } = useDemo();
+  const { state, actions, canWrite, prefs, company } = useDemo();
+  const days = company?.alertDays?.length ? company.alertDays : DEFAULT_ALERT_DAYS;
+  const [report, setReport] = useState(false);
   const toast = useToast();
-  const [f, setF] = useQueryState({ q: "", tipo: "", rango: "", credito: "", vista: "tabla" });
+  const [f, setF] = useQueryState({ q: "", tipo: "", rango: "", credito: "", vista: "tabla", seguro: "", gps: "" });
   const [sel, setSel] = useState<Guarantee | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [tried, setTried] = useState(false);
@@ -45,9 +62,12 @@ export default function GarantiasPage() {
       if (f.rango === "lt300" && g.valueCents >= 30000000) return false;
       if (f.rango === "300to1m" && (g.valueCents < 30000000 || g.valueCents > 100000000)) return false;
       if (f.rango === "gt1m" && g.valueCents <= 100000000) return false;
+      if (f.seguro && coverageStatus(g.insurance?.expiresAt, days) !== f.seguro) return false;
+      if (f.gps && coverageStatus(g.gps?.expiresAt, days) !== f.gps) return false;
       return true;
     });
-  }, [state, f.q, f.tipo, f.rango, f.credito]);
+  }, [state, f.q, f.tipo, f.rango, f.credito, f.seguro, f.gps, days]);
+  const cov = (k: "insurance" | "gps", st: CoverageStatus[]) => rows.filter((g) => st.includes(coverageStatus(g[k]?.expiresAt, days))).length;
 
   // Aforo por crédito (criterio ilustrativo)
   const aforo = useMemo(() => {
@@ -63,7 +83,7 @@ export default function GarantiasPage() {
   const vehicles = rows.filter((g) => g.vehicle);
 
   const openEdit = (g: Guarantee) =>
-    setForm({ id: g.id, creditId: g.creditId, type: g.type, description: g.description, identifier: g.identifier, value: centsToInput(g.valueCents), ref: g.documentRef, notes: g.notes, photos: String(g.photos), status: g.status, v: g.vehicle ? { ...g.vehicle } : { ...emptyVeh } });
+    setForm({ id: g.id, creditId: g.creditId, type: g.type, description: g.description, identifier: g.identifier, value: centsToInput(g.valueCents), ref: g.documentRef, notes: g.notes, photos: String(g.photos), status: g.status, v: g.vehicle ? { ...g.vehicle } : { ...emptyVeh }, insPolicy: g.insurance?.policy ?? "", insInsurer: g.insurance?.insurer ?? "", insStart: g.insurance?.startDate ?? "", insExpires: g.insurance?.expiresAt ?? "", gpsProvider: g.gps?.provider ?? "", gpsDevice: g.gps?.device ?? "", gpsStart: g.gps?.startDate ?? "", gpsExpires: g.gps?.expiresAt ?? "" });
 
   const save = () => {
     if (!form) return;
@@ -82,10 +102,16 @@ export default function GarantiasPage() {
       photos: Number(form.photos) || 0,
       vehicle: form.type === "Vehículo" ? form.v : undefined,
       notes: form.notes || "Registro capturado en el sistema.",
+      insurance: form.insPolicy || form.insInsurer || form.insExpires ? { policy: form.insPolicy.trim(), insurer: form.insInsurer.trim(), startDate: form.insStart || undefined, expiresAt: form.insExpires || undefined } : undefined,
+      gps: form.gpsProvider || form.gpsDevice || form.gpsExpires ? { provider: form.gpsProvider.trim(), device: form.gpsDevice.trim(), startDate: form.gpsStart || undefined, expiresAt: form.gpsExpires || undefined } : undefined,
     };
+    if ((form.insStart && form.insExpires && form.insStart > form.insExpires) || (form.gpsStart && form.gpsExpires && form.gpsStart > form.gpsExpires)) {
+      toast({ tone: "bad", title: "Revisa las vigencias", body: "La fecha de vencimiento es anterior a la de inicio." });
+      return;
+    }
     if (form.id) actions.updateGuarantee(form.id, payload);
     else actions.addGuarantee(payload);
-    toast({ title: "Simulación completada", body: form.id ? "Garantía actualizada en el sistemastración." : "Garantía agregada en el sistemastración." });
+    toast({ title: form.id ? "Garantía actualizada" : "Garantía agregada", body: form.description });
     setForm(null);
     setTried(false);
   };
@@ -97,9 +123,22 @@ export default function GarantiasPage() {
       <PageHeader
         title="Garantías"
         subtitle="Garantías generales y vehiculares por expediente · valores y documentos"
-        actions={canWrite ? <Button size="sm" variant="primary" icon={Plus} onClick={() => setForm(emptyForm(f.credito))}>Agregar garantía</Button> : undefined}
+        actions={
+          <>
+            <Button size="sm" icon={FileDown} onClick={() => setReport(true)}>Generar reporte de garantías</Button>
+            {canWrite && <Button size="sm" variant="primary" icon={Plus} onClick={() => setForm(emptyForm(f.credito))}>Agregar garantía</Button>}
+          </>
+        }
       />
       <ConsolidatedNotice className="mb-3" />
+      <div className="mb-3 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <KpiCard label="Garantías" value={integer(rows.length)} icon={ShieldCheck} tone="info" sub={money(total)} />
+        <KpiCard label="Pólizas vigentes" value={integer(cov("insurance", ["Vigente"]))} icon={ShieldCheck} tone="ok" sub={`${cov("insurance", ["Sin fecha"])} sin fecha capturada`} />
+        <KpiCard label="Pólizas por vencer" value={integer(cov("insurance", ["Por vencer", "Vence hoy"]))} icon={ShieldAlert} tone="warn" sub={`Próximos ${Math.max(...days)} días`} />
+        <KpiCard label="Pólizas vencidas" value={integer(cov("insurance", ["Vencido"]))} icon={ShieldX} tone={cov("insurance", ["Vencido"]) ? "bad" : "ok"} />
+        <KpiCard label="GPS por vencer" value={integer(cov("gps", ["Por vencer", "Vence hoy"]))} icon={MapPinned} tone="warn" sub={`${cov("gps", ["Sin fecha"])} sin fecha capturada`} />
+        <KpiCard label="GPS vencidos" value={integer(cov("gps", ["Vencido"]))} icon={MapPinned} tone={cov("gps", ["Vencido"]) ? "bad" : "ok"} />
+      </div>
       <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {TYPES.map((t) => {
           const list = rows.filter((g) => g.type === t);
@@ -126,6 +165,8 @@ export default function GarantiasPage() {
             <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Clave, descripción, placas, crédito o cliente…" />
             <MiniSelect label="Tipo" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todos" }, ...TYPES.map((t) => ({ value: t, label: t }))]} />
             <MiniSelect label="Expediente" value={f.credito} onChange={(v) => setF({ credito: v })} options={[{ value: "", label: "Todos" }, ...Array.from(new Set(state.guarantees.map((g) => g.creditId))).map((id) => ({ value: id, label: state.credits.find((c) => c.id === id)?.key ?? id }))]} />
+            <MiniSelect label="Seguro" value={f.seguro} onChange={(v) => setF({ seguro: v })} options={[{ value: "", label: "Todos" }, ...(["Vigente", "Por vencer", "Vence hoy", "Vencido", "Sin fecha"] as const).map((x) => ({ value: x, label: x === "Sin fecha" ? "Pendiente de captura" : x }))]} />
+            <MiniSelect label="GPS" value={f.gps} onChange={(v) => setF({ gps: v })} options={[{ value: "", label: "Todos" }, ...(["Vigente", "Por vencer", "Vence hoy", "Vencido", "Sin fecha"] as const).map((x) => ({ value: x, label: x === "Sin fecha" ? "Pendiente de captura" : x }))]} />
             <MiniSelect label="Rango de valor" value={f.rango} onChange={(v) => setF({ rango: v })} options={[{ value: "", label: "Todos" }, { value: "lt300", label: "< $300 mil" }, { value: "300to1m", label: "$300 mil – $1 M" }, { value: "gt1m", label: "> $1 M" }]} />
           </FilterBar>
           <Segmented size="sm" label="Vista" value={f.vista as "tabla" | "vehiculos" | "aforo"} onChange={(v) => setF({ vista: v })} options={[{ value: "tabla", label: "Tabla general" }, { value: "vehiculos", label: `Vehículos (${vehicles.length})` }, { value: "aforo", label: "Aforo por crédito" }]} />
@@ -212,7 +253,8 @@ export default function GarantiasPage() {
                 { key: "val", header: "Valor", align: "right", sort: (g) => g.valueCents, render: (g) => money(g.valueCents), footer: money(total) },
                 { key: "cr", header: "Expediente", render: (g) => <Link onClick={(e) => e.stopPropagation()} href={`/creditos/${g.creditId}`} className="font-medium text-primary hover:underline">{info(g).credit.key}</Link> },
                 { key: "cl", header: "Cliente", render: (g) => <span className="block max-w-[200px] truncate">{info(g).client.name}</span> },
-                { key: "fot", header: "Fotos", align: "right", render: (g) => g.photos },
+                { key: "seg", header: "Vence seguro", sort: (g) => g.insurance?.expiresAt ?? "9999", render: (g) => <Coverage date={g.insurance?.expiresAt} days={days} /> },
+                { key: "gps", header: "Vence GPS", sort: (g) => g.gps?.expiresAt ?? "9999", render: (g) => <Coverage date={g.gps?.expiresAt} days={days} /> },
                 { key: "st", header: "Estado", render: (g) => <StatusBadge status={g.status} /> },
                 ...(canWrite
                   ? [
@@ -279,6 +321,18 @@ export default function GarantiasPage() {
                 ["Cliente", info(sel).client.name],
               ]}
             />
+            <p className="text-[12px] font-semibold uppercase tracking-[0.05em] text-ink-2">Seguro y GPS</p>
+            <DefList
+              cols={2}
+              items={[
+                ["Aseguradora", sel.insurance?.insurer || "Pendiente de captura"],
+                ["Póliza", sel.insurance?.policy || "Pendiente de captura"],
+                ["Vigencia del seguro", sel.insurance?.expiresAt ? `${fdateShort(sel.insurance.expiresAt)} · ${coverageStatus(sel.insurance.expiresAt, days)}` : "Pendiente de captura"],
+                ["Proveedor GPS", sel.gps?.provider || "Pendiente de captura"],
+                ["Dispositivo", sel.gps?.device || "Pendiente de captura"],
+                ["Vigencia del GPS", sel.gps?.expiresAt ? `${fdateShort(sel.gps.expiresAt)} · ${coverageStatus(sel.gps.expiresAt, days)}` : "Pendiente de captura"],
+              ]}
+            />
             {sel.vehicle && (
               <>
                 <p className="text-[12px] font-semibold uppercase tracking-[0.05em] text-ink-2">Datos del vehículo</p>
@@ -319,7 +373,7 @@ export default function GarantiasPage() {
           <>
             <Button onClick={() => setForm(null)}>Cancelar</Button>
             <Button variant="primary" onClick={save}>
-              Guardar (simulación)
+              Guardar
             </Button>
           </>
         }
@@ -362,10 +416,28 @@ export default function GarantiasPage() {
                 <TextField label="Factura" value={form.v.invoice} onChange={(e) => setForm({ ...form, v: { ...form.v, invoice: e.target.value } })} />
               </>
             )}
+            <p className="col-span-2 mt-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-ink-2">Seguro</p>
+            <TextField label="Aseguradora" value={form.insInsurer} onChange={(e) => setForm({ ...form, insInsurer: e.target.value })} />
+            <TextField label="Número de póliza" value={form.insPolicy} onChange={(e) => setForm({ ...form, insPolicy: e.target.value })} />
+            <TextField label="Inicio de vigencia" type="date" value={form.insStart} onChange={(e) => setForm({ ...form, insStart: e.target.value })} />
+            <TextField label="Vencimiento de la póliza" type="date" value={form.insExpires} onChange={(e) => setForm({ ...form, insExpires: e.target.value })} />
+            <p className="col-span-2 mt-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-ink-2">GPS</p>
+            <TextField label="Proveedor" value={form.gpsProvider} onChange={(e) => setForm({ ...form, gpsProvider: e.target.value })} />
+            <TextField label="Dispositivo / IMEI" value={form.gpsDevice} onChange={(e) => setForm({ ...form, gpsDevice: e.target.value })} />
+            <TextField label="Inicio del servicio" type="date" value={form.gpsStart} onChange={(e) => setForm({ ...form, gpsStart: e.target.value })} />
+            <TextField label="Vencimiento del servicio" type="date" value={form.gpsExpires} onChange={(e) => setForm({ ...form, gpsExpires: e.target.value })} />
             <TextArea className="col-span-2" label="Observaciones" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
         )}
       </Drawer>
+      <ReportModal
+        open={report}
+        onOpenChange={setReport}
+        title="Reporte de garantías"
+        statuses={[{ value: "todos", label: "Todas" }, { value: "Vigente", label: "Vigentes" }, { value: "Por vencer", label: "Por vencer" }, { value: "Vencido", label: "Vencidas" }, { value: "Sin fecha", label: "Pendiente de captura" }]}
+        fields={[{ key: "tipo", label: "Tipo", options: [{ value: "todos", label: "Todos" }, ...TYPES.map((t) => ({ value: t, label: t }))] }]}
+        build={(o, meta) => reportGuarantees(state, o, meta, days)}
+      />
     </div>
   );
 }

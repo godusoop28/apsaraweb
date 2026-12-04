@@ -36,13 +36,14 @@ export type SessionStatus = "loading" | "anon" | "authed" | "must-change" | "err
 const ENTITY_KEYS = [
   "clients", "guarantors", "promoters", "credits", "installments", "guarantees", "collections", "investors", "investments",
   "investmentMovements", "banks", "accounts", "cashMovements", "cashCuts", "documents", "drafts",
+  "ledgerMovements", "bankImports", "bankLines", "reconciliations", "files", "notificationReads", "generatedDocs",
 ] as const;
 type EntityKey = (typeof ENTITY_KEYS)[number];
 
 interface Patch {
   upserts: Partial<Record<EntityKey, { id: string }[]>>;
   deletes: Partial<Record<EntityKey, string[]>>;
-  meta: Partial<Pick<DemoState, "companies" | "permissions" | "catalogs" | "seq" | "cashOpening">>;
+  meta: Partial<Pick<DemoState, "companies" | "permissions" | "catalogs" | "seq" | "cashOpening" | "templates">>;
   audit: AuditEvent[];
 }
 
@@ -54,6 +55,7 @@ function emptyState(): DemoState {
     investors: [], investments: [], investmentMovements: [], banks: [], accounts: [], cashMovements: [], cashOpening: { apsara: 0, ashir: 0 },
     cashOpeningCents: 0, cashCuts: [], documents: [], audit: [], users: [], permissions: buildPermissions(), catalogs, drafts: [],
     seq: { apsara: { ...z }, ashir: { ...z }, audit: 0, ids: 0 },
+    ledgerMovements: [], bankImports: [], bankLines: [], reconciliations: [], files: [], notificationReads: [], generatedDocs: [], templates: [],
   };
 }
 
@@ -102,6 +104,8 @@ interface Ctx {
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   reload: () => Promise<void>;
+  /** Espera a que el servidor confirme todas las operaciones enviadas. */
+  flush: () => Promise<void>;
   /** Último error del servidor al guardar (se muestra como aviso). */
   syncError: { id: number; message: string } | null;
 }
@@ -155,7 +159,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const loadState = useCallback(async () => {
     refreshCutoff();
     const r = await api<{ version: number; state: DemoState }>("/state");
-    base.current = r.state;
+    base.current = { ...emptyState(), ...r.state };
     if (inflight.current === 0) show(r.state);
     setHydrated(true);
   }, [show]);
@@ -219,6 +223,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       (fn) => show(fn(ref.current)),
       () => companyRef.current,
       () => userRef.current?.name ?? "Usuario",
+      () => userRef.current?.id ?? "anon",
     );
     const wrapped = {} as Record<string, (...args: unknown[]) => unknown>;
     for (const [name, fn] of Object.entries(local) as [string, (...a: unknown[]) => unknown][]) {
@@ -266,6 +271,10 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setSession({ status: "anon", user: null });
   }, [show]);
 
+  const flush = useCallback(async () => {
+    await queue.current.catch(() => undefined);
+  }, []);
+
   const reload = useCallback(async () => {
     try {
       await loadState();
@@ -279,8 +288,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const companyOf = useCallback((id: CompanyId) => full.companies.find((c) => c.id === id) ?? COMPANIES.find((c) => c.id === id)!, [full.companies]);
   const canWrite = prefs.company !== "consolidado" && session.user?.role !== "Consulta" && session.user?.role !== "Dirección";
   const value = useMemo(
-    () => ({ state: scoped, fullState: full, prefs, setPrefs, hydrated, actions, company, canWrite, companyOf, session, pending, login, logout, reload, syncError }),
-    [scoped, full, prefs, setPrefs, hydrated, actions, company, canWrite, companyOf, session, pending, login, logout, reload, syncError],
+    () => ({ state: scoped, fullState: full, prefs, setPrefs, hydrated, actions, company, canWrite, companyOf, session, pending, login, logout, reload, flush, syncError }),
+    [scoped, full, prefs, setPrefs, hydrated, actions, company, canWrite, companyOf, session, pending, login, logout, reload, flush, syncError],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

@@ -89,7 +89,7 @@ export default function CajaPage() {
             <Button
               icon={Download}
               onClick={() => {
-                exportCsv(`caja-${company?.id ?? "consolidado"}-${range.from}-a-${range.to}`, ["Folio", "Fecha", "Hora", "Tipo", "Origen", "Concepto", "Cliente / inversionista", "Referencia", "Importe", "Saldo posterior"], inRange.map((r) => [r.folio, r.date, r.time, r.direction, r.origin, r.concept, r.party, r.reference, (r.amountCents / 100).toFixed(2), (r.after / 100).toFixed(2)]));
+                exportCsv(`caja-${company?.id ?? "consolidado"}-${range.from}-a-${range.to}`, ["Folio", "Fecha", "Hora", "Tipo", "Origen", "Categoría", "Concepto", "Cliente / inversionista", "Referencia", "Importe", "Saldo posterior"], inRange.map((r) => [r.folio, r.date, r.time, r.direction, r.origin, r.category ?? "operativo", r.concept, r.party, r.reference, (r.amountCents / 100).toFixed(2), (r.after / 100).toFixed(2)]));
                 toast({ title: "Respaldo del periodo exportado", body: "Los movimientos siguen en el historial; ya no es necesario borrarlos cada mes." });
               }}
             >
@@ -193,6 +193,7 @@ export default function CajaPage() {
             { key: "d", header: "Fecha / hora", sort: (r) => r.date + r.time, render: (r) => <span>{fdate(r.date)} <span className="text-muted">{r.time}</span></span> },
             { key: "t", header: "Tipo", render: (r) => <Badge tone={r.direction === "entrada" ? "ok" : "warn"} icon={r.direction === "entrada" ? ArrowDownLeft : ArrowUpRight}>{r.direction === "entrada" ? "Entrada" : "Salida"}</Badge> },
             { key: "o", header: "Origen", sort: (r) => r.origin, render: (r) => r.origin },
+            { key: "cat", header: "Categoría", sort: (r) => r.category ?? "", render: (r) => (r.category === "administrativo" ? <Badge tone="neutral">Gasto administrativo</Badge> : r.category === "gasto-recuperable" ? <Badge tone="info">Gasto recuperable</Badge> : <span className="text-muted">Operativo</span>) },
             { key: "c", header: "Concepto", render: (r) => <span className="block max-w-[220px] truncate">{r.concept}</span> },
             { key: "p", header: "Cliente / inversionista", render: (r) => <span className="block max-w-[180px] truncate text-ink-2">{r.party}</span> },
             { key: "r", header: "Referencia", render: (r) => <span className="text-ink-2">{r.reference}</span> },

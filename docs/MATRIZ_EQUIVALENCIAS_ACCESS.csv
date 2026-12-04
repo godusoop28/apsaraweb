@@ -1,0 +1,27 @@
+access_tabla,access_campo,web_entidad,web_campo,conversion,clasificacion
+Entidades,IdEntidad,clients|investors,legacyId,"texto; clave con ceros a la izquierda",conservar
+Clientes,Clave,credits,key,"copia literal incluidos sufijos",conservar
+Clientes,Monto,credits,principalCents,"Currency a centavos enteros",conservar
+Clientes,TasaInteres,credits,rate.value,"porcentaje mensual",conservar
+Clientes,IntMoratorio,credits,lateRate.value,"porcentaje",conservar
+Clientes,Fecha,credits,startDate,"fecha sin hora y sin zona horaria",conservar
+DetalleDocumentos,Concepto,installments,concept|kind,"CAPITAL/INT/GTOS/NOTARIO; gastos con bloque expense",corregir
+DetalleDocumentos,Importe,installments,originalCents,"centavos; nulo no equivale a cero",conservar
+DetalleDocumentos,Vencimiento,installments,dueDate,"fecha sin hora",conservar
+Cobros,IdCobro,collections,legacyId|folio,"folio XXX-CB-n con sufijo si se repite",conservar
+Cobros,Factura,collections,invoice,"texto",conservar
+DetalleCobros,PagoSaldo,collections,allocations.toBalanceCents,"centavos",conservar
+DetalleCobros,PagoMorat,collections,allocations.toLateFeeCents,"centavos",conservar
+DetalleCobros,PagoIVA,collections,allocations.vatCents,"centavos",conservar
+DetalleCobros,IdDocumento=0,collections,extras,"concepto suelto; legacyReview si no es claro",modernizar
+Inversores,Clave,investments,key,"copia literal",conservar
+Inversores,TasaRend,investments,rate,"porcentaje y periodicidad",conservar
+DetalleDocumentos2,*,investments,schedule,"calendario de rendimientos",conservar
+Pagos|DetallePagos,*,investmentMovements,*,"rendimiento / retiro",conservar
+Garantias|DetalleGarantias,*,guarantees,vehicle,"seguro y GPS se capturan en el sistema",conservar+nuevo
+Movimientos,*,ledgerMovements,*,"DEP=deposito; CANC=Cancelado; categoria por palabras clave",conservar
+Bancos|DetalleBancos,*,banks|accounts,*,"cuenta enmascarada",conservar
+Conceptos|Conceptos2|Frecuencias|Estados,*,catalogs,*,"catalogo",conservar
+Personal,"* excepto Contraseña y Clave",staff,*,"columnas secretas omitidas",conservar-parcial
+Usuarios,*,-,-,"no se migra",excluido
+Comisiones|ComPagada|DetalleCom,*,-,-,"reglas no documentadas",pendiente

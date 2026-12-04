@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { ContractDocs } from "@/features/documents/contract-docs";
+import { INVESTMENT_TEMPLATES } from "@/lib/templates";
 import { ArrowDownCircle, ArrowLeft, CalendarClock, ClipboardList, Coins, FileSignature, FileText, ListChecks, Printer, ScrollText } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
 import { DataTable } from "@/components/data-table";
@@ -301,7 +303,10 @@ export default function InvestmentDetailPage() {
         )}
 
         {tab === "contratos" && (
+          <div className="space-y-3">
+          <ContractDocs sourceType="investment" sourceId={inv.id} types={INVESTMENT_TEMPLATES} />
           <Card className="p-3">
+            <p className="mb-1 text-[13px] font-semibold">Formatos operativos del sistema</p>
             <ul className="divide-y divide-line-soft">
               {docs.map((d) => (
                 <li key={d.id} className="flex items-center gap-3 py-2.5">
@@ -316,6 +321,7 @@ export default function InvestmentDetailPage() {
               ))}
             </ul>
           </Card>
+          </div>
         )}
       </div>
 

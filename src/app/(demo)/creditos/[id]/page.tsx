@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, History, Layers, ListChecks, MessageSquareText, Pencil, Printer, RefreshCw, Repeat, ScrollText, ShieldCheck, UserCheck, Users, Wallet, Files } from "lucide-react";
+import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, History, Layers, ListChecks, MessageSquareText, Pencil, Printer, RefreshCw, Repeat, ScrollText, ShieldCheck, UserCheck, Users, Wallet, Files, ReceiptText } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { Modal, useToast } from "@/components/overlay";
 import { Badge, Button, Card, ChannelBadge, DefList, EmptyState, LinkButton, Notice, StatusBadge, Tabs } from "@/components/ui";
 import { CuotasPanel } from "@/features/credits/cuotas-panel";
-import { CreditStatement } from "@/features/credits/statement";
+import { ChronoStatement } from "@/features/credits/chrono-statement";
+import { ContractDocs } from "@/features/documents/contract-docs";
+import { ExpensesPanel } from "@/features/expenses/expenses-panel";
+import { CREDIT_TEMPLATES } from "@/lib/templates";
 import { CUTOFF, CUTOFF_LABEL, diffDays, fdate, initials, money, rateLabel } from "@/lib/format";
 import { MODE_LABEL } from "@/lib/schedule";
 import { collectionBreakdown, collectionTotal, isVoid, summarizeCredit } from "@/lib/selectors";
@@ -17,7 +20,7 @@ import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
 import type { Collection } from "@/lib/types";
 
-type Tab = "registro" | "cuotas" | "estado-cuenta" | "movimientos" | "contratos";
+type Tab = "registro" | "cuotas" | "estado-cuenta" | "movimientos" | "gastos" | "contratos";
 
 function Section({ title, icon: Icon, children, className, aside }: { title: string; icon: typeof Layers; children: React.ReactNode; className?: string; aside?: React.ReactNode }) {
   return (
@@ -93,6 +96,7 @@ export default function CreditDetailPage() {
     { value: "cuotas", label: <span title="Cuotas y vencimientos">Cuotas y venc.</span>, icon: CalendarClock },
     { value: "estado-cuenta", label: <span>Estado de cuenta</span>, icon: FileText },
     { value: "movimientos", label: <span title="Movimientos realizados">Mvtos realizados</span>, icon: ListChecks, count: collections.length },
+    { value: "gastos", label: <span>Gastos</span>, icon: ReceiptText },
     { value: "contratos", label: <span>Contratos</span>, icon: FileSignature },
   ];
   const aforo = sum.capitalBalance ? gValue / sum.capitalBalance : 0;
@@ -350,7 +354,9 @@ export default function CreditDetailPage() {
 
         {tab === "cuotas" && <CuotasPanel credit={credit} rows={sum.rows} />}
 
-        {tab === "estado-cuenta" && <CreditStatement summary={sum} collections={state.collections} client={client} />}
+        {tab === "estado-cuenta" && <ChronoStatement credit={credit} />}
+
+        {tab === "gastos" && <ExpensesPanel clientId={credit.clientId} creditId={credit.id} />}
 
         {tab === "movimientos" && (
           <Card className="p-3">
@@ -380,7 +386,10 @@ export default function CreditDetailPage() {
         )}
 
         {tab === "contratos" && (
+          <div className="space-y-3">
+          <ContractDocs sourceType="credit" sourceId={credit.id} types={CREDIT_TEMPLATES} />
           <Card className="p-3">
+            <p className="mb-1 text-[13px] font-semibold">Formatos operativos del sistema</p>
             <ul className="divide-y divide-line-soft">
               {docs.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5">
@@ -400,6 +409,7 @@ export default function CreditDetailPage() {
             </ul>
             <p className="mt-2 text-[11.5px] text-muted">Plantillas visuales sin texto jurídico definitivo. La redacción final usará los documentos que el cliente autorice.</p>
           </Card>
+          </div>
         )}
       </div>
 

@@ -13,10 +13,16 @@ export function Monogram({ size = 36 }: { size?: number }) {
   );
 }
 
-export function Wordmark({ collapsed, light = true }: { collapsed?: boolean; light?: boolean }) {
+/** Si la empresa configuró su logotipo oficial (company.logoUrl, servido desde /branding), se usa; nunca se inventa uno. */
+export function Wordmark({ collapsed, light = true, logoUrl }: { collapsed?: boolean; light?: boolean; logoUrl?: string }) {
   return (
     <div className="flex items-center gap-2.5">
-      <Monogram size={collapsed ? 32 : 34} />
+      {logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logoUrl} alt="Logotipo de la empresa" className={collapsed ? "h-8 w-8 rounded object-contain" : "h-[34px] w-[34px] rounded object-contain"} />
+      ) : (
+        <Monogram size={collapsed ? 32 : 34} />
+      )}
       {!collapsed && (
         <div className="leading-none">
           <span className={`font-serif text-[24px] font-semibold tracking-[0.01em] ${light ? "text-white" : "text-ink"}`}>Apsara</span>

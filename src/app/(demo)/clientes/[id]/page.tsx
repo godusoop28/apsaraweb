@@ -1,19 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, FileText, FolderCheck, History, MapPin, Plus, User, Users } from "lucide-react";
+import { ArrowLeft, Briefcase, FolderCheck, History, MapPin, Plus, ReceiptText, User, Users } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
-import { DataTable } from "@/components/data-table";
-import { Badge, Card, ChannelBadge, DefList, EmptyState, LinkButton, Notice, StatusBadge, Tabs } from "@/components/ui";
-import { addressRows, contactRows, DocChecklist, EmploymentBlocks, Panel } from "@/features/people/blocks";
+import { Badge, Card, DefList, EmptyState, LinkButton, Notice, Tabs } from "@/components/ui";
+import { addressRows, contactRows, EmploymentBlocks, Panel } from "@/features/people/blocks";
+import { ClientDocuments } from "@/features/people/doc-manager";
+import { ClientFinancialHistory } from "@/features/clients/financial-history";
+import { ExpensesPanel } from "@/features/expenses/expenses-panel";
+import { clientFinancials } from "@/lib/finance";
 import { CUTOFF, fdate, initials, money } from "@/lib/format";
-import { collectionTotal, isVoid, summarizeAll, type CreditSummary } from "@/lib/selectors";
+import { summarizeAll } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
-import type { Collection } from "@/lib/types";
 
-type Tab = "generales" | "domicilio" | "laboral" | "aval" | "documentacion" | "historial";
+type Tab = "generales" | "domicilio" | "laboral" | "aval" | "documentacion" | "historial" | "gastos";
 
 function age(birth?: string) {
   if (!birth) return "—";
@@ -34,11 +35,8 @@ export default function ClientDetailPage() {
   const moral = client.personType === "Persona moral";
   const sums = summarizeAll(state).filter((s) => s.credit.clientId === client.id);
   const creditIds = sums.map((s) => s.credit.id);
-  const guarantees = state.guarantees.filter((g) => creditIds.includes(g.creditId));
   const related = state.guarantors.filter((g) => creditIds.includes(g.creditId));
-  const collections = state.collections.filter((c) => creditIds.includes(c.creditId)).sort((a, b) => b.paidAt.localeCompare(a.paidAt));
   const docsCount = client.documents.filter((d) => d.status === "Disponible" || d.status === "No aplica").length;
-  const renewals = sums.filter((s) => s.credit.renewal);
 
   return (
     <div className="anim-fade">
@@ -71,8 +69,8 @@ export default function ClientDetailPage() {
                 <p className="text-[14px] font-semibold">{sums.length}</p>
               </div>
               <div className="rounded-lg bg-canvas px-3 py-1">
-                <p className="text-[10.5px] text-muted">Saldo capital</p>
-                <p className="tnum text-[14px] font-semibold">{money(sums.reduce((x, s) => x + s.capitalBalance, 0))}</p>
+                <p className="text-[10.5px] text-muted">Adeudo total</p>
+                <p className="tnum text-[14px] font-semibold">{money(clientFinancials(state, client.id).total.total)}</p>
               </div>
               <div className="rounded-lg bg-canvas px-3 py-1">
                 <p className="text-[10.5px] text-muted">Documentos</p>
@@ -100,6 +98,7 @@ export default function ClientDetailPage() {
           { value: "aval", label: "Aval y referencias", icon: Users, count: related.length + client.references.length },
           { value: "documentacion", label: "Documentación", icon: FolderCheck },
           { value: "historial", label: "Historial financiero", icon: History, count: sums.length },
+          { value: "gastos", label: "Gastos y gestiones", icon: ReceiptText },
         ]}
       />
 
@@ -220,89 +219,11 @@ export default function ClientDetailPage() {
           </div>
         )}
 
-        {tab === "documentacion" && <DocChecklist documents={client.documents} />}
+        {tab === "documentacion" && <ClientDocuments client={client} />}
 
-        {tab === "historial" && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-              {[
-                ["Créditos asociados", sums.length],
-                ["Vigentes", sums.filter((s) => s.status !== "Liquidado").length],
-                ["Liquidados", sums.filter((s) => s.status === "Liquidado").length],
-                ["Garantías", guarantees.length],
-                ["Cobros", collections.length],
-                ["Renovaciones", renewals.length],
-              ].map(([l, v]) => (
-                <div key={String(l)} className="rounded-lg border border-line bg-white px-3 py-1.5">
-                  <p className="text-[11px] text-muted">{l}</p>
-                  <p className="text-[16px] font-semibold">{v}</p>
-                </div>
-              ))}
-            </div>
-            <Card className="p-3">
-              <p className="mb-2 text-[13px] font-semibold">Créditos</p>
-              <DataTable<CreditSummary>
-                caption="Créditos del cliente"
-                rows={sums}
-                rowKey={(s) => s.credit.id}
-                onRowClick={(s) => router.push(`/creditos/${s.credit.id}`)}
-                paginate={false}
-                empty={<EmptyState icon={FileText} title="Sin créditos" />}
-                columns={[
-                  { key: "k", header: "Clave", render: (s) => <span className="font-semibold text-primary">{s.credit.key}</span> },
-                  { key: "f", header: "Inicio", render: (s) => fdate(s.credit.startDate) },
-                  { key: "m", header: "Monto", align: "right", render: (s) => money(s.credit.principalCents) },
-                  { key: "s", header: "Saldo de capital", align: "right", render: (s) => money(s.capitalBalance) },
-                  { key: "v", header: "Saldo vencido", align: "right", render: (s) => money(s.overdue) },
-                  { key: "c", header: "Forma de pago", render: (s) => <ChannelBadge channel={s.credit.channel} /> },
-                  { key: "r", header: "Renovación", render: (s) => (s.credit.renewal ? fdate(s.credit.renewal.date) : "—") },
-                  { key: "st", header: "Estatus", render: (s) => <StatusBadge status={s.status} /> },
-                ]}
-              />
-            </Card>
-            <div className="grid gap-3 xl:grid-cols-2">
-              <Card className="p-3">
-                <p className="mb-2 text-[13px] font-semibold">Cobros recientes</p>
-                <DataTable<Collection>
-                  caption="Cobros del cliente"
-                  rows={collections}
-                  rowKey={(c) => c.id}
-                  pageSize={10}
-                  onRowClick={(c) => router.push(`/cobranza/${c.id}`)}
-                  columns={[
-                    { key: "f", header: "Folio", render: (c) => <span className="font-medium text-primary">{c.folio}</span> },
-                    { key: "d", header: "Fecha efectiva", render: (c) => fdate(c.paidAt) },
-                    { key: "cr", header: "Crédito", render: (c) => state.credits.find((x) => x.id === c.creditId)?.key },
-                    { key: "t", header: "Total", align: "right", render: (c) => <span className={isVoid(c.status) ? "text-muted line-through" : ""}>{money(collectionTotal(c))}</span> },
-                    { key: "m", header: "Forma", render: (c) => <ChannelBadge channel={c.method} /> },
-                  ]}
-                />
-              </Card>
-              <Card className="p-3">
-                <p className="mb-2 text-[13px] font-semibold">Garantías y documentos</p>
-                <ul className="space-y-1.5 text-[12.5px]">
-                  {guarantees.map((g) => (
-                    <li key={g.id} className="flex items-center justify-between rounded-lg bg-canvas px-3 py-1.5">
-                      <span>
-                        {g.key} · {g.description}
-                      </span>
-                      <span className="tnum font-medium">{money(g.valueCents)}</span>
-                    </li>
-                  ))}
-                  {guarantees.length === 0 && <li className="text-muted">Sin garantías.</li>}
-                </ul>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {sums.map((s) => (
-                    <Link key={s.credit.id} href={`/documentos/estado-credito--${s.credit.id}`} className="rounded-md border border-line px-2 py-1 text-[12px] text-primary hover:bg-canvas">
-                      Estado de cuenta {s.credit.key}
-                    </Link>
-                  ))}
-                </div>
-                <p className="mt-3 text-[12px] text-muted">Observaciones: {sums[0]?.credit.notesCollection.text ?? "—"}</p>
-              </Card>
-            </div>
-          </div>
-        )}
+        {tab === "historial" && <ClientFinancialHistory clientId={client.id} />}
+
+        {tab === "gastos" && <ExpensesPanel clientId={client.id} />}
       </div>
     </div>
   );

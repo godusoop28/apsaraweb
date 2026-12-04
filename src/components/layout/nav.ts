@@ -18,7 +18,6 @@ import {
   Landmark,
   Layers,
   ListChecks,
-  MessageCircle,
   PiggyBank,
   Plus,
   Receipt,
@@ -32,6 +31,10 @@ import {
   Workflow,
   CreditCard,
   Scissors,
+  Bell,
+  FileCog,
+  GitCompareArrows,
+  ReceiptText,
 } from "lucide-react";
 
 export interface NavItem {
@@ -56,6 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Panel ejecutivo", href: "/dashboard", icon: Home },
       { label: "Agenda de vencimientos", href: "/vencimientos", icon: CalendarDays },
+      { label: "Notificaciones", href: "/notificaciones", icon: Bell },
     ],
   },
   {
@@ -65,6 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Cartera de créditos", href: "/creditos", icon: Layers, match: ["/creditos"] },
       { label: "Nuevo crédito", href: "/creditos/nuevo", icon: Plus, write: true },
       { label: "Garantías", href: "/garantias", icon: ShieldCheck, match: ["/garantias"] },
+      { label: "Gastos y gestiones", href: "/gastos", icon: ReceiptText, match: ["/gastos"] },
       { label: "Cobranza", href: "/cobranza", icon: Wallet, match: ["/cobranza"] },
       { label: "Historial de cobros", href: "/cobranza?tab=cobros", icon: History },
     ],
@@ -83,6 +88,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Tesorería",
     items: [
       { label: "Bancos y cuentas", href: "/tesoreria/bancos", icon: Landmark, match: ["/tesoreria/bancos", "/tesoreria/cuentas"] },
+      { label: "Conciliación bancaria", href: "/tesoreria/conciliacion", icon: GitCompareArrows, match: ["/tesoreria/conciliacion"] },
       { label: "Movimientos financieros", href: "/tesoreria/movimientos", icon: CreditCard, match: ["/tesoreria/movimientos"] },
       { label: "Caja", href: "/caja", icon: Coins },
       { label: "Cortes", href: "/caja/corte", icon: Scissors },
@@ -103,6 +109,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Catálogos", href: "/configuracion/catalogos", icon: BookOpen },
       { label: "Usuarios", href: "/configuracion/usuarios", icon: UserCog },
+      { label: "Plantillas documentales", href: "/configuracion/plantillas", icon: FileCog },
       { label: "Roles y permisos", href: "/configuracion/permisos", icon: KeyRound },
       { label: "Bitácora", href: "/configuracion/bitacora", icon: ListChecks },
       { label: "Respaldos", href: "/configuracion/respaldo", icon: Database },
@@ -114,7 +121,6 @@ export const NAV_GROUPS: NavGroup[] = [
     future: true,
     items: [
       { label: "Comisiones automatizadas", href: "/mejoras#comisiones", icon: Sparkles, future: true },
-      { label: "WhatsApp", href: "/mejoras#whatsapp", icon: MessageCircle, future: true },
       { label: "Integración administrativa", href: "/mejoras#integracion", icon: Building2, future: true },
     ],
   },
@@ -153,6 +159,10 @@ export const SEGMENT_LABELS: Record<string, string> = {
   respaldo: "Respaldos",
   migracion: "Diagnóstico y migración",
   mejoras: "Mejoras futuras",
+  notificaciones: "Notificaciones",
+  gastos: "Gastos y gestiones",
+  conciliacion: "Conciliación bancaria",
+  plantillas: "Plantillas documentales",
 };
 
 export const NAV_ICON_FALLBACK = ClipboardList;
