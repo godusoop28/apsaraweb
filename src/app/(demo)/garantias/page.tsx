@@ -261,7 +261,7 @@ export default function GarantiasPage() {
                         key: "ed",
                         header: <span className="sr-only">Editar</span>,
                         render: (g: Guarantee) => (
-                          <button type="button" aria-label={`Editar ${g.key}`} title="Editar (simulación)" onClick={(e) => { e.stopPropagation(); openEdit(g); }} className="rounded-md p-1.5 text-ink-2 hover:bg-canvas">
+                          <button type="button" aria-label={`Editar ${g.key}`} title="Editar" onClick={(e) => { e.stopPropagation(); openEdit(g); }} className="rounded-md p-1.5 text-ink-2 hover:bg-canvas">
                             <Pencil size={14} />
                           </button>
                         ),

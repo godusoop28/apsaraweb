@@ -17,6 +17,8 @@ import { useQueryState } from "@/lib/use-query-state";
 
 interface Row {
   client: Client;
+  /** Claves de expediente de Express (Clientes.Clave), una por crédito. */
+  keys: string[];
   credits: number;
   balance: number;
   last?: string;
@@ -39,13 +41,14 @@ export default function ClientesPage() {
         const last = [...cols, ...mine.map((s) => s.credit.startDate)].sort().pop();
         return {
           client: c,
+          keys: mine.map((s) => s.credit.key).sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
           credits: mine.length,
           balance: mine.reduce((x, s) => x + s.capitalBalance, 0),
           last,
           status: mine.some((s) => s.status === "En mora") ? "En mora" : mine.some((s) => s.status === "Activo") ? "Activo" : "Liquidado",
         } as Row;
       })
-      .filter((r) => (!t || r.client.name.toLowerCase().includes(t) || r.client.key.toLowerCase().includes(t) || r.client.rfc.toLowerCase().includes(t) || (r.client.legacyId ?? "").includes(t)) && (!f.tipo || r.client.personType === f.tipo));
+      .filter((r) => (!t || r.client.name.toLowerCase().includes(t) || r.client.key.toLowerCase().includes(t) || (r.client.previousKey ?? "").toLowerCase().includes(t) || r.keys.some((k) => k.toLowerCase().includes(t)) || r.client.rfc.toLowerCase().includes(t) || (r.client.legacyId ?? "").includes(t)) && (!f.tipo || r.client.personType === f.tipo));
   }, [state, f.q, f.tipo]);
 
   void collectionTotal;
@@ -65,7 +68,7 @@ export default function ClientesPage() {
       address: { street: form.street || "Por capturar", colony: form.colony || "—", municipality: form.municipality || "—", state: form.state, zip: form.zip || "—" },
       notes: form.notes,
     });
-    toast({ title: "Simulación completada", body: "Cliente registrado en el sistemastración." });
+    toast({ title: "Cliente registrado", body: "El expediente quedó en revisión; los datos faltantes pueden completarse con «Editar datos»." });
     setF({ nuevo: "" });
     router.push(`/clientes/${id}`);
   };
@@ -76,7 +79,7 @@ export default function ClientesPage() {
       <ConsolidatedNotice className="mb-3" />
       <Card className="p-4">
         <FilterBar className="mb-4">
-          <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Nombre, clave, RFC o id. heredado…" />
+          <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Nombre, clave de Express (P0063), RFC o id. heredado…" />
           <MiniSelect label="Tipo de persona" value={f.tipo} onChange={(v) => setF({ tipo: v })} options={[{ value: "", label: "Todas" }, { value: "Persona física", label: "Persona física" }, { value: "Persona moral", label: "Persona moral" }]} />
           <span className="ml-auto self-center text-[13px] text-ink-2">{integer(rows.length)} clientes</span>
         </FilterBar>
@@ -98,7 +101,9 @@ export default function ClientesPage() {
                     <Link href={`/clientes/${r.client.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-ink hover:text-primary hover:underline">
                       {r.client.name}
                     </Link>
-                    <p className="text-[11.5px] text-muted">{r.client.key}</p>
+                    <p className="text-[11.5px] text-muted" title="Claves de expediente de Express (una por crédito) · clave interna de la persona en el sistema">
+                      {r.keys.length ? <b className="font-mono text-ink-2">{r.keys.join(" · ")}</b> : "Sin expedientes"} <span className="text-muted">· interna {r.client.key}</span>
+                    </p>
                   </div>
                 </div>
               ),

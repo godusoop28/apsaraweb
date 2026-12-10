@@ -14,11 +14,13 @@ import { ChronoStatement } from "@/features/credits/chrono-statement";
 import { ContractDocs } from "@/features/documents/contract-docs";
 import { ExpensesPanel } from "@/features/expenses/expenses-panel";
 import { CREDIT_TEMPLATES } from "@/lib/templates";
-import { CUTOFF, CUTOFF_LABEL, diffDays, fdate, initials, money, rateLabel } from "@/lib/format";
+import { CUTOFF, diffDays, fdate, initials, money, rateLabel } from "@/lib/format";
 import { MODE_LABEL } from "@/lib/schedule";
 import { collectionBreakdown, collectionTotal, isVoid, summarizeCredit } from "@/lib/selectors";
 import { accessAforo, accessPosition } from "@/lib/finance";
 import { useDemo } from "@/lib/store";
+import { usePerm } from "@/lib/use-perm";
+import { CreditAdminModal } from "@/features/credits/credit-edit";
 import { useQueryState } from "@/lib/use-query-state";
 import type { Collection } from "@/lib/types";
 
@@ -52,9 +54,11 @@ export default function CreditDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { state, canWrite, companyOf } = useDemo();
+  const { state, canWrite, companyOf, reload } = useDemo();
   const [q, setQ] = useQueryState({ tab: "registro" });
   const [modal, setModal] = useState<"renovacion" | "docs" | null>(null);
+  const [editCredit, setEditCredit] = useState(false);
+  const can = usePerm();
   const [navList, setNavList] = useState<string[] | null>(null);
   const tab = q.tab as Tab;
 
@@ -127,7 +131,7 @@ export default function CreditDetailPage() {
                 <ChannelBadge channel={credit.channel} />
                 <Badge tone="neutral">{MODE_LABEL[credit.mode]}</Badge>
                 <span className="text-[11.5px] text-muted" title="Identificador heredado ilustrativo; no es único entre empresas">Legado {credit.legacyId ?? "—"}</span>
-                {credit.renewal && <Badge tone="warn">Renovación (simulación)</Badge>}
+                {credit.renewal && <Badge tone="warn">Renovación</Badge>}
               </div>
             </div>
           </div>
@@ -166,10 +170,10 @@ export default function CreditDetailPage() {
         </div>
         {/* Barra de acciones */}
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line-soft pt-2.5">
-          <Button size="sm" icon={Pencil} disabled={!canWrite} onClick={() => toast({ title: "Edición (simulación)", body: "En el sistema definitivo abrirá el formulario con bitácora de cambios.", tone: "info" })}>
+          <Button size="sm" icon={Pencil} disabled={!canWrite || !can("Créditos", "editar")} onClick={() => setEditCredit(true)}>
             Editar
           </Button>
-          <Button size="sm" icon={RefreshCw} onClick={() => toast({ title: "Expediente actualizado", body: `Saldos recalculados con la fecha de corte ${CUTOFF_LABEL}.`, tone: "info" })}>
+          <Button size="sm" icon={RefreshCw} onClick={() => reload().then(() => toast({ title: "Expediente actualizado", body: "Datos vueltos a leer del servidor.", tone: "info" }))}>
             Actualizar
           </Button>
           {sum.status !== "Liquidado" && canWrite && (
@@ -444,6 +448,7 @@ export default function CreditDetailPage() {
           ))}
         </ul>
       </Modal>
+      <CreditAdminModal credit={credit} open={editCredit} onClose={() => setEditCredit(false)} />
     </div>
   );
 }

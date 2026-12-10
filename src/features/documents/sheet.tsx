@@ -53,8 +53,9 @@ const cutParts = (sourceId: string) => {
 export function docExists(s: DemoState, type: DocType, sourceId: string) {
   if (isCreditDoc(type)) return s.credits.some((c) => c.id === sourceId);
   if (isInvDoc(type)) return s.investments.some((c) => c.id === sourceId);
-  if (type === "recibo-cobro") return s.collections.some((c) => c.id === sourceId);
-  if (type === "recibo-inversion") return s.investmentMovements.some((c) => c.id === sourceId);
+  // El recibo necesita también el crédito / la inversión: un rol puede ver cobros (Tesorería) sin tener acceso a créditos.
+  if (type === "recibo-cobro") return s.collections.some((c) => c.id === sourceId && s.credits.some((cr) => cr.id === c.creditId && s.clients.some((cl) => cl.id === cr.clientId)));
+  if (type === "recibo-inversion") return s.investmentMovements.some((c) => c.id === sourceId && s.investments.some((i) => i.id === c.investmentId && s.investors.some((v) => v.id === i.investorId)));
   const { cid, date } = cutParts(sourceId);
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= CUTOFF && s.companies.some((c) => c.id === cid && c.cashEnabled) && s.cashMovements.some((m) => m.companyId === cid);
 }
@@ -314,7 +315,7 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
       <>
         <H title="Recibo de cobro" folio={c.folio} date={c.paidAt} />
         <Grid items={[["Cliente", client.name], ["Crédito", credit.key], ["Fecha de registro", fdate(c.recordedAt)], ["Fecha de pago", fdate(c.paidAt)], ["Forma de pago", c.method === "efectivo" ? "Efectivo" : "Transferencia"], ["Banco / referencia", c.method === "transferencia" ? `${c.bank} · ${c.reference}` : "—"], ["Estatus", c.status], ["Operador", c.operator]]} />
-        {c.status === "Revertido" && <p className="mt-2 text-[11px] font-semibold text-[#A1242D]">COBRO REVERTIDO (simulación) el {fdate(c.reversedAt)}.</p>}
+        {c.status === "Revertido" && <p className="mt-2 text-[11px] font-semibold text-[#A1242D]">COBRO REVERTIDO el {fdate(c.reversedAt)}.</p>}
         <SimpleTable
           head={["Concepto", "Vencimiento", "Pago a saldo", "Pago a moratorio", "Pago a IVA", "Total"]}
           rows={[...c.allocations.map((a) => [a.concept, fdate(a.dueDate), money(a.toBalanceCents), money(a.toLateFeeCents), money(a.toVatCents ?? 0), money(a.toBalanceCents + a.toLateFeeCents + (a.toVatCents ?? 0))]), ...c.extras.map((e) => [e.label, "—", money(e.cents), money(0), money(e.vatCents ?? 0), money(e.cents + (e.vatCents ?? 0))])]}

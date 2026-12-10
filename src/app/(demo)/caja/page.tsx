@@ -12,6 +12,7 @@ import { addDays, CUTOFF, CUTOFF_LABEL, fdate, money, monthLabel, monthStart, pa
 import { cashBalanceAt, cashWithRunning } from "@/lib/selectors";
 import { CASH_HISTORY_START } from "@/lib/config";
 import { useDemo } from "@/lib/store";
+import { cashModeOf } from "@/lib/config";
 import type { CashMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 import { exportCsv } from "@/lib/export";
@@ -55,8 +56,8 @@ export default function CajaPage() {
         <Card>
           <EmptyState
             icon={Landmark}
-            title={company && !company.cashEnabled ? `${company.shortName} no tiene caja física habilitada` : "El filtro de transferencias no utiliza caja física"}
-            description={company && !company.cashEnabled ? "Según el perfil de la empresa (provisional, pendiente de aprobación), esta empresa opera por transferencias. Sus cobros y pagos se reflejan en las cuentas bancarias, no en caja." : "Las transferencias se reflejan en cuentas bancarias, no en la caja física."}
+            title={company && cashModeOf(company) === "cuentas" ? `${company.shortName} registra su efectivo en cuentas internas` : company && !company.cashEnabled ? `${company.shortName} no tiene caja física habilitada` : "El filtro de transferencias no utiliza caja física"}
+            description={company && cashModeOf(company) === "cuentas" ? `${company.shortName} sí recibe y paga en efectivo, pero —como en Express— no lleva caja física ni cortes: cada operación en efectivo se asienta en sus cuentas internas por concepto (CAP, ORD, MOR, GPS, GTOS, REND…). Consulta esos movimientos en Tesorería.` : company && !company.cashEnabled ? "Según el perfil de la empresa, esta empresa no maneja efectivo. Sus cobros y pagos se reflejan en las cuentas bancarias." : "Las transferencias se reflejan en cuentas bancarias, no en la caja física."}
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <LinkButton href="/tesoreria/movimientos" variant="primary">Ver movimientos bancarios</LinkButton>
@@ -96,8 +97,8 @@ export default function CajaPage() {
               Exportar periodo (respaldo)
             </Button>
             {canWrite && (
-              <Button icon={Plus} onClick={() => setOp({ direction: "salida", concept: "Gasto menor", party: `${company?.shortName ?? ""} (interno)`, reference: "", amount: "", time: "17:45" })}>
-                Registrar operación de ejemplo
+              <Button icon={Plus} onClick={() => setOp({ direction: "salida", concept: "", party: "", reference: "", amount: "", time: "12:00" })}>
+                Registrar operación de caja
               </Button>
             )}
             {canWrite && <LinkButton href="/caja/corte" variant="primary" icon={Calculator}>Corte diario</LinkButton>}
@@ -210,7 +211,7 @@ export default function CajaPage() {
       <Modal
         open={!!op}
         onOpenChange={(o) => !o && setOp(null)}
-        title="Registrar operación de caja (ejemplo)"
+        title="Registrar operación de caja"
         description={`${company?.shortName ?? ""} · ${CUTOFF_LABEL}`}
         size="sm"
         footer={
@@ -226,7 +227,7 @@ export default function CajaPage() {
                   toast(r.ok ? { title: "Operación registrada", body: "Se agregó al día en curso de la caja." } : { title: "No se registró", body: r.reason, tone: "info" });
                 }}
               >
-                Registrar (simulación)
+                Registrar
               </Button>
             </>
           )

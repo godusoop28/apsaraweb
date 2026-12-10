@@ -50,7 +50,7 @@ function CompanyProfiles() {
           <p className="mt-2 text-[11.5px] text-ink-2">{c.notes}</p>
           {canWrite && (
             <Button size="sm" icon={Pencil} className="mt-2" onClick={() => setEdit({ ...c })}>
-              Editar perfil (simulación)
+              Editar perfil
             </Button>
           )}
         </Card>
@@ -68,7 +68,7 @@ function CompanyProfiles() {
                 variant="primary"
                 onClick={() => {
                   actions.updateCompany(edit.id, edit);
-                  toast({ title: "Perfil actualizado (simulación)", body: "Las pantallas se adaptan al nuevo perfil." });
+                  toast({ title: "Perfil actualizado", body: "Las pantallas se adaptan al nuevo perfil." });
                   setEdit(null);
                 }}
               >
@@ -121,7 +121,7 @@ export default function CatalogosPage() {
 
   return (
     <div className="anim-fade">
-      <PageHeader title="Catálogos" subtitle="Catálogos operativos editables mediante simulación local · las claves heredadas son identificadores de ejemplo" />
+      <PageHeader title="Catálogos" subtitle="Catálogos operativos editables · las claves heredadas son identificadores de ejemplo" />
       <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
         <Card className="h-fit p-1.5">
           <ul>
@@ -197,7 +197,7 @@ export default function CatalogosPage() {
                 disabled={!edit.key.trim() || !edit.name.trim()}
                 onClick={() => {
                   actions.upsertCatalogItem(cat, edit);
-                  toast({ title: "Catálogo actualizado (simulación)" });
+                  toast({ title: "Catálogo actualizado" });
                   setEdit(null);
                 }}
               >

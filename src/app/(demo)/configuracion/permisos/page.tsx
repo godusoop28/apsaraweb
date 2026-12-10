@@ -33,7 +33,7 @@ export default function PermisosPage() {
             disabled={!dirty}
             onClick={() => {
               actions.setPermissions(draft);
-              toast({ title: "Simulación completada", body: "Matriz guardada en el sistemastración." });
+              toast({ title: "Permisos guardados", body: "La matriz se aplica en el servidor a lecturas y escrituras." });
             }}
           >
             Guardar cambios

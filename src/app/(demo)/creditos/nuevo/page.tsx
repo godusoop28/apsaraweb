@@ -9,6 +9,7 @@ import { InstallmentsTable } from "@/features/credits/installments-table";
 import { addMonths, centsToInput, CUTOFF, cn, fdate, money, parseMoney } from "@/lib/format";
 import { buildSchedule, MODE_LABEL } from "@/lib/schedule";
 import { useDemo } from "@/lib/store";
+import { cashModeOf } from "@/lib/config";
 import { useQueryState } from "@/lib/use-query-state";
 import type { Channel, ExtraConcept, GuaranteeType, PlanMode } from "@/lib/types";
 
@@ -23,6 +24,7 @@ interface Draft {
   newPhone: string;
   channel: Channel;
   mode: PlanMode;
+  capitalAtMaturity?: boolean;
   creditType: string;
   amount: string;
   start: string;
@@ -37,6 +39,8 @@ interface Draft {
   guarantorPhone: string;
   guarantees: { type: GuaranteeType; description: string; value: string; ref: string }[];
   gps: string;
+  /** Clave del expediente en Express (Clientes.Clave), capturada a mano como en Access. */
+  legacyKey: string;
   extras: ExtraConcept[];
   promoterId: string;
   notes: string;
@@ -53,19 +57,21 @@ const EMPTY: Draft = {
   channel: "efectivo",
   mode: "saldos_insolutos",
   creditType: "Crédito a medida",
-  amount: "100000.00",
+  amount: "",
   start: CUTOFF,
-  term: "12",
+  term: "",
   frequency: "Mensual",
-  rate: "3.00",
+  rate: "",
   ratePeriod: "mensual",
-  lateRate: "5.00",
+  lateRate: "",
   renewal: "",
   hasGuarantor: true,
   guarantorName: "",
   guarantorPhone: "",
-  guarantees: [{ type: "Vehículo", description: "Vehículo de ejemplo", value: "150000.00", ref: "FAC-D900" }],
-  gps: "3800.00",
+  // Sin importes de ejemplo: antes se precargaban un vehículo de $150,000 y un GPS de $3,800 que podían guardarse como reales.
+  guarantees: [],
+  gps: "",
+  legacyKey: "",
   extras: [],
   promoterId: "",
   notes: "",
@@ -76,7 +82,8 @@ const EMPTY: Draft = {
 export default function NuevoCreditoPage() {
   const { state, actions, company } = useDemo();
   const companyId = company?.id ?? "apsara";
-  const cashAllowed = !!company?.cashEnabled;
+  const cashMode = cashModeOf(company);
+  const cashAllowed = cashMode !== "ninguno";
   const router = useRouter();
   const toast = useToast();
   const [step, setStep] = useState(0);
@@ -121,8 +128,8 @@ export default function NuevoCreditoPage() {
   }, [step, d, principal]);
 
   const preview = useMemo(
-    () => buildSchedule({ creditId: "nuevo", companyId, mode: d.mode, principalCents: principal, term, rate: { value: Number(d.rate) || 0, period: d.ratePeriod }, startDate: d.start, gps: parseMoney(d.gps) ? { label: "GPS (ejemplo)", cents: parseMoney(d.gps) } : undefined }),
-    [companyId, d.mode, principal, term, d.rate, d.ratePeriod, d.start, d.gps],
+    () => buildSchedule({ creditId: "nuevo", companyId, mode: d.mode, principalCents: principal, term, rate: { value: Number(d.rate) || 0, period: d.ratePeriod }, startDate: d.start, gps: parseMoney(d.gps) ? { label: "GPS", cents: parseMoney(d.gps) } : undefined, capitalAtMaturity: !!d.capitalAtMaturity && d.mode !== "pago_fijo" }),
+    [companyId, d.mode, principal, term, d.rate, d.ratePeriod, d.start, d.gps, d.capitalAtMaturity],
   );
 
   const next = () => {
@@ -160,6 +167,7 @@ export default function NuevoCreditoPage() {
         channel: d.channel,
         disbursementAccountId: d.channel === "transferencia" && d.disbursementAccountId ? d.disbursementAccountId : undefined,
         mode: d.mode,
+        capitalAtMaturity: !!d.capitalAtMaturity && d.mode !== "pago_fijo" ? true : undefined,
         creditType: d.creditType,
         startDate: d.start,
         renewalDate: d.renewal || undefined,
@@ -173,20 +181,21 @@ export default function NuevoCreditoPage() {
         notes: d.notes,
       },
       guarantor: d.hasGuarantor
-        ? { name: d.guarantorName, rfc: "AVXX******", curp: "AVXX******", contact: { home: "", work: "", mobile: d.guarantorPhone || "33 **** 0000", whatsapp: "", email: "aval@example.com" }, address: { street: "Por capturar", colony: "—", municipality: "—", state: "Jalisco", zip: "—" } }
+        ? { name: d.guarantorName, rfc: "", curp: "", contact: { home: "", work: "", mobile: d.guarantorPhone, whatsapp: "", email: "" }, address: { street: "", colony: "", municipality: "", state: "", zip: "" } }
         : undefined,
       guarantees: d.guarantees
         .filter((g) => g.description.trim())
-        .map((g) => ({ type: g.type, description: g.description, identifier: "Por capturar", valueCents: parseMoney(g.value), appraisalDate: CUTOFF, documentRef: g.ref || "—", status: "En revisión" as const, risk: "Medio" as const, notes: "Alta desde esta pantallastración." })),
+        .map((g) => ({ type: g.type, description: g.description, identifier: "", valueCents: parseMoney(g.value), appraisalDate: CUTOFF, documentRef: g.ref, status: "En revisión" as const, risk: "Medio" as const, notes: "Alta desde el registro de crédito." })),
       extras: d.extras,
       gpsCents: parseMoney(d.gps) || undefined,
       cashDisbursement: d.channel === "efectivo" && d.cashOut && cashAllowed,
+      legacyKey: d.legacyKey.trim() || undefined,
     });
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {}
-    toast({ title: "Simulación completada", body: "Crédito registrado." });
-    router.push(`/creditos/${id}`);
+    toast({ title: "Crédito registrado", body: id ? "El calendario quedó pendiente de validar." : "No se registró: revisa la clave del expediente." });
+    if (id) router.push(`/creditos/${id}`);
   };
 
   const err = (k: string) => (tried ? errors[k] : undefined);
@@ -194,7 +203,7 @@ export default function NuevoCreditoPage() {
 
   return (
     <div className="anim-fade">
-      <PageHeader title="Nuevo crédito" subtitle="Alta guiada en cuatro pasos. Se guarda únicamente como simulación local." actions={<Button icon={Save} onClick={saveDraft}>Guardar borrador</Button>} />
+      <PageHeader title="Nuevo crédito" subtitle="Alta guiada en cuatro pasos." actions={<Button icon={Save} onClick={saveDraft}>Guardar borrador</Button>} />
 
       <Card className="mb-4 px-5 py-4">
         <ol className="flex flex-wrap items-center gap-2" aria-label="Pasos">
@@ -265,6 +274,13 @@ export default function NuevoCreditoPage() {
                     </option>
                   ))}
                 </SelectField>
+                {d.mode !== "pago_fijo" && (
+                  <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-ink-2">
+                    <input type="checkbox" checked={!!d.capitalAtMaturity} onChange={(e) => set({ capitalAtMaturity: e.target.checked })} />
+                    Capital al vencimiento (un solo pago de capital al final, como CAPITAL con NumPagos = 1 en Express)
+                  </label>
+                )}
+                <TextField label="Clave del expediente (Express)" placeholder="Ej. P0138 · PREF0058 (opcional)" value={d.legacyKey ?? ""} onChange={(e) => set({ legacyKey: e.target.value.toUpperCase() })} error={d.legacyKey && state.credits.some((c) => c.key.toUpperCase() === d.legacyKey.trim().toUpperCase()) ? "Esa clave ya existe en la empresa." : undefined} hint="Como en Access se captura a mano; si se deja vacía, el sistema asigna una clave interna única." />
                 <SelectField label="Tipo de crédito" value={d.creditType} onChange={(e) => set({ creditType: e.target.value })}>
                   <option>Crédito a medida</option>
                   <option>Crédito simple</option>
@@ -315,7 +331,7 @@ export default function NuevoCreditoPage() {
               <div>
                 <div className="flex items-center justify-between">
                   <h2 className="text-[16px] font-semibold">Garantías</h2>
-                  <Button size="sm" variant="ghost" icon={Plus} onClick={() => set({ guarantees: [...d.guarantees, { type: "Otro", description: "", value: "0.00", ref: "" }] })}>
+                  <Button size="sm" variant="ghost" icon={Plus} onClick={() => set({ guarantees: [...d.guarantees, { type: "Otro", description: "", value: "", ref: "" }] })}>
                     Añadir garantía
                   </Button>
                 </div>
@@ -346,7 +362,7 @@ export default function NuevoCreditoPage() {
                 </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
-                <TextField label="Cargo GPS (ejemplo)" inputMode="decimal" value={d.gps} onChange={(e) => set({ gps: e.target.value })} hint="Se agrega como concepto al plan." />
+                <TextField label="Cargo GPS" inputMode="decimal" value={d.gps} onChange={(e) => set({ gps: e.target.value })} hint="Se agrega como concepto al plan." />
                 <SelectField label="Promotor (informativo)" value={d.promoterId} onChange={(e) => set({ promoterId: e.target.value })} hint="No calcula comisiones.">
                   <option value="">Sin promotor</option>
                   {state.promoters.filter((p) => p.scope === "Créditos").map((p) => (
@@ -355,15 +371,6 @@ export default function NuevoCreditoPage() {
                     </option>
                   ))}
                 </SelectField>
-                <div className="flex items-end">
-                  <Button
-                    size="sm"
-                    icon={Plus}
-                    onClick={() => set({ extras: [...d.extras, { id: `e${d.extras.length + 1}`, label: "Seguro (ejemplo)", cents: 120000 }] })}
-                  >
-                    Cargo adicional de ejemplo
-                  </Button>
-                </div>
               </div>
               {d.extras.length > 0 && (
                 <ul className="flex flex-wrap gap-2">
@@ -438,7 +445,7 @@ export default function NuevoCreditoPage() {
 
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Guardar crédito" confirmLabel="Guardar crédito" onConfirm={finish}>
         Se creará el crédito para <b>{clientLabel}</b> por <b>{money(principal)}</b> y se guardará en el sistema con su tabla de pagos.
-        <span className="mt-2 block text-[12px] text-muted">{centsToInput(principal) !== "0.00" && `Desembolso ${d.channel === "efectivo" ? (d.cashOut ? "en efectivo: se registrará una salida en la caja de la empresa" : "en efectivo sin movimiento de caja") : "por transferencia (no afecta caja física)"}.`}</span>
+        <span className="mt-2 block text-[12px] text-muted">{centsToInput(principal) !== "0.00" && `Desembolso ${d.channel === "efectivo" ? (d.cashOut ? (cashMode === "cuentas" ? "en efectivo: se registrará un retiro de la cuenta interna CAP (como en Express)" : "en efectivo: se registrará una salida en la caja de la empresa") : "en efectivo sin movimiento de caja") : "por transferencia (no afecta caja física)"}.`}</span>
       </ConfirmDialog>
     </div>
   );

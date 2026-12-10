@@ -55,7 +55,7 @@ export default function CobroDetailPage() {
             </LinkButton>
             {canWrite && c.status === "Emitido" && (
               <Button size="sm" icon={Undo2} onClick={() => setRev(true)}>
-                Revertir (simulación)
+                Revertir
               </Button>
             )}
             <LinkButton size="sm" href={`/documentos/recibo-cobro--${c.id}`} variant="primary" icon={Printer}>
@@ -158,7 +158,7 @@ export default function CobroDetailPage() {
       <Modal
         open={rev}
         onOpenChange={setRev}
-        title="Revertir cobro (simulación)"
+        title="Revertir cobro"
         description={`${c.folio} · ${money(collectionTotal(c))}`}
         size="sm"
         footer={

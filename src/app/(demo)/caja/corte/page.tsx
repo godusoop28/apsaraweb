@@ -11,6 +11,7 @@ import { CASH_HISTORY_START } from "@/lib/config";
 import { CUTOFF, cn, fdate, money, parseMoney, centsToInput } from "@/lib/format";
 import { dayCashSummary } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
+import { cashModeOf } from "@/lib/config";
 import type { CashCut, CashOrigin } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 
@@ -37,7 +38,7 @@ export default function CortePage() {
       <div className="anim-fade">
         <PageHeader title="Cortes" subtitle="Corte de caja física" />
         <Card>
-          <EmptyState icon={Landmark} title={`${company.shortName} no tiene caja física habilitada`} description="Los cortes de caja sólo aplican a la empresa con caja en el perfil de la empresa. Las transferencias se concilian por cuenta bancaria." action={<LinkButton href="/tesoreria/cuentas" variant="primary">Ver cuentas</LinkButton>} />
+          <EmptyState icon={Landmark} title={cashModeOf(company) === "cuentas" ? `${company.shortName} no hace cortes de caja` : `${company.shortName} no tiene caja física habilitada`} description={cashModeOf(company) === "cuentas" ? "Como en Express, esta empresa registra su efectivo en cuentas internas por concepto y no hace cortes de caja. Revisa los saldos por cuenta en Tesorería." : "Los cortes de caja sólo aplican a la empresa con caja en el perfil de la empresa. Las transferencias se concilian por cuenta bancaria."} action={<LinkButton href="/tesoreria/cuentas" variant="primary">Ver cuentas</LinkButton>} />
         </Card>
       </div>
     );
@@ -177,23 +178,23 @@ export default function CortePage() {
               {cut ? "Ver documento del corte" : "Previsualizar corte"}
             </LinkButton>
             {canWrite && (
-              <Button variant="primary" icon={Calculator} disabled={needsNote} onClick={() => setConfirm(true)}>
-                {cut ? "Volver a confirmar corte (simulación)" : "Confirmar corte (simulación)"}
+              <Button variant="primary" icon={Calculator} disabled={needsNote || !!cut} onClick={() => setConfirm(true)}>
+                {cut ? "Corte ya registrado" : "Confirmar corte"}
               </Button>
             )}
           </div>
-          <Notice className="mt-3">Diferencia calculada solo aritméticamente. No cierra la caja de producción.</Notice>
+          <Notice className="mt-3">Al confirmar, el servidor vuelve a calcular el saldo inicial, las entradas, las salidas y el esperado; si no coinciden con lo mostrado, el corte se rechaza. Sólo se registra un corte por día.</Notice>
         </Card>
       </div>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
         title="Confirmar corte de caja"
-        confirmLabel="Confirmar simulación"
+        confirmLabel="Confirmar corte"
         onConfirm={() => {
           const r = actions.saveCashCut(date, countedCents, notes, d.expected, d.opening);
           setConfirm(false);
-          toast(r.ok ? { title: "Corte confirmado", body: `Corte del ${fdate(date)} guardado; documento de ejemplo generado. Los movimientos se conservan.` } : { title: "No se guardó", body: r.reason, tone: "info" });
+          toast(r.ok ? { title: "Corte confirmado", body: `Corte del ${fdate(date)} guardado; documento generado (formato de demostración). Los movimientos se conservan.` } : { title: "No se guardó", body: r.reason, tone: "info" });
         }}
       >
         Saldo esperado {money(d.expected)} · contado {money(countedCents)} · diferencia {money(diff)}. Se guardará el corte con el usuario y la hora.

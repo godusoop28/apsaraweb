@@ -199,8 +199,15 @@ function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }
       const cl = state.clients.find((x) => x.id === c.clientId)!;
       if (hit(c.key, cl.name, c.legacyId && `legado ${c.legacyId}`)) out.push({ kind: "Crédito", title: `${c.key} · ${cl.name}`, sub: `${money(c.principalCents)} · legado ${c.legacyId ?? "—"}`, href: `/creditos/${c.id}`, companyId: c.companyId });
     }
-    for (const c of state.clients) if (hit(c.key, c.name, c.rfc)) out.push({ kind: "Cliente", title: c.name, sub: `${c.key} · ${c.personType}`, href: `/clientes/${c.id}`, companyId: c.companyId });
-    for (const v of state.investors) if (hit(v.key, v.name)) out.push({ kind: "Inversionista", title: v.name, sub: v.key, href: `/inversionistas/${v.id}`, companyId: v.companyId });
+    // En Express la clave pertenece al expediente: la persona se encuentra también por las claves de sus créditos/inversiones.
+    for (const c of state.clients) {
+      const ks = state.credits.filter((x) => x.clientId === c.id).map((x) => x.key);
+      if (hit(c.key, c.name, c.rfc, c.previousKey, ...ks)) out.push({ kind: "Cliente", title: c.name, sub: `${ks.length ? `Express ${ks.join(" · ")} · ` : ""}interna ${c.key} · ${c.personType}`, href: `/clientes/${c.id}`, companyId: c.companyId });
+    }
+    for (const v of state.investors) {
+      const ks = state.investments.filter((x) => x.investorId === v.id).map((x) => x.key);
+      if (hit(v.key, v.name, v.previousKey, ...ks)) out.push({ kind: "Inversionista", title: v.name, sub: `${ks.length ? `Express ${ks.join(" · ")} · ` : ""}interna ${v.key}`, href: `/inversionistas/${v.id}`, companyId: v.companyId });
+    }
     for (const i of state.investments) {
       const iv = state.investors.find((x) => x.id === i.investorId)!;
       if (hit(i.key, iv.name)) out.push({ kind: "Inversión", title: `${i.key} · ${iv.name}`, sub: money(i.principalCents), href: `/inversiones/${i.id}`, companyId: i.companyId });

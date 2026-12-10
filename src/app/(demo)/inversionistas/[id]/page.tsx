@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, FileDown, FolderCheck, HeartHandshake, ListChecks, MapPin, MessageSquareText, PiggyBank, Plus, User } from "lucide-react";
+import { ArrowLeft, Pencil, Briefcase, FileDown, FolderCheck, HeartHandshake, ListChecks, MapPin, MessageSquareText, PiggyBank, Plus, User } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { Badge, Button, Card, ChannelBadge, DefList, EmptyState, LinkButton, Notice, StatusBadge, Tabs } from "@/components/ui";
@@ -15,6 +15,8 @@ import { useQueryState } from "@/lib/use-query-state";
 import { useState } from "react";
 import { investmentRates } from "@/lib/finance";
 import { reportFilterFields, reportInvestorStatement } from "@/features/reports/builders";
+import { PersonEditModal } from "@/features/people/person-edit";
+import { usePerm } from "@/lib/use-perm";
 import { ReportModal } from "@/features/reports/report-modal";
 
 type Tab = "generales" | "domicilio" | "laboral" | "beneficiarios" | "documentacion" | "inversiones" | "movimientos" | "observaciones";
@@ -24,6 +26,8 @@ export default function InvestorDetailPage() {
   const router = useRouter();
   const { state, canWrite } = useDemo();
   const [report, setReport] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const can = usePerm();
   const [q, setQ] = useQueryState({ tab: "generales" });
   const iv = state.investors.find((x) => x.id === id);
   if (!iv) return <NotInCompany kind="investors" id={id} backHref="/inversiones?tab=inversionistas" backLabel="Volver a inversionistas" />;
@@ -45,7 +49,9 @@ export default function InvestorDetailPage() {
             <div className="min-w-0">
               <h1 className="truncate font-serif text-[22px] font-semibold leading-tight text-ink">{iv.name}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
-                <span className="rounded-md border border-line bg-white px-2 py-px font-semibold">{iv.key}</span>
+                {sums.length > 0 && <span className="rounded-md border border-primary/30 bg-primary-soft px-2 py-px font-mono font-semibold text-primary" title="Claves de Express de sus inversiones (Inversores.Clave)">{sums.map((s) => s.investment.key).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).join(" · ")}</span>}
+                <span className="rounded-md border border-line bg-white px-2 py-px font-semibold" title="Clave interna de la persona en el sistema">interna {iv.key}</span>
+                {iv.previousKey && <span className="text-muted" title="La clave generada en la migración coincidía con la de otra persona; se corrigió sin fusionar registros">antes {iv.previousKey}</span>}
                 <CompanyBadge id={iv.companyId} />
                 <Badge tone="neutral">{iv.personType}</Badge>
                 <span className="text-muted">Legado {iv.legacyId ?? "—"} · alta {fdate(iv.createdAt)}</span>
@@ -71,6 +77,11 @@ export default function InvestorDetailPage() {
             <Button size="sm" icon={FileDown} onClick={() => setReport(true)}>
               Estado de cuenta
             </Button>
+            {canWrite && can("Inversiones", "editar") && (
+              <Button size="sm" icon={Pencil} onClick={() => setEdit(true)}>
+                Editar datos
+              </Button>
+            )}
             {canWrite && (
               <LinkButton size="sm" variant="primary" icon={Plus} href={`/inversiones/nueva?inversionista=${iv.id}`}>
                 Nueva inversión
@@ -224,6 +235,7 @@ export default function InvestorDetailPage() {
           </Panel>
         )}
       </div>
+      <PersonEditModal kind="investor" person={iv} open={edit} onClose={() => setEdit(false)} />
     </div>
   );
 }

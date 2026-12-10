@@ -11,6 +11,7 @@ import { financialMovements } from "@/lib/movements";
 import { MODE_SHORT } from "@/lib/schedule";
 import { balanceOf, cashBalanceAt, collectionBreakdown, investmentSchedule, isVoid, matchContext, portfolioAt, summarizeAll, summarizeInvestment } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
+import { cashModeOf } from "@/lib/config";
 import type { CompanyId, DemoState } from "@/lib/types";
 
 type Period = "mes" | "6m" | "custom";
@@ -150,7 +151,7 @@ export default function DashboardPage() {
         <Kpi label="Rendimientos pendientes" value={money(m.rendPend)} def="Rendimientos programados en el calendario de cada inversión, vencidos y sin pago." href="/inversiones/rendimientos" tone={m.rendPend ? "bad" : undefined} />
         <Kpi label={`Cobros del periodo`} value={money(m.colTotal)} def={`Total cobrado ${periodLabel}, sin revertidos. Capital recuperado: ${money(m.capRec)}.`} href="/reportes/cobros" />
         <Kpi label="Entradas / salidas" value={`${moneyShort(m.inC)} / ${moneyShort(m.outC)}`} def={`Movimientos financieros del periodo (${periodLabel}); cada operación cuenta una vez.`} href="/tesoreria/movimientos" />
-        <Kpi label="Saldo de caja" value={cash === null ? "No aplica" : money(cash)} def={cash === null ? (consolidated ? "Consulta la caja por empresa; el consolidado no es saldo disponible." : "La empresa no tiene caja física habilitada.") : "Saldo de caja física al cierre del corte."} href="/caja" />
+        <Kpi label="Saldo de caja" value={cash === null ? "No aplica" : money(cash)} def={cash === null ? (consolidated ? "Consulta la caja por empresa; el consolidado no es saldo disponible." : cashModeOf(company) === "cuentas" ? "Sin caja física: el efectivo se asienta en cuentas internas por concepto (Tesorería), como en Express." : "La empresa no tiene caja física habilitada.") : "Saldo de caja física al cierre del corte."} href="/caja" />
       </div>
 
 
@@ -213,7 +214,7 @@ export default function DashboardPage() {
         </SectionCard>
       </div>
 
-      <SectionCard className="mt-3" title="Actividad operativa reciente" subtitle="Últimas operaciones registradas en la bitácora del sistemastración" icon={Activity} actions={<Link href="/configuracion/bitacora" className="text-[12px] font-semibold text-primary hover:underline">Ver bitácora</Link>}>
+      <SectionCard className="mt-3" title="Actividad operativa reciente" subtitle="Últimas operaciones registradas en la bitácora del sistema" icon={Activity} actions={<Link href="/configuracion/bitacora" className="text-[12px] font-semibold text-primary hover:underline">Ver bitácora</Link>}>
         <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-[12.5px]">
             <caption className="sr-only">Actividad reciente</caption>

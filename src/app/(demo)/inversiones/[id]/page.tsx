@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ContractDocs } from "@/features/documents/contract-docs";
 import { INVESTMENT_TEMPLATES } from "@/lib/templates";
-import { ArrowDownCircle, ArrowLeft, CalendarClock, ClipboardList, Coins, FileSignature, FileText, ListChecks, Printer, ScrollText } from "lucide-react";
+import { Pencil, SlidersHorizontal, ArrowDownCircle, ArrowLeft, CalendarClock, ClipboardList, Coins, FileSignature, FileText, ListChecks, Printer, ScrollText } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { Modal, useToast } from "@/components/overlay";
@@ -17,6 +17,9 @@ import { summarizeInvestment } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import type { InvestmentMovement, PaymentMethod } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
+import { cashModeOf } from "@/lib/config";
+import { usePerm } from "@/lib/use-perm";
+import { InvestmentAdminModal, InvestmentTermsModal } from "@/features/investments/investment-edit";
 
 type Tab = "registro" | "cuotas" | "estado" | "movimientos" | "contratos";
 type WKind = "Retiro de capital" | "Retiro total";
@@ -39,6 +42,9 @@ export default function InvestmentDetailPage() {
   const [modal, setModal] = useState<WKind | null>(null);
   const [form, setForm] = useState({ date: CUTOFF, amount: "", method: "transferencia" as PaymentMethod, accountId: "", reference: "", notes: "" });
   const [error, setError] = useState("");
+  const [editAdmin, setEditAdmin] = useState(false);
+  const [editTerms, setEditTerms] = useState(false);
+  const can = usePerm();
 
   const inv = state.investments.find((i) => i.id === id);
   if (!inv) return <NotInCompany kind="investments" id={id} backHref="/inversiones?tab=inversiones" backLabel="Volver a inversiones" />;
@@ -56,7 +62,7 @@ export default function InvestmentDetailPage() {
   const openModal = (k: WKind) => {
     setModal(k);
     setError("");
-    setForm({ date: CUTOFF, amount: k === "Retiro total" ? (s.capital / 100).toFixed(2) : "", method: profile.cashEnabled ? inv.channel : "transferencia", accountId: accounts.find((a) => a.alias.startsWith("Inversi"))?.id ?? accounts[0]?.id ?? "", reference: "", notes: "" });
+    setForm({ date: CUTOFF, amount: k === "Retiro total" ? (s.capital / 100).toFixed(2) : "", method: cashModeOf(profile) !== "ninguno" ? inv.channel : "transferencia", accountId: accounts.find((a) => a.alias.startsWith("Inversi"))?.id ?? accounts[0]?.id ?? "", reference: "", notes: "" });
   };
   const confirm = () => {
     if (!modal) return;
@@ -65,7 +71,7 @@ export default function InvestmentDetailPage() {
       setError(r.reason);
       return;
     }
-    toast({ title: "Retiro registrado", body: form.method === "efectivo" ? "Salida registrada en la caja de la empresa." : "Salida por transferencia; la caja física no cambia." });
+    toast({ title: "Retiro registrado", body: form.method === "efectivo" ? (cashModeOf(profile) === "cuentas" ? "Salida en efectivo asentada en la cuenta interna CAP, como en Express." : "Salida registrada en la caja de la empresa.") : "Salida por transferencia; la caja física no cambia." });
     setModal(null);
     setQ({ tab: "movimientos" });
   };
@@ -103,9 +109,26 @@ export default function InvestmentDetailPage() {
                 <ChannelBadge channel={inv.channel} />
                 <Badge tone="neutral">{inv.investmentType}</Badge>
                 <span className="text-[11.5px] text-muted">Legado {inv.legacyId ?? "—"}</span>
+                {inv.relatedInvestmentId && (
+                  <Link href={`/inversiones/${inv.relatedInvestmentId}`} className="text-[11.5px] font-semibold text-primary hover:underline">
+                    Reinversión de {state.investments.find((x) => x.id === inv.relatedInvestmentId)?.key ?? "inversión anterior"}
+                  </Link>
+                )}
               </div>
             </div>
           </div>
+          {canWrite && can("Inversiones", "editar") && (
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" icon={Pencil} onClick={() => setEditAdmin(true)}>
+                Editar datos
+              </Button>
+              {can("Inversiones", "autorizar") && (
+                <Button size="sm" icon={SlidersHorizontal} onClick={() => setEditTerms(true)}>
+                  Condiciones
+                </Button>
+              )}
+            </div>
+          )}
           {s.status !== "Liquidada" && canWrite && (
             <div className="flex flex-wrap gap-1.5">
               <Button size="sm" icon={ArrowDownCircle} onClick={() => openModal("Retiro de capital")}>
@@ -337,7 +360,7 @@ export default function InvestmentDetailPage() {
           <>
             <Button onClick={() => setModal(null)}>Cancelar</Button>
             <Button variant="primary" disabled={amount <= 0 || overCap || (form.method === "transferencia" && !form.accountId)} onClick={confirm}>
-              Confirmar simulación
+              Confirmar retiro
             </Button>
           </>
         }
@@ -350,7 +373,7 @@ export default function InvestmentDetailPage() {
             <Input id="w-a" inputMode="decimal" className="tnum text-right" disabled={modal === "Retiro total"} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^0-9.]/g, "") })} />
           </Field>
           <Field label="Forma de pago">
-            <Segmented size="sm" label="Forma de pago" value={form.method} onChange={(v) => setForm({ ...form, method: v })} options={[...(profile.cashEnabled ? [{ value: "efectivo" as const, label: "Efectivo" }] : []), { value: "transferencia" as const, label: "Transferencia" }]} />
+            <Segmented size="sm" label="Forma de pago" value={form.method} onChange={(v) => setForm({ ...form, method: v })} options={[...(cashModeOf(profile) !== "ninguno" ? [{ value: "efectivo" as const, label: "Efectivo" }] : []), { value: "transferencia" as const, label: "Transferencia" }]} />
           </Field>
           {form.method === "transferencia" && (
             <>
@@ -372,6 +395,8 @@ export default function InvestmentDetailPage() {
           <Notice tone="warn">Simulación: no se realiza ninguna transferencia. Las reglas de retiro (penalizaciones, preaviso) están pendientes.</Notice>
         </div>
       </Modal>
+      <InvestmentAdminModal inv={inv} open={editAdmin} onClose={() => setEditAdmin(false)} />
+      <InvestmentTermsModal inv={inv} open={editTerms} onClose={() => setEditTerms(false)} />
     </div>
   );
 }

@@ -169,10 +169,10 @@ export function CuotasPanel({ credit, rows }: { credit: Credit; rows: Installmen
             <div className="mb-1.5 flex items-center justify-between">
               <p className="text-[12.5px] font-semibold text-ink">Configuración por concepto</p>
               <div className="flex gap-1">
-                <Button size="sm" variant="ghost" icon={Plus} onClick={() => setConcepts((c) => [...c, { id: `x${c.length}-${Date.now() % 1000}`, kind: "gps", label: "GPS (ejemplo)", amount: "3800.00", payments: "1", frequency: "Único", date: p.primer, rate: "—", lateRate: "—", vat: "", account: "" }])}>
+                <Button size="sm" variant="ghost" icon={Plus} onClick={() => setConcepts((c) => [...c, { id: `x${c.length}-${Date.now() % 1000}`, kind: "gps", label: "GPS", amount: "", payments: "1", frequency: "Único", date: p.primer, rate: "—", lateRate: "—", vat: "", account: "" }])}>
                   GPS
                 </Button>
-                <Button size="sm" variant="ghost" icon={Plus} onClick={() => setConcepts((c) => [...c, { id: `x${c.length}-${Date.now() % 1000}`, kind: "seguro", label: "Seguro (ejemplo)", amount: "1500.00", payments: "1", frequency: "Único", date: p.primer, rate: "—", lateRate: "—", vat: "", account: "" }])}>
+                <Button size="sm" variant="ghost" icon={Plus} onClick={() => setConcepts((c) => [...c, { id: `x${c.length}-${Date.now() % 1000}`, kind: "seguro", label: "Seguro", amount: "", payments: "1", frequency: "Único", date: p.primer, rate: "—", lateRate: "—", vat: "", account: "" }])}>
                   Concepto
                 </Button>
               </div>

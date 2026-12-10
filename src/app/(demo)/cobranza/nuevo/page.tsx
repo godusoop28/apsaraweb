@@ -2,26 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardList, FileText, Printer, Receipt, Save, Search, Sparkles, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, ClipboardList, FileText, Printer, Receipt, Save, Search, Wallet } from "lucide-react";
 import { CompanyBadge } from "@/components/company";
 import { Modal, useToast } from "@/components/overlay";
 import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Segmented, Select, SelectField, StatusBadge } from "@/components/ui";
 import { ToneLegend } from "@/features/credits/installments-table";
 import { CUTOFF, cn, fdate, money, parseMoney, rateLabel } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/schedule";
+import { cashModeOf } from "@/lib/config";
+import { lateFeeDue } from "@/lib/finance";
 import { balanceOf, collectionTotal, installmentStatus, isVoid, lateOf, pendingOf, summarizeCredit, vatOf } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
-import type { Collection, ConceptKind, ExtraConcept, PaymentMethod } from "@/lib/types";
+import type { Collection, ConceptKind, Installment, PaymentMethod } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 
-const UNSCHEDULED: (ExtraConcept & { informative?: boolean })[] = [
-  { id: "u1", label: "GPS anual (ejemplo)", cents: 380000, kind: "gps" },
-  { id: "u2", label: "Seguro (ejemplo)", cents: 125000, kind: "seguro" },
-  { id: "u3", label: "Gastos varios (ejemplo)", cents: 51000, kind: "gastos" },
-  { id: "u4", label: "Intereses prorrateados (ejemplo, regla por validar)", cents: 74100, kind: "interes" },
-  { id: "u5", label: "Otros conceptos (ejemplo)", cents: 20000, kind: "otro" },
-  { id: "u6", label: "Comisión (informativa, no se suma)", cents: 130000, kind: "otro", informative: true },
-];
+/** Tipo de concepto según su descripción en el catálogo Conceptos de Express (GPS, SEGURO, GTOS…). */
+const kindOfConcept = (name: string): ConceptKind => (/GPS/i.test(name) ? "gps" : /SEGURO/i.test(name) ? "seguro" : /GTO|GASTO/i.test(name) ? "gastos" : "otro");
 
 type Cell = { bal: string; late: string; vat: string };
 
@@ -40,6 +36,7 @@ export default function NuevoCobroPage() {
   const [alloc, setAlloc] = useState<Record<string, Cell>>({});
   const [extras, setExtras] = useState<string[]>([]);
   const [extraVat, setExtraVat] = useState<Record<string, string>>({});
+  const [extraAmt, setExtraAmt] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [accountId, setAccountId] = useState("");
   const [reference, setReference] = useState("");
@@ -66,15 +63,22 @@ export default function NuevoCobroPage() {
   }, [company?.id]);
 
   const effMethod: PaymentMethod = method ?? credit?.channel ?? profile?.defaultPaymentMethod ?? "efectivo";
-  const cashAllowed = !!profile?.cashEnabled;
-  const rows = useMemo(() => (sum ? sum.rows.filter((r) => pendingOf(r) > 0) : []), [sum]);
+  const cashMode = cashModeOf(profile);
+  const cashAllowed = cashMode !== "ninguno";
+  /** Moratorio vigente de la partida con la regla de Express (DetalleSaldosX). */
+  const lateDue = (r: Installment) => (credit ? lateFeeDue(r, credit).cents : lateOf(r));
+  const rows = useMemo(() => (sum && credit ? sum.rows.filter((r) => pendingOf(r) > 0 || lateFeeDue(r, credit).cents > 0) : []), [sum, credit]);
+  const unscheduled = useMemo(
+    () => (state.catalogs["conceptos-cobro"] ?? []).filter((c) => c.companyId === profile?.id && c.status === "Activo").map((c) => ({ id: c.id, label: c.name, kind: kindOfConcept(c.name), hint: c.notes })),
+    [state.catalogs, profile?.id],
+  );
   const provisional = profile ? `${profile.folioPrefix}-CB-${1000 + state.seq[profile.id].collection + 1}` : "—";
   const draft = credit ? state.drafts.find((d) => d.creditId === credit.id) : undefined;
 
   const val = (id: string, k: keyof Cell) => parseMoney(alloc[id]?.[k] ?? "");
-  const errors = rows.filter((r) => val(r.id, "bal") > balanceOf(r) || val(r.id, "late") > lateOf(r) || val(r.id, "vat") > vatOf(r)).map((r) => r.id);
+  const errors = rows.filter((r) => val(r.id, "bal") > balanceOf(r) || val(r.id, "late") > lateDue(r) || val(r.id, "vat") > vatOf(r)).map((r) => r.id);
   const byKind = (k: ConceptKind) => rows.filter((r) => r.kind === k).reduce((x, r) => x + val(r.id, "bal"), 0);
-  const selectedExtras = UNSCHEDULED.filter((u) => extras.includes(u.id) && !u.informative);
+  const selectedExtras = unscheduled.filter((u) => extras.includes(u.id)).map((u) => ({ ...u, cents: parseMoney(extraAmt[u.id] ?? "") }));
   const extraCents = (k?: ConceptKind) => selectedExtras.filter((u) => (k ? u.kind === k : true)).reduce((x, u) => x + u.cents, 0);
   const extrasVat = selectedExtras.reduce((x, u) => x + parseMoney(extraVat[u.id] ?? ""), 0);
   const breakdown = {
@@ -89,14 +93,17 @@ export default function NuevoCobroPage() {
   // Prevención de doble registro
   const sameRef = reference.trim() ? state.collections.find((c) => !isVoid(c.status) && c.reference?.toLowerCase() === reference.trim().toLowerCase()) : undefined;
   const sameDay = credit ? state.collections.find((c) => !isVoid(c.status) && c.creditId === credit.id && c.paidAt === paidAt && collectionTotal(c) === total && total > 0) : undefined;
-  const needsAccount = effMethod === "transferencia";
+  // Efectivo en cuentas internas: los conceptos sin cuenta por concepto (no son capital, interés, GPS ni gastos) piden la cuenta.
+  const needsFallback = effMethod === "efectivo" && cashMode === "cuentas" && (rows.some((r) => r.kind === "otro" && val(r.id, "bal") > 0) || selectedExtras.some((u) => u.kind === "otro"));
+  const needsAccount = effMethod === "transferencia" || needsFallback;
   const problems = [
     !credit && "Selecciona un crédito.",
     total <= 0 && "Distribuye un importe mayor a cero.",
-    errors.length > 0 && "Hay aplicaciones que exceden el saldo pendiente.",
-    needsAccount && !accountId && "Selecciona la cuenta bancaria de la empresa.",
-    needsAccount && reference.trim().length < 3 && "Captura la referencia bancaria.",
-    effMethod === "efectivo" && !cashAllowed && `${profile?.shortName} no tiene caja física habilitada en el perfil de la empresa.`,
+    errors.length > 0 && "Hay aplicaciones que exceden el saldo o el moratorio vigente.",
+    selectedExtras.some((u) => u.cents <= 0) && "Captura el importe de cada concepto no programado seleccionado.",
+    needsAccount && !accountId && (needsFallback ? "Selecciona la cuenta interna para los conceptos sin cuenta asignada." : "Selecciona la cuenta bancaria de la empresa."),
+    effMethod === "transferencia" && reference.trim().length < 3 && "Captura la referencia bancaria.",
+    effMethod === "efectivo" && !cashAllowed && `${profile?.shortName} no tiene habilitados los cobros en efectivo.`,
     !!sameRef && `La referencia ya fue usada en ${sameRef.folio}.`,
     !!sameDay && !ackDup && `Posible doble registro: ${sameDay.folio} tiene el mismo crédito, fecha e importe.`,
   ].filter(Boolean) as string[];
@@ -107,6 +114,7 @@ export default function NuevoCobroPage() {
     setAlloc({});
     setExtras([]);
     setExtraVat({});
+    setExtraAmt({});
     setMethod(null);
     setReference("");
     setInvoice("");
@@ -114,17 +122,6 @@ export default function NuevoCobroPage() {
     setDone(null);
     setAckDup(false);
     setError("");
-  };
-
-  const loadExample = () => {
-    if (!sum) return;
-    const next: Record<string, Cell> = {};
-    const capV = sum.rows.find((r) => r.kind === "capital" && installmentStatus(r) === "Vencida");
-    const intV = sum.rows.find((r) => r.kind === "interes" && installmentStatus(r) === "Vencida");
-    if (capV) next[capV.id] = { bal: "2000.00", late: lateOf(capV) ? "100.00" : "", vat: "" };
-    if (intV) next[intV.id] = { bal: "1000.00", late: "", vat: "" };
-    setAlloc(next);
-    setRevealed(true);
   };
 
   const submit = () => {
@@ -148,20 +145,21 @@ export default function NuevoCobroPage() {
       return;
     }
     setDone({ id: res.id, total });
-    toast({ title: "Cobro registrado", body: effMethod === "efectivo" ? "Se agregó una entrada a la caja de la empresa." : "Transferencia aplicada a la cuenta bancaria; la caja física no cambia." });
+    toast({ title: "Cobro registrado", body: effMethod === "efectivo" ? (cashMode === "cuentas" ? "Efectivo asentado en las cuentas internas por concepto (CAP, ORD, MOR…), como en Express." : "Se agregó una entrada a la caja de la empresa.") : "Transferencia aplicada a la cuenta bancaria; la caja física no cambia." });
   };
 
   const saveDraft = () => {
     if (!credit) return;
-    const res = actions.saveCollectionDraft(credit.id, JSON.stringify({ alloc, extras, extraVat, method, accountId, reference, invoice, movementType, paidAt, time, notes }));
+    const res = actions.saveCollectionDraft(credit.id, JSON.stringify({ alloc, extras, extraVat, extraAmt, method, accountId, reference, invoice, movementType, paidAt, time, notes }));
     toast(res.ok ? { title: "Borrador guardado", body: "Se conserva localmente; no afecta saldos ni caja.", tone: "info" } : { title: "No se guardó", body: res.reason, tone: "info" });
   };
   const loadDraft = () => {
     if (!draft) return;
-    const d = JSON.parse(draft.payload) as { alloc: Record<string, Cell>; extras: string[]; extraVat: Record<string, string>; method: PaymentMethod | null; accountId: string; reference: string; invoice: string; movementType: Collection["movementType"]; paidAt: string; time: string; notes: string };
+    const d = JSON.parse(draft.payload) as { alloc: Record<string, Cell>; extras: string[]; extraVat: Record<string, string>; extraAmt?: Record<string, string>; method: PaymentMethod | null; accountId: string; reference: string; invoice: string; movementType: Collection["movementType"]; paidAt: string; time: string; notes: string };
     setAlloc(d.alloc);
     setExtras(d.extras);
     setExtraVat(d.extraVat ?? {});
+    setExtraAmt(d.extraAmt ?? {});
     setMethod(d.method);
     setAccountId(d.accountId);
     setReference(d.reference);
@@ -179,7 +177,7 @@ export default function NuevoCobroPage() {
 
   return (
     <div className="anim-fade">
-      <PageHeader title="Registrar cobro" subtitle="Captura de pago con distribución manual a saldo, moratorio e IVA · simulación local" actions={<LinkButton size="sm" href="/cobranza">Volver a cobranza</LinkButton>} />
+      <PageHeader title="Registrar cobro" subtitle="Captura de pago con distribución manual a saldo, moratorio e IVA" actions={<LinkButton size="sm" href="/cobranza">Volver a cobranza</LinkButton>} />
 
       {lostCredit && (
         <Notice tone="warn" className="mb-3">
@@ -199,9 +197,9 @@ export default function NuevoCobroPage() {
           </div>
           <h2 className="mt-3 font-serif text-[22px] font-semibold">Cobro confirmado</h2>
           <p className="mt-1 text-[14px] text-ink-2">
-            <b>{doneCol.folio}</b> por <b>{money(done.total)}</b> · {effMethod === "efectivo" ? "efectivo (caja)" : `transferencia (${doneCol.bank ?? "cuenta"})`} · {credit?.key}
+            <b>{doneCol.folio}</b> por <b>{money(done.total)}</b> · {effMethod === "efectivo" ? (cashMode === "cuentas" ? "efectivo (cuentas internas)" : "efectivo (caja)") : `transferencia (${doneCol.bank ?? "cuenta"})`} · {credit?.key}
           </p>
-          <p className="mt-1 text-[12.5px] text-muted">Se actualizaron cartera, movimientos financieros{effMethod === "efectivo" ? " y caja" : " y cuenta bancaria"} de {profile?.shortName}, y se registró en bitácora. Ninguna operación es real.</p>
+          <p className="mt-1 text-[12.5px] text-muted">Se actualizaron cartera, movimientos financieros{effMethod === "efectivo" ? (cashMode === "cuentas" ? " y cuentas internas" : " y caja") : " y cuenta bancaria"} de {profile?.shortName}, y se registró en bitácora.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <LinkButton href={`/cobranza/${done.id}`} variant="primary" icon={Receipt}>
               Ver recibo
@@ -215,7 +213,7 @@ export default function NuevoCobroPage() {
             <LinkButton href={`/creditos/${credit?.id}?tab=estado-cuenta`} icon={FileText}>
               Volver al estado de cuenta
             </LinkButton>
-            {effMethod === "efectivo" && <LinkButton href="/caja">Ver caja</LinkButton>}
+            {effMethod === "efectivo" && cashMode === "caja" && <LinkButton href="/caja">Ver caja</LinkButton>}
             <Button onClick={reset}>Registrar otro cobro</Button>
           </div>
         </Card>
@@ -273,7 +271,7 @@ export default function NuevoCobroPage() {
                 </Field>
                 <Field label="Banco · cuenta" htmlFor="acc" className="col-span-2">
                   <Select id="acc" className="h-9" disabled={!needsAccount} value={needsAccount ? accountId : ""} onChange={(e) => setAccountId(e.target.value)}>
-                    <option value="">{needsAccount ? "Selecciona la cuenta…" : "Caja física (no aplica cuenta)"}</option>
+                    <option value="">{needsAccount ? (needsFallback ? "Cuenta interna para conceptos sin cuenta…" : "Selecciona la cuenta…") : effMethod === "efectivo" && cashMode === "cuentas" ? "Cuentas internas por concepto (automático)" : "Caja física (no aplica cuenta)"}</option>
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
                         {state.banks.find((b) => b.id === a.bankId)?.name} · {a.alias} {a.masked}
@@ -301,7 +299,7 @@ export default function NuevoCobroPage() {
                   <span>Monto {money(credit.principalCents)}</span>
                   <span>Tasa {rateLabel(credit.rate)}</span>
                   <span className={sum.overdue ? "font-semibold text-bad" : ""}>Vencido {money(sum.overdue)}</span>
-                  <span>Moratorios {money(sum.lateFee)}</span>
+                  <span className={rows.some((r) => lateDue(r) > 0) ? "font-semibold text-bad" : ""}>Moratorios {money(rows.reduce((x, r) => x + lateDue(r), 0))}</span>
                   <span className="text-warn">Cobranza: {credit.notesCollection.text}</span>
                 </div>
               )}
@@ -318,11 +316,6 @@ export default function NuevoCobroPage() {
                   {draft && (
                     <Button size="sm" onClick={loadDraft}>
                       Recuperar borrador ({draft.savedAt.slice(11)})
-                    </Button>
-                  )}
-                  {credit && sum && sum.overdue > 0 && (
-                    <Button size="sm" icon={Sparkles} onClick={loadExample}>
-                      Cargar ejemplo de distribución
                     </Button>
                   )}
                   <Button size="sm" variant="primary" icon={Search} disabled={!credit} onClick={() => setRevealed(true)}>
@@ -355,7 +348,7 @@ export default function NuevoCobroPage() {
                             ["Importe", "Importe original"],
                             ["Sdo. pend.", "Saldo pendiente"],
                             ["Sdo. venc.", "Saldo vencido"],
-                            ["Morat.", "Moratorio pendiente"],
+                            ["Morat.", "Moratorio vigente (Express: SaldoMorat o saldo × tasa moratoria después de 10 días)"],
                             ...(showVat ? [["IVA", "IVA pendiente (campo opcional)"]] : []),
                             ["Pago saldo", "Pago a saldo"],
                             ["Pago morat.", "Pago a moratorio"],
@@ -397,12 +390,14 @@ export default function NuevoCobroPage() {
                               <td className="tnum px-2 py-1 text-right">{money(r.originalCents)}</td>
                               <td className="tnum px-2 py-1 text-right">{money(balanceOf(r))}</td>
                               <td className="tnum px-2 py-1 text-right">{r.dueDate < CUTOFF && balanceOf(r) ? money(balanceOf(r)) : ""}</td>
-                              <td className="tnum px-2 py-1 text-right">{lateOf(r) ? money(lateOf(r)) : ""}</td>
+                              <td className="tnum px-2 py-1 text-right" title={credit ? (lateOf(r) > 0 ? "Moratorio registrado pendiente (SaldoMorat)" : lateDue(r) > 0 ? `Calculado: ${money(balanceOf(r))} × ${lateFeeDue(r, credit).ratePct} % (vencido hace ${lateFeeDue(r, credit).days} días)` : undefined) : undefined}>
+                                {lateDue(r) ? money(lateDue(r)) : ""}
+                              </td>
                               {showVat && <td className="tnum px-2 py-1 text-right">{vatOf(r) ? money(vatOf(r)) : ""}</td>}
                               <td className="px-1 py-0.5 text-right">{inp("bal", balanceOf(r), "w-[92px]")}</td>
-                              <td className="px-1 py-0.5 text-right">{inp("late", lateOf(r), "w-[80px]")}</td>
+                              <td className="px-1 py-0.5 text-right">{inp("late", lateDue(r), "w-[80px]")}</td>
                               {showVat && <td className="px-1 py-0.5 text-right">{inp("vat", vatOf(r), "w-[76px]")}</td>}
-                              <td className="tnum px-2 py-1 text-right">{money(Math.max(0, balanceOf(r) - b) + Math.max(0, lateOf(r) - l) + Math.max(0, vatOf(r) - v))}</td>
+                              <td className="tnum px-2 py-1 text-right">{money(Math.max(0, balanceOf(r) - b) + Math.max(0, lateDue(r) - l) + Math.max(0, vatOf(r) - v))}</td>
                             </tr>
                           );
                         })}
@@ -415,12 +410,12 @@ export default function NuevoCobroPage() {
                           <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + r.originalCents, 0))}</td>
                           <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + balanceOf(r), 0))}</td>
                           <td className="tnum px-2 py-1.5 text-right">{money(rows.filter((r) => r.dueDate < CUTOFF).reduce((x, r) => x + balanceOf(r), 0))}</td>
-                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + lateOf(r), 0))}</td>
+                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + lateDue(r), 0))}</td>
                           {showVat && <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + vatOf(r), 0))}</td>}
                           <td className="tnum px-2 py-1.5 text-right">{money(breakdown.capital + byKind("interes") + byKind("gps") + byKind("seguro") + byKind("gastos") + byKind("otro"))}</td>
                           <td className="tnum px-2 py-1.5 text-right">{money(breakdown.moratorio)}</td>
                           {showVat && <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + val(r.id, "vat"), 0))}</td>}
-                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + pendingOf(r), 0) - rows.reduce((x, r) => x + val(r.id, "bal") + val(r.id, "late") + val(r.id, "vat"), 0))}</td>
+                          <td className="tnum px-2 py-1.5 text-right">{money(rows.reduce((x, r) => x + balanceOf(r) + lateDue(r) + vatOf(r), 0) - rows.reduce((x, r) => x + val(r.id, "bal") + val(r.id, "late") + val(r.id, "vat"), 0))}</td>
                         </tr>
                       </tfoot>
                     </table>
@@ -434,25 +429,27 @@ export default function NuevoCobroPage() {
           <aside className="space-y-3">
             <Card className="p-3">
               <p className="text-[13px] font-semibold text-ink">Conceptos no programados</p>
-              <p className="text-[11.5px] text-muted">Selección opcional · importes de ejemplo</p>
+              <p className="text-[11.5px] text-muted">Catálogo Conceptos de la empresa (Express) · captura el importe cobrado</p>
+              {unscheduled.length === 0 && <p className="mt-2 text-[12px] text-muted">La empresa no tiene conceptos activos en el catálogo.</p>}
               <ul className="mt-2 space-y-1">
-                {UNSCHEDULED.map((u) => {
+                {unscheduled.map((u) => {
                   const on = extras.includes(u.id);
                   return (
                     <li key={u.id}>
-                      <label className={cn("flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors", on ? "border-primary/40 bg-primary-soft" : "border-line hover:bg-canvas", u.informative && "border-dashed")}>
+                      <label title={u.hint || undefined} className={cn("flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors", on ? "border-primary/40 bg-primary-soft" : "border-line hover:bg-canvas")}>
                         <input type="checkbox" checked={on} onChange={() => setExtras((x) => (on ? x.filter((y) => y !== u.id) : [...x, u.id]))} className="h-3.5 w-3.5 accent-[#087F65]" />
-                        <span className={cn("flex-1", u.informative ? "text-muted" : "text-ink")}>{u.label}</span>
-                        <span className="tnum font-medium">{money(u.cents)}</span>
+                        <span className="flex-1 text-ink">{u.label}</span>
                       </label>
-                      {on && showVat && !u.informative && (
+                      {on && (
+                        <input aria-label={`Importe de ${u.label}`} inputMode="decimal" placeholder="Importe" value={extraAmt[u.id] ?? ""} onChange={(e) => setExtraAmt((x) => ({ ...x, [u.id]: e.target.value.replace(/[^0-9.]/g, "") }))} className="tnum mt-1 h-7 w-full rounded border border-line px-2 text-right text-[11.5px]" />
+                      )}
+                      {on && showVat && (
                         <input aria-label={`IVA de ${u.label}`} inputMode="decimal" placeholder="IVA manual (opcional)" value={extraVat[u.id] ?? ""} onChange={(e) => setExtraVat((x) => ({ ...x, [u.id]: e.target.value.replace(/[^0-9.]/g, "") }))} className="tnum mt-1 h-7 w-full rounded border border-line px-2 text-right text-[11.5px]" />
                       )}
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-2 text-[11px] text-muted">Las comisiones sólo se muestran como dato informativo; no se calculan ni se suman.</p>
             </Card>
 
             <Card className="p-3 2xl:sticky 2xl:top-0">
@@ -523,7 +520,7 @@ export default function NuevoCobroPage() {
           <>
             <Button onClick={() => setConfirm(false)}>Cancelar</Button>
             <Button variant="primary" onClick={submit} disabled={!canConfirm}>
-              Confirmar simulación
+              Confirmar cobro
             </Button>
           </>
         }
@@ -540,9 +537,9 @@ export default function NuevoCobroPage() {
           </div>
           <p className="text-ink-2">
             Capital {money(breakdown.capital)} · interés {money(breakdown.interes)} · moratorio {money(breakdown.moratorio)} · otros {money(breakdown.otros)}
-            {showVat ? ` · IVA ${money(breakdown.iva)}` : ""}. {effMethod === "efectivo" ? "Se agregará una entrada a la caja." : "Se registrará en la cuenta bancaria seleccionada; no afecta la caja física."}
+            {showVat ? ` · IVA ${money(breakdown.iva)}` : ""}. {effMethod === "efectivo" ? (cashMode === "cuentas" ? "Se asentará en las cuentas internas por concepto (capital → CAP, interés → ORD, moratorio → MOR, GPS, gastos), como en Express; no hay caja física." : "Se agregará una entrada a la caja.") : "Se registrará en la cuenta bancaria seleccionada; no afecta la caja física."}
           </p>
-          <Notice tone="warn">No se realizará ninguna operación real.</Notice>
+          <Notice tone="warn">El cobro se guardará y afectará saldos. Si hay un error, se corrige con una reversión con motivo.</Notice>
         </div>
       </Modal>
     </div>

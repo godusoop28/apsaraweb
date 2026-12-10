@@ -60,9 +60,10 @@ export default function InversionesPage() {
         const mine = sums.filter((s) => s.investment.investorId === iv.id);
         const next = mine.map((s) => s.nextYield?.date).filter(Boolean).sort()[0];
         const due = obligations ? [...obligations.capital, ...obligations.yields].filter((e) => mine.some((s) => s.investment.id === e.sourceId)) : [];
-        return { iv, count: mine.length, capital: mine.reduce((x, s) => x + s.capital, 0), yields: mine.reduce((x, s) => x + s.yieldsPaid, 0), next, rates: investmentRates(mine.map((s) => s.investment)), due: due.reduce((x, e) => x + e.amount, 0), dueCount: due.length };
+        const keys = mine.map((s) => s.investment.key).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+        return { iv, keys, count: mine.length, capital: mine.reduce((x, s) => x + s.capital, 0), yields: mine.reduce((x, s) => x + s.yieldsPaid, 0), next, rates: investmentRates(mine.map((s) => s.investment)), due: due.reduce((x, e) => x + e.amount, 0), dueCount: due.length };
       })
-      .filter((r) => (!t || r.iv.name.toLowerCase().includes(t) || r.iv.key.toLowerCase().includes(t)) && (prefs.context === "todas" || r.count > 0) && (!obligations || r.dueCount > 0));
+      .filter((r) => (!t || r.iv.name.toLowerCase().includes(t) || r.iv.key.toLowerCase().includes(t) || (r.iv.previousKey ?? "").toLowerCase().includes(t) || r.keys.some((k) => k.toLowerCase().includes(t))) && (prefs.context === "todas" || r.count > 0) && (!obligations || r.dueCount > 0));
   }, [state.investors, sums, f.q, prefs.context, obligations]);
 
   const vig = sums.filter((s) => s.status === "Vigente");
@@ -124,7 +125,7 @@ export default function InversionesPage() {
           ]}
         />
         <FilterBar className="my-4">
-          <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Nombre o clave…" />
+          <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Nombre o clave de Express (INVF0020, I0051)…" />
           <MiniSelect label="Obligaciones en" value={f.periodo} onChange={(v) => setF({ periodo: v })} options={[{ value: "", label: "Todos los registros" }, { value: "mes", label: "Este mes" }, { value: "siguiente", label: "Próximo mes" }, { value: "rango", label: "Rango de fechas" }]} />
           {f.periodo === "rango" && <DateRange label="Periodo" from={f.pdesde} to={f.phasta} onChange={(a, b) => setF({ pdesde: a, phasta: b })} />}
           {f.tab === "inversiones" && (
@@ -165,7 +166,20 @@ export default function InversionesPage() {
             onRowClick={(r) => router.push(`/inversionistas/${r.iv.id}`)}
             initialSort={{ key: "k", dir: "asc" }}
             columns={[
-              { key: "k", header: "Clave", sort: (r) => r.iv.key, render: (r) => <Link href={`/inversionistas/${r.iv.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">{r.iv.key}</Link> },
+              {
+                key: "k",
+                header: "Claves Express (inversiones)",
+                title: "En Express la clave (Inversores.Clave) es de cada inversión; la clave interna identifica a la persona en el sistema",
+                sort: (r) => r.keys[0] ?? r.iv.key,
+                render: (r) => (
+                  <div>
+                    <Link href={`/inversionistas/${r.iv.id}`} onClick={(e) => e.stopPropagation()} className="font-mono font-semibold text-primary hover:underline">
+                      {r.keys.length ? r.keys.join(" · ") : "Sin inversiones"}
+                    </Link>
+                    <p className="text-[11px] text-muted">interna {r.iv.key}{r.iv.previousKey ? ` (antes ${r.iv.previousKey})` : ""}</p>
+                  </div>
+                ),
+              },
               ...(consolidated ? [{ key: "e", header: "Empresa", render: (r: (typeof investors)[number]) => <CompanyBadge id={r.iv.companyId} /> }] : []),
               { key: "n", header: "Inversionista", sort: (r) => r.iv.name, render: (r) => r.iv.name },
               { key: "t", header: "Tipo", render: (r) => r.iv.personType },

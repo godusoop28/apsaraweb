@@ -9,6 +9,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Notice, Page
 import { CUTOFF, cn, fdate, money, parseMoney, centsToInput } from "@/lib/format";
 import { investmentSchedule, summarizeInvestment } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
+import { cashModeOf } from "@/lib/config";
 import type { PaymentMethod } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 
@@ -44,7 +45,7 @@ export default function PagoInversionistaPage() {
     setToBalance(target ? centsToInput(target.amount) : "");
     setVat("");
     setWh(company?.demoWithholdingPct && target ? centsToInput(Math.round((target.amount * company.demoWithholdingPct) / 100)) : "");
-    setMethod(company?.cashEnabled && inv?.channel === "efectivo" ? "efectivo" : "transferencia");
+    setMethod(cashModeOf(company) !== "ninguno" && inv?.channel === "efectivo" ? "efectivo" : "transferencia");
     setAccountId(accounts.find((a) => a.alias.startsWith("Inversi"))?.id ?? accounts[0]?.id ?? "");
     setDone(null);
     setError("");
@@ -67,7 +68,7 @@ export default function PagoInversionistaPage() {
     whC > gross && "La retención no puede exceder el importe bruto.",
     method === "transferencia" && !accountId && "Selecciona banco y cuenta.",
     method === "transferencia" && reference.trim().length < 3 && "Captura la referencia.",
-    method === "efectivo" && !company?.cashEnabled && "La empresa no tiene caja física habilitada.",
+    method === "efectivo" && cashModeOf(company) === "ninguno" && "La empresa no tiene habilitado el efectivo.",
   ].filter(Boolean) as string[];
 
   const submit = () => {
@@ -79,13 +80,13 @@ export default function PagoInversionistaPage() {
       return;
     }
     setDone(r.id);
-    toast({ title: "Pago a inversionista", body: method === "efectivo" ? "Salida registrada en caja." : "Salida registrada en la cuenta bancaria." });
+    toast({ title: "Pago a inversionista", body: method === "efectivo" ? (cashModeOf(company) === "cuentas" ? "Salida en efectivo asentada en la cuenta interna REND, como en Express." : "Salida registrada en caja.") : "Salida registrada en la cuenta bancaria." });
   };
   const doneMv = done ? state.investmentMovements.find((m) => m.id === done) : undefined;
 
   return (
     <div className="anim-fade">
-      <PageHeader title="Registro de pagos a inversionistas" subtitle="Pago de rendimientos con desglose bruto / impuestos / neto · simulación local" actions={<LinkButton size="sm" href="/inversiones/rendimientos">Rendimientos y vencimientos</LinkButton>} />
+      <PageHeader title="Registro de pagos a inversionistas" subtitle="Pago de rendimientos con desglose bruto / impuestos / neto" actions={<LinkButton size="sm" href="/inversiones/rendimientos">Rendimientos y vencimientos</LinkButton>} />
       {error && (
         <Notice tone="bad" className="mb-3">
           {error}
@@ -152,7 +153,7 @@ export default function PagoInversionistaPage() {
                   </Select>
                 </Field>
                 <Field label="Forma de pago">
-                  <Segmented size="sm" label="Forma de pago" value={method} onChange={setMethod} options={[...(company?.cashEnabled ? [{ value: "efectivo" as const, label: "Efectivo" }] : []), { value: "transferencia" as const, label: "Transferencia" }]} />
+                  <Segmented size="sm" label="Forma de pago" value={method} onChange={setMethod} options={[...(cashModeOf(company) !== "ninguno" ? [{ value: "efectivo" as const, label: "Efectivo" }] : []), { value: "transferencia" as const, label: "Transferencia" }]} />
                 </Field>
                 <Field label="Banco · cuenta" htmlFor="acc">
                   <Select id="acc" className="h-9" disabled={method !== "transferencia"} value={method === "transferencia" ? accountId : ""} onChange={(e) => setAccountId(e.target.value)}>
@@ -281,7 +282,7 @@ export default function PagoInversionistaPage() {
           </Card>
         </div>
       )}
-      <Modal open={confirm} onOpenChange={setConfirm} title="Confirmar pago a inversionista" size="sm" footer={<><Button onClick={() => setConfirm(false)}>Cancelar</Button><Button variant="primary" onClick={submit}>Confirmar simulación</Button></>}>
+      <Modal open={confirm} onOpenChange={setConfirm} title="Confirmar pago a inversionista" size="sm" footer={<><Button onClick={() => setConfirm(false)}>Cancelar</Button><Button variant="primary" onClick={submit}>Confirmar pago</Button></>}>
         <div className="space-y-2 text-[13px]">
           <p>
             {investor?.name} · {inv?.key} · vencimiento {fdate(due)}

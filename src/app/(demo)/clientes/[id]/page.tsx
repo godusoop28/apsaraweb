@@ -1,9 +1,12 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, FolderCheck, History, MapPin, Plus, ReceiptText, User, Users } from "lucide-react";
+import { ArrowLeft, Pencil, Briefcase, FolderCheck, History, MapPin, Plus, ReceiptText, User, Users } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
-import { Badge, Card, DefList, EmptyState, LinkButton, Notice, Tabs } from "@/components/ui";
+import { Badge, Button, Card, DefList, EmptyState, LinkButton, Notice, Tabs } from "@/components/ui";
+import { useState } from "react";
+import { PersonEditModal } from "@/features/people/person-edit";
+import { usePerm } from "@/lib/use-perm";
 import { addressRows, contactRows, EmploymentBlocks, Panel } from "@/features/people/blocks";
 import { ClientDocuments } from "@/features/people/doc-manager";
 import { ClientFinancialHistory } from "@/features/clients/financial-history";
@@ -28,6 +31,8 @@ export default function ClientDetailPage() {
   const router = useRouter();
   const { state, canWrite } = useDemo();
   const [q, setQ] = useQueryState({ tab: "generales" });
+  const [edit, setEdit] = useState(false);
+  const can = usePerm();
   const client = state.clients.find((c) => c.id === id);
   if (!client) return <NotInCompany kind="clients" id={id} backHref="/clientes" backLabel="Volver a clientes" />;
 
@@ -53,7 +58,9 @@ export default function ClientDetailPage() {
             <div className="min-w-0">
               <h1 className="truncate font-serif text-[22px] font-semibold leading-tight text-ink">{client.name}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
-                <span className="rounded-md border border-line bg-white px-2 py-px font-semibold text-ink">{client.key}</span>
+                {sums.length > 0 && <span className="rounded-md border border-primary/30 bg-primary-soft px-2 py-px font-mono font-semibold text-primary" title="Claves de expediente de Express (Clientes.Clave), una por crédito">{sums.map((s) => s.credit.key).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).join(" · ")}</span>}
+                <span className="rounded-md border border-line bg-white px-2 py-px font-semibold text-ink" title="Clave interna de la persona en el sistema">interna {client.key}</span>
+                {client.previousKey && <span className="text-muted" title="La clave generada en la migración coincidía con la de otra persona; se corrigió sin fusionar registros">antes {client.previousKey}</span>}
                 <CompanyBadge id={client.companyId} />
                 <Badge tone={client.status === "Activo" ? "ok" : "warn"}>{client.status}</Badge>
                 <Badge tone="neutral">{client.personType}</Badge>
@@ -79,6 +86,11 @@ export default function ClientDetailPage() {
                 </p>
               </div>
             </div>
+            {canWrite && can("Clientes", "editar") && (
+              <Button size="sm" icon={Pencil} className="self-center" onClick={() => setEdit(true)}>
+                Editar datos
+              </Button>
+            )}
             {canWrite && (
               <LinkButton size="sm" href={`/creditos/nuevo?cliente=${client.id}`} variant="primary" icon={Plus} className="self-center">
                 Nuevo crédito
@@ -108,7 +120,8 @@ export default function ClientDetailPage() {
             <Panel title="Identificación">
               <DefList
                 items={[
-                  ["Clave", client.key],
+                  ["Claves de expediente (Express)", sums.map((s) => s.credit.key).join(" · ") || "—"],
+                  ["Clave interna", client.key],
                   ["Tipo de persona", client.personType],
                   [moral ? "Razón social" : "Nombre completo", client.name],
                   ["RFC", client.rfc],
@@ -225,6 +238,7 @@ export default function ClientDetailPage() {
 
         {tab === "gastos" && <ExpensesPanel clientId={client.id} />}
       </div>
+      <PersonEditModal kind="client" person={client} open={edit} onClose={() => setEdit(false)} />
     </div>
   );
 }
