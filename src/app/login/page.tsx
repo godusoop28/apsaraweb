@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, Lock, ShieldCheck, User } from "lucide-react";
 import { Wordmark } from "@/components/layout/logo";
 import { useDemo } from "@/lib/store";
+import { api } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,6 +15,27 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // PROVISIONAL: acceso de prueba con un botón (solo lectura), mientras se verifica la publicación. La API lo apaga sola al vencer.
+  const [testAccess, setTestAccess] = useState(false);
+
+  useEffect(() => {
+    api<{ enabled: boolean }>("/auth/test-login")
+      .then((r) => setTestAccess(Boolean(r?.enabled)))
+      .catch(() => setTestAccess(false));
+  }, []);
+
+  async function enterTest() {
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await api("/auth/test-login", { body: {} });
+      window.location.assign("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo entrar");
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (session.status === "authed") router.replace("/dashboard");
@@ -126,6 +148,17 @@ export default function LoginPage() {
           >
             {busy && <Loader2 size={16} className="animate-spin" />} Entrar
           </button>
+
+          {testAccess && (
+            <button
+              type="button"
+              onClick={enterTest}
+              disabled={busy}
+              className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-primary text-[14px] font-semibold text-primary transition-colors hover:bg-primary/5 disabled:opacity-60"
+            >
+              Entrar sin contraseña (prueba, solo lectura)
+            </button>
+          )}
 
           <div className="mt-6 flex items-start gap-2.5 rounded-lg border border-line bg-white px-3.5 py-3 text-[12.5px] text-ink-2">
             <ShieldCheck size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden />
