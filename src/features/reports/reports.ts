@@ -206,12 +206,13 @@ export function runReport(s: DemoState, slug: string, f: { from: string; to: str
     let total = 0;
     for (const inv of s.investments.filter((i) => matchContext(f.ctx, i.channel))) {
       const iv = s.investors.find((v) => v.id === inv.investorId)!;
-      for (const r of investmentSchedule(inv, s.investmentMovements).filter((r) => !r.paid && (r.status === "Vencida" || r.status === "Próxima"))) {
-        total += r.amount;
-        rows.push({ tone: r.status === "Vencida" ? "bad" : undefined, cells: [emp(inv.companyId), inv.key, iv.name, fdate(r.date), r.status, money(r.amount)], csv: [emp(inv.companyId), inv.key, iv.name, r.date, r.status, p(r.amount)] });
+      // Sólo rendimientos ya generados y pendientes (exigibles, vencidos o generados aún no exigibles).
+      for (const r of investmentSchedule(inv, s.investmentMovements).filter((r) => r.pending > 0 && r.accrualDate <= CUTOFF)) {
+        total += r.pending;
+        rows.push({ tone: r.overdue ? "bad" : undefined, cells: [emp(inv.companyId), inv.key, iv.name, `${r.n}`, fdate(r.accrualDate), r.date ? fdate(r.date) : "Por confirmar", r.status, money(r.pending)], csv: [emp(inv.companyId), inv.key, iv.name, `${r.n}`, r.accrualDate, r.date, r.status, p(r.pending)] });
       }
     }
-    return { headers: [{ label: "Empresa" }, { label: "Inversión" }, { label: "Inversionista" }, { label: "Vencimiento" }, { label: "Estatus" }, { label: "Rendimiento (ilustr.)", align: R }], rows, foot: ["Total", `${rows.length} periodos`, "", "", "", money(total)], totalLabel: "Rendimiento pendiente", total: money(total), count: rows.length };
+    return { headers: [{ label: "Empresa" }, { label: "Inversión" }, { label: "Inversionista" }, { label: "Mes" }, { label: "Generación" }, { label: "Pago exigible" }, { label: "Estatus" }, { label: "Pendiente", align: R }], rows, foot: ["Total", `${rows.length} meses`, "", "", "", "", "", money(total)], totalLabel: "Rendimiento pendiente", total: money(total), count: rows.length };
   }
   const movs = () => financialMovements(s).filter((m) => matchContext(f.ctx, m.method) && inRange(m.date));
   const accLabel = (id?: string) => (!id ? "—" : id.startsWith("caja-") ? `Caja física ${id.slice(5).toUpperCase()}` : (() => { const a = s.accounts.find((x) => x.id === id); return a ? `${a.alias} ${a.masked}` : id; })());

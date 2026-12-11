@@ -8,6 +8,7 @@ import { cashModeOf } from "@/lib/config";
 import { fdate, money, parseMoney } from "@/lib/format";
 import { useDemo } from "@/lib/store";
 import type { Investment, InvestmentFrequency, PaymentMethod } from "@/lib/types";
+import { INVESTMENT_FREQUENCIES } from "@/lib/selectors";
 
 /** Datos administrativos de la inversión (Express: Modificar.Inversor sobre Inversores1). No cambia importes. */
 export function InvestmentAdminModal({ inv, open, onClose }: { inv: Investment; open: boolean; onClose: () => void }) {
@@ -86,7 +87,7 @@ export function InvestmentAdminModal({ inv, open, onClose }: { inv: Investment; 
 export function InvestmentTermsModal({ inv, open, onClose }: { inv: Investment; open: boolean; onClose: () => void }) {
   const { state, actions } = useDemo();
   const toast = useToast();
-  const init = () => ({ principal: (inv.principalCents / 100).toFixed(2), rate: String(inv.rate.value), period: inv.rate.period, term: String(inv.term), start: inv.startDate, first: inv.firstPaymentDate ?? "", frequency: inv.frequency, reason: "" });
+  const init = () => ({ principal: (inv.principalCents / 100).toFixed(2), rate: String(inv.rate.value), period: inv.rate.period, term: String(inv.term), start: inv.startDate, first: inv.firstPaymentDate ?? "", frequency: inv.frequency, months: String(inv.frequencyMonths ?? 1), reason: "" });
   const [f, setF] = useState(init);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -102,7 +103,7 @@ export function InvestmentTermsModal({ inv, open, onClose }: { inv: Investment; 
   const save = () => {
     const r = actions.updateInvestmentTerms(
       inv.id,
-      { principalCents: parseMoney(f.principal), rate: { value: Number(f.rate) || 0, period: f.period }, term: Number(f.term) || 0, startDate: f.start, firstPaymentDate: f.first || undefined, frequency: f.frequency },
+      { principalCents: parseMoney(f.principal), rate: { value: Number(f.rate) || 0, period: f.period }, term: Number(f.term) || 0, startDate: f.start, firstPaymentDate: f.first || undefined, frequency: f.frequency, frequencyMonths: f.frequency === "Personalizada" ? Number(f.months) : undefined },
       f.reason,
     );
     if (!r.ok) return setError(r.reason);
@@ -114,7 +115,7 @@ export function InvestmentTermsModal({ inv, open, onClose }: { inv: Investment; 
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title="Modificar condiciones financieras"
-      description={`${inv.key} · sólo sin pagos registrados; no se recalculan pagos históricos`}
+      description={`${inv.key} · corrección de captura antes de cualquier pago. Para cambiar tasa, plazo o frecuencia con fecha efectiva usa «Gestión de inversión».`}
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
@@ -137,11 +138,11 @@ export function InvestmentTermsModal({ inv, open, onClose }: { inv: Investment; 
         <TextField label="Fecha de apertura" type="date" disabled={blocked} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} />
         <TextField label="Primer pago" type="date" disabled={blocked} value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} />
         <SelectField label="Periodicidad" disabled={blocked} value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value as InvestmentFrequency })}>
-          <option>Mensual</option>
-          <option>Bimestral</option>
-          <option>Trimestral</option>
-          <option>Al vencimiento</option>
+          {INVESTMENT_FREQUENCIES.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
         </SelectField>
+        {f.frequency === "Personalizada" && <TextField label="Pagar cada (meses)" type="number" min={1} max={12} disabled={blocked} value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })} />}
         <TextArea label="Motivo del cambio *" className="sm:col-span-3" rows={2} disabled={blocked} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
       </div>
     </Modal>

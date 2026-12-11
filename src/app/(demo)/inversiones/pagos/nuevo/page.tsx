@@ -5,12 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, CheckCircle2, Coins, Printer, Receipt } from "lucide-react";
 import { CompanyBadge } from "@/components/company";
 import { Modal, useToast } from "@/components/overlay";
-import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Segmented, Select, SelectField, StatusBadge } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Segmented, Select, SelectField } from "@/components/ui";
+import { YieldStatusBadge } from "@/features/investments/schedule-table";
 import { CUTOFF, cn, fdate, money, parseMoney, centsToInput } from "@/lib/format";
-import { investmentSchedule, summarizeInvestment } from "@/lib/selectors";
+import { investmentSchedule, summarizeInvestment, yieldPayments } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import { cashModeOf } from "@/lib/config";
-import type { PaymentMethod } from "@/lib/types";
+import type { PaymentMethod, YieldApplication } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 
 export default function PagoInversionistaPage() {
@@ -20,7 +21,9 @@ export default function PagoInversionistaPage() {
   const inv = state.investments.find((i) => i.id === q.inversion);
   const investor = inv ? state.investors.find((x) => x.id === inv.investorId) : undefined;
   const sched = useMemo(() => (inv ? investmentSchedule(inv, state.investmentMovements) : []), [inv, state.investmentMovements]);
-  const pending = sched.filter((r) => !r.paid && r.status !== "Programada");
+  // Pagos agrupados por fecha exigible (bimestral, semestral, etc.) con al menos un mes ya generado y saldo pendiente.
+  const pending = useMemo(() => yieldPayments(sched).filter((p) => p.pending > 0 && p.rows.some((r) => r.accrualDate <= CUTOFF)), [sched]);
+  const generatedPending = (date: string, at: string) => sched.filter((r) => r.date === date && r.pending > 0 && r.accrualDate <= at);
   const sum = inv ? summarizeInvestment(inv, state.investmentMovements) : null;
   const showVat = !!company?.taxFieldsEnabled;
   const showWh = !!company?.withholdingFieldsEnabled;
@@ -38,13 +41,15 @@ export default function PagoInversionistaPage() {
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState("");
+  // Identificador de la solicitud: un doble clic o un reintento no registra dos veces el mismo pago.
+  const [requestId, setRequestId] = useState(() => `pr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
 
   useEffect(() => {
     const target = pending.find((r) => r.date === q.venc) ?? pending[0];
     setDue(target?.date ?? "");
-    setToBalance(target ? centsToInput(target.amount) : "");
+    setToBalance(target ? centsToInput(target.rows.filter((r) => r.accrualDate <= CUTOFF).reduce((x, r) => x + r.pending, 0)) : "");
     setVat("");
-    setWh(company?.demoWithholdingPct && target ? centsToInput(Math.round((target.amount * company.demoWithholdingPct) / 100)) : "");
+    setWh(company?.demoWithholdingPct && target ? centsToInput(Math.round((target.pending * company.demoWithholdingPct) / 100)) : "");
     setMethod(cashModeOf(company) !== "ninguno" && inv?.channel === "efectivo" ? "efectivo" : "transferencia");
     setAccountId(accounts.find((a) => a.alias.startsWith("Inversi"))?.id ?? accounts[0]?.id ?? "");
     setDone(null);
@@ -52,19 +57,31 @@ export default function PagoInversionistaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.inversion, q.venc, company?.id]);
 
-  const period = sched.find((r) => r.date === due);
+  const periodRows = generatedPending(due, date);
+  const periodMax = periodRows.reduce((x, r) => x + r.pending, 0);
   const gross = parseMoney(toBalance);
+  // Aplicación del pago a cada mes generado del periodo, del más antiguo al más reciente.
+  const applications: YieldApplication[] = [];
+  {
+    let left = gross;
+    for (const r of periodRows) {
+      if (left <= 0) break;
+      const c = Math.min(left, r.pending);
+      applications.push({ n: r.n, cents: c });
+      left -= c;
+    }
+  }
   const vatC = showVat ? parseMoney(vat) : 0;
   const whC = showWh ? parseMoney(wh) : 0;
   const net = gross + vatC - whC;
-  const overdue = pending.filter((r) => r.status === "Vencida").reduce((x, r) => x + r.amount, 0);
-  const pendingTotal = pending.reduce((x, r) => x + r.amount, 0);
+  const overdue = pending.filter((p) => p.status === "Vencido").reduce((x, p) => x + p.pending, 0);
+  const pendingTotal = pending.reduce((x, p) => x + p.pending, 0);
   const folio = company ? `${company.folioPrefix}-MI-${500 + state.seq[company.id].invMov + 1}` : "—";
   const problems = [
     !inv && "Selecciona una inversión.",
     !due && "No hay vencimientos pendientes para pagar.",
     gross <= 0 && "El pago a saldo debe ser mayor a cero.",
-    period && gross > period.amount && "El pago excede el saldo pendiente del periodo.",
+    due && gross > periodMax && `El pago excede los rendimientos generados pendientes del periodo a la fecha de pago (${money(periodMax)}).`,
     whC > gross && "La retención no puede exceder el importe bruto.",
     method === "transferencia" && !accountId && "Selecciona banco y cuenta.",
     method === "transferencia" && reference.trim().length < 3 && "Captura la referencia.",
@@ -73,13 +90,14 @@ export default function PagoInversionistaPage() {
 
   const submit = () => {
     if (!inv || problems.length) return;
-    const r = actions.registerInvestmentMovement({ investmentId: inv.id, type: "Rendimiento", paidAt: date, dueDate: due, amountCents: net, grossCents: showVat || showWh ? gross : undefined, vatCents: showVat ? vatC : undefined, withholdingCents: showWh ? whC : undefined, method, accountId: method === "transferencia" ? accountId : undefined, reference: reference.trim() || undefined, notes: notes || (whC ? "Retención capturada manualmente (ejemplo)." : "") });
+    const r = actions.registerInvestmentMovement({ investmentId: inv.id, type: "Rendimiento", paidAt: date, dueDate: due, applications, requestId, amountCents: net, grossCents: showVat || showWh ? gross : undefined, vatCents: showVat ? vatC : undefined, withholdingCents: showWh ? whC : undefined, method, accountId: method === "transferencia" ? accountId : undefined, reference: reference.trim() || undefined, notes: notes || (whC ? "Retención capturada manualmente (ejemplo)." : "") });
     setConfirm(false);
     if (!r.ok) {
       setError(r.reason);
       return;
     }
     setDone(r.id);
+    setRequestId(`pr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
     toast({ title: "Pago a inversionista", body: method === "efectivo" ? (cashModeOf(company) === "cuentas" ? "Salida en efectivo asentada en la cuenta interna REND, como en Express." : "Salida registrada en caja.") : "Salida registrada en la cuenta bancaria." });
   };
   const doneMv = done ? state.investmentMovements.find((m) => m.id === done) : undefined;
@@ -138,16 +156,15 @@ export default function PagoInversionistaPage() {
                 <Field label="Fecha de pago" htmlFor="d">
                   <Input id="d" type="date" className="h-9" max={CUTOFF} value={date} onChange={(e) => setDate(e.target.value || CUTOFF)} />
                 </Field>
-                <Field label="Vencimiento que se paga" htmlFor="v">
+                <Field label="Fecha exigible que se paga" htmlFor="v">
                   <Select id="v" className="h-9" value={due} onChange={(e) => {
                     setDue(e.target.value);
-                    const p = sched.find((r) => r.date === e.target.value);
-                    if (p) setToBalance(centsToInput(p.amount));
+                    setToBalance(centsToInput(generatedPending(e.target.value, date).reduce((x, r) => x + r.pending, 0)));
                   }}>
                     {pending.length === 0 && <option value="">Sin pendientes</option>}
-                    {pending.map((r) => (
-                      <option key={r.date} value={r.date}>
-                        {fdate(r.date)} · {r.status}
+                    {pending.map((p) => (
+                      <option key={p.date} value={p.date}>
+                        {fdate(p.date)} · meses {p.rows.map((r) => r.n).join(", ")} · {p.status}
                       </option>
                     ))}
                   </Select>
@@ -184,7 +201,7 @@ export default function PagoInversionistaPage() {
                     <caption className="sr-only">Rendimientos pendientes</caption>
                     <thead className="bg-[#f6f8f9] text-[11px] text-ink-2">
                       <tr>
-                        {["No.", "Vencimiento", "Concepto", "Importe", "Saldo pendiente", "Saldo vencido", "Estatus"].map((h, i) => (
+                        {["Mes", "Pago exigible", "Generación", "Rendimiento", "Pendiente", "Se aplica", "Estatus"].map((h, i) => (
                           <th key={h} className={cn("px-2.5 py-1.5 font-semibold", i >= 3 && i <= 5 ? "text-right" : "text-left")}>
                             {h}
                           </th>
@@ -195,30 +212,34 @@ export default function PagoInversionistaPage() {
                       {pending.length === 0 && (
                         <tr>
                           <td colSpan={7} className="px-2.5 py-4 text-center text-muted">
-                            Sin rendimientos vencidos o próximos por pagar.
+                            Sin rendimientos generados pendientes de pago.
                           </td>
                         </tr>
                       )}
-                      {pending.map((r) => (
-                        <tr key={r.date} onClick={() => { setDue(r.date); setToBalance(centsToInput(r.amount)); }} className={cn("cursor-pointer border-t border-line-soft", r.date === due ? "bg-primary-soft" : "hover:bg-canvas", r.status === "Vencida" && "text-bad")}>
-                          <td className="px-2.5 py-1.5">{r.n}</td>
-                          <td className="px-2.5 py-1.5">{fdate(r.date)}</td>
-                          <td className="px-2.5 py-1.5">Rendimiento {r.n}</td>
-                          <td className="tnum px-2.5 py-1.5 text-right">{money(r.amount)}</td>
-                          <td className="tnum px-2.5 py-1.5 text-right">{money(r.amount)}</td>
-                          <td className="tnum px-2.5 py-1.5 text-right">{r.status === "Vencida" ? money(r.amount) : "—"}</td>
-                          <td className="px-2.5 py-1.5">
-                            <StatusBadge status={r.status} />
-                          </td>
-                        </tr>
-                      ))}
+                      {pending.flatMap((p) =>
+                        p.rows
+                          .filter((r) => r.pending > 0)
+                          .map((r) => (
+                            <tr key={`${p.date}-${r.n}`} onClick={() => { setDue(p.date); setToBalance(centsToInput(generatedPending(p.date, date).reduce((x, y) => x + y.pending, 0))); }} className={cn("cursor-pointer border-t border-line-soft", p.date === due ? "bg-primary-soft" : "hover:bg-canvas", r.status === "Vencido" && "text-bad")}>
+                              <td className="px-2.5 py-1.5">{r.n}</td>
+                              <td className="px-2.5 py-1.5">{fdate(p.date)}</td>
+                              <td className="px-2.5 py-1.5">{fdate(r.accrualDate)}</td>
+                              <td className="tnum px-2.5 py-1.5 text-right">{money(r.amount)}</td>
+                              <td className="tnum px-2.5 py-1.5 text-right">{money(r.pending)}</td>
+                              <td className="tnum px-2.5 py-1.5 text-right">{p.date === due ? money(applications.find((a) => a.n === r.n)?.cents ?? 0) : "—"}</td>
+                              <td className="px-2.5 py-1.5">
+                                <YieldStatusBadge status={r.status} />
+                              </td>
+                            </tr>
+                          )),
+                      )}
                     </tbody>
                   </table>
                 </div>
               )}
               {sum && (
                 <p className="mt-2 text-[11.5px] text-muted">
-                  {investor?.name} · capital vigente {money(sum.capital)} · pendiente total {money(pendingTotal)} · vencido {money(overdue)}. Importes ilustrativos.
+                  {investor?.name} · capital vigente {money(sum.capital)} · generado pendiente {money(pendingTotal)} · vencido {money(overdue)}. Un mes aún no generado a la fecha de pago no se puede pagar.
                 </p>
               )}
             </Card>

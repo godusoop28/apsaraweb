@@ -19,3 +19,13 @@
 - **Matriz de atributos:** [`MATRIZ_EQUIVALENCIAS_ACCESS.csv`](MATRIZ_EQUIVALENCIAS_ACCESS.csv) cubre los 1,259 campos.
 
 Las preguntas abiertas para el cliente están en [`AUDITORIA_FINAL_APSARA_ASHIR.md`](AUDITORIA_FINAL_APSARA_ASHIR.md), sección 13.
+
+## Actualización del 11/12/2026
+
+- **Punto 1 (prorrateo):** recuperado de las consultas guardadas. `ActIntMen1A` y `ProrrateoIntereses` dan el recálculo tras un abono. `AnexarIntMes0` y `AnexarIntMesF` dan el mes 0 y el cierre. Ver `REGLAS_FINANCIERAS_ACCESS.md`. Siguen pendientes:
+  - Las **macros** (IntMensual, Partidas…) y el **código VBA** (`ProIntereses`) no se pudieron exportar sin abrir Access. Por eso no se confirmó cuándo se dispara cada consulta ni cómo se reparte el capital en pagos fijos después del primer periodo.
+  - Access sólo considera el último abono del mes (`Last()`, `DLookUp`). Con dos abonos en el mismo mes cobraba de más; el sistema calcula un tramo por abono.
+- **Identidades:** en APSARA dos inversionistas distintos comparten `IdEntidad` (mismos apellidos). La migración los fusionaba. En ASHIR dos clientes comparten `IdEntidad` con el mismo nombre escrito de dos formas: esos sí se fusionan.
+- **Signo del capital de inversión:** según `ConSaldoCapital2`, un `PagoSaldo` negativo en una partida CAPITAL es un aumento. Casos: APSARA 2 negativos y 10 positivos; ASHIR 12 negativos, 28 positivos y 1 nulo (este queda para revisión).
+- **Inversiones al vencimiento:** Access genera partidas REND mensuales aunque el pago sea al vencimiento. Por eso el sistema anterior las mostraba vencidas antes de tiempo. Ahora la fecha exigible es la de vencimiento.
+- **PagoRend desconocido:** ASHIR tiene 1 inversión con `ACTIVO`. Queda «Por confirmar».

@@ -17,7 +17,7 @@ import {
   type AgendaEvent,
   type StatementFilter,
 } from "@/lib/finance";
-import { investmentSchedule, isVoid, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
+import { frequencyLabel, investmentSchedule, isVoid, summarizeCredit, summarizeInvestment, yieldPayments } from "@/lib/selectors";
 import type { DemoState } from "@/lib/types";
 import type { ReportDoc, ReportSection } from "./engine";
 import type { ReportField, ReportMeta, ReportOptions } from "./report-modal";
@@ -487,7 +487,7 @@ export function reportInvestments(s: DemoState, o: ReportOptions, m: ReportMeta)
   if (o.from) list = list.filter((x) => x.i.startDate >= o.from || x.i.dueDate >= o.from);
   if (o.to) list = list.filter((x) => x.i.startDate <= o.to);
   list.sort((a, b) => (o.type === "inversionista" ? (a.inv?.name ?? "").localeCompare(b.inv?.name ?? "", "es") : 0) || a.i.key.localeCompare(b.i.key, "es", { numeric: true }));
-  const rows = list.map((x) => ({ clave: x.i.key, inversionista: x.inv?.name ?? "", inicio: x.i.startDate, plazo: `${x.i.term} meses`, vence: x.i.dueDate, capital: x.sm.capital, tasa: rateLabel(x.i.rate), periodicidad: x.i.frequency, pagado: x.sm.yieldsPaid, pendiente: x.sm.yieldsPending, prox: x.sm.nextYield?.date ?? null, estado: x.sm.status }));
+  const rows = list.map((x) => ({ clave: x.i.key, inversionista: x.inv?.name ?? "", inicio: x.i.startDate, plazo: `${x.i.term} meses`, vence: x.i.dueDate, capital: x.sm.capital, tasa: rateLabel(x.i.rate), periodicidad: frequencyLabel(x.i), pagado: x.sm.yieldsPaid, pendiente: x.sm.yieldsPending, prox: x.sm.nextYield?.date ?? null, estado: x.sm.status }));
   return base(m, title, {
     period: rangeLabel(o.from, o.to),
     orientation: "landscape",
@@ -529,7 +529,7 @@ export function reportInvestorStatement(s: DemoState, investorId: string, m: Rep
     .filter((x) => !st || x.sm.status === st);
   const invs = sums.map((x) => x.i);
   const movs = s.investmentMovements.filter((mv) => invs.some((i) => i.id === mv.investmentId) && (!from || mv.paidAt >= from) && (!to || mv.paidAt <= to)).sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.folio.localeCompare(b.folio));
-  const pend = invs.flatMap((i) => investmentSchedule(i, s.investmentMovements).filter((r) => !r.paid && r.date >= CUTOFF).slice(0, 3).map((r) => ({ clave: i.key, fecha: r.date, concepto: `Rendimiento ${r.n}`, importe: r.amount })));
+  const pend = invs.flatMap((i) => yieldPayments(investmentSchedule(i, s.investmentMovements)).filter((p) => p.pending > 0 && p.date >= CUTOFF).slice(0, 3).map((p) => ({ clave: i.key, fecha: p.date, concepto: p.rows.length > 1 ? `Rendimientos ${p.rows[0].n}–${p.rows[p.rows.length - 1].n}` : `Rendimiento ${p.rows[0].n}`, importe: p.pending })));
   return base(m, "Estado de cuenta del inversionista", {
     subtitle: `${iv.name} · ${iv.key}`,
     period: rangeLabel(from, to) ? `Movimientos del ${rangeLabel(from, to)}` : undefined,
@@ -540,7 +540,7 @@ export function reportInvestorStatement(s: DemoState, investorId: string, m: Rep
       {
         title: "Inversiones",
         columns: [{ key: "clave", label: "Clave" }, { key: "inicio", label: "Inicio", type: "date" }, { key: "vence", label: "Vence", type: "date" }, { key: "monto", label: "Monto original", type: "money" }, { key: "capital", label: "Capital vigente", type: "money" }, { key: "tasa", label: "Tasa" }, { key: "periodicidad", label: "Periodicidad" }, { key: "estado", label: "Estado" }],
-        rows: sums.map((x) => ({ clave: x.i.key, inicio: x.i.startDate, vence: x.i.dueDate, monto: x.i.principalCents, capital: x.sm.capital, tasa: rateLabel(x.i.rate), periodicidad: x.i.frequency, estado: x.sm.status })),
+        rows: sums.map((x) => ({ clave: x.i.key, inicio: x.i.startDate, vence: x.i.dueDate, monto: x.i.principalCents, capital: x.sm.capital, tasa: rateLabel(x.i.rate), periodicidad: frequencyLabel(x.i), estado: x.sm.status })),
         totals: { clave: "Total", monto: sum(sums, (x) => x.i.principalCents), capital: sum(sums, (x) => x.sm.capital) },
       },
       {

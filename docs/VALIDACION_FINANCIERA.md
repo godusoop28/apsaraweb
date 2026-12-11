@@ -80,3 +80,31 @@ Pruebas nuevas:
 - dirección, periodo cerrado y traslape en la conciliación;
 - calendario pendiente de validar y su autorización;
 - revisión de cargos sueltos.
+
+## Validación de la reunión del 11/12/2026
+
+Pruebas automáticas en `apsaraapi/test/reunion.test.ts` (datos ficticios; `npm test`). Todas pasan.
+
+| Caso | Esperado | Resultado |
+|---|---|---|
+| Inversión mensual $100,000 al 2 % por 6 meses | $2,000 × 6 = $12,000; capital $100,000 | ✔ |
+| Pago semestral | Generado sin vencer; $12,000 exigibles el día de pago | ✔ |
+| Incremento de $500,000 tras el primer mes | $2,000 y luego $12,000 | ✔ |
+| Retiro de $50,000 sobre $600,000 | $11,000 | ✔ |
+| Reinversión de $12,000 | Capital $112,000, siguiente $2,240, sin caja ni banco | ✔ |
+| Tasa 2 %, 2 %, 1.8 % | $5,800 | ✔ |
+| Bimestral con incremento en el segundo mes | $14,000 (no $24,000) | ✔ |
+| Cambio de frecuencia y de plazo | Meses anteriores intactos, sin duplicar ni perder importes | ✔ |
+| Pago agrupado y pago parcial | Aplicación por mes; un parcial no liquida | ✔ |
+| Retiro mayor al capital; reinversión duplicada | Rechazado; no duplica | ✔ |
+| Homónimos, varias inversiones, misma clave en dos empresas, `I0025` | Separados y conservados | ✔ |
+| Crédito sin abono | $3,000 | ✔ |
+| Abono de $20,000 a los 12 días | $2,640 (ahorro $360) | ✔ |
+| Tres tramos de 10 días con abonos de $10,000 y $20,000 | $2,600; capital $70,000 | ✔ |
+| Cobro sólo a interés o a gastos; cobro revertido | No reduce capital; la reversión restituye | ✔ |
+| Mismo día, febrero, bisiesto y meses de 31 días | Orden estable; 30 días financieros | ✔ |
+| Precisión (tasas decimales, medio centavo, tramos) | Un solo redondeo por partida | ✔ |
+| Importes históricos de Access | Sin cambios | ✔ |
+| Documentos, aislamiento por empresa, consistencia agenda/calendario, doble envío, sincronización del dominio | Correctos | ✔ |
+
+**Sin validar contra datos reales:** no hay PostgreSQL local en este equipo, así que la persistencia (incrementos, retiros, reinversiones, cambios de condiciones y ajustes de interés) se probó con el mismo motor de acciones que ejecuta la API, pero no contra la base. `validar_reglas_access.ps1` no se volvió a ejecutar.

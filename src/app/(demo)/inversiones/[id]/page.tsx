@@ -13,7 +13,8 @@ import { Modal, useToast } from "@/components/overlay";
 import { Badge, Button, Card, ChannelBadge, DefList, Field, Input, LinkButton, Notice, Segmented, Select, StatusBadge, Tabs } from "@/components/ui";
 import { InvestmentScheduleTable } from "@/features/investments/schedule-table";
 import { CUTOFF, fdate, initials, money, parseMoney, rateLabel } from "@/lib/format";
-import { summarizeInvestment } from "@/lib/selectors";
+import { frequencyLabel, frequencyStep, investmentHistory, summarizeInvestment, type InvestmentHistoryRow } from "@/lib/selectors";
+import { InvestmentManageModal, MANAGE_LABEL, type ManageKind } from "@/features/investments/investment-manage";
 import { useDemo } from "@/lib/store";
 import type { InvestmentMovement, PaymentMethod } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
@@ -44,6 +45,8 @@ export default function InvestmentDetailPage() {
   const [error, setError] = useState("");
   const [editAdmin, setEditAdmin] = useState(false);
   const [editTerms, setEditTerms] = useState(false);
+  const [manage, setManage] = useState<ManageKind | null>(null);
+  const [manageOpen, setManageOpen] = useState(false);
   const can = usePerm();
 
   const inv = state.investments.find((i) => i.id === id);
@@ -76,12 +79,7 @@ export default function InvestmentDetailPage() {
     setQ({ tab: "movimientos" });
   };
 
-  let running = 0;
-  const statement = [...s.movements].map((m) => {
-    if (m.type === "Aportación") running += m.amountCents;
-    if (m.type.startsWith("Retiro")) running -= m.amountCents;
-    return { m, after: running };
-  });
+  const history = investmentHistory(inv, state.investmentMovements);
 
   const docs = [
     { id: `contrato-inversion--${inv.id}`, name: "Contrato de inversión (plantilla visual)" },
@@ -124,16 +122,36 @@ export default function InvestmentDetailPage() {
               </Button>
               {can("Inversiones", "autorizar") && (
                 <Button size="sm" icon={SlidersHorizontal} onClick={() => setEditTerms(true)}>
-                  Condiciones
+                  Corregir captura
                 </Button>
               )}
             </div>
           )}
           {s.status !== "Liquidada" && canWrite && (
             <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" icon={ArrowDownCircle} onClick={() => openModal("Retiro de capital")}>
-                Retiro parcial
-              </Button>
+              <label className="sr-only" htmlFor="gestion">
+                Gestión de inversión
+              </label>
+              <Select
+                id="gestion"
+                className="h-8 w-auto text-[12.5px] font-semibold"
+                value=""
+                onChange={(e) => {
+                  const k = e.target.value as ManageKind;
+                  if (!k) return;
+                  setManage(k);
+                  setManageOpen(true);
+                }}
+              >
+                <option value="">Gestión de inversión…</option>
+                {(Object.keys(MANAGE_LABEL) as ManageKind[])
+                  .filter((k) => can("Inversiones", "autorizar") || !(k === "tasa" || k === "plazo" || k === "frecuencia"))
+                  .map((k) => (
+                    <option key={k} value={k}>
+                      {MANAGE_LABEL[k]}
+                    </option>
+                  ))}
+              </Select>
               <Button size="sm" icon={ArrowDownCircle} onClick={() => openModal("Retiro total")}>
                 Retiro total
               </Button>
@@ -144,12 +162,12 @@ export default function InvestmentDetailPage() {
           )}
         </div>
         <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-7">
-          <Stat label="Capital inicial" value={money(inv.principalCents)} />
           <Stat label="Capital vigente" value={money(s.capital)} tone="ok" />
-          <Stat label="Retiros" value={money(s.withdrawn)} tone={s.withdrawn ? "warn" : undefined} />
-          <Stat label="Rendimientos pagados" value={money(s.yieldsPaid)} />
-          <Stat label="Rend. pendientes (ilustr.)" value={money(s.yieldsPending)} tone={s.yieldsPending ? "bad" : undefined} />
-          <Stat label="Próximo rendimiento" value={s.nextYield ? fdate(s.nextYield.date) : "—"} />
+          <Stat label="Tasa vigente" value={rateLabel(inv.rate)} />
+          <Stat label="Rend. generados pendientes" value={money(s.yieldsAccrued)} tone={s.yieldsAccrued ? "warn" : undefined} />
+          <Stat label="Rend. exigibles" value={money(s.yieldsPending)} tone={s.yieldsPending ? "bad" : undefined} />
+          <Stat label="Próximo pago" value={s.nextYield ? `${fdate(s.nextYield.date)} · ${money(s.nextYield.amount)}` : "—"} />
+          <Stat label="Frecuencia de pago" value={frequencyLabel(inv)} tone={inv.frequency === "Por confirmar" ? "warn" : undefined} />
           <Stat label="Vencimiento" value={fdate(inv.dueDate)} tone={s.status === "Vencida" ? "bad" : undefined} />
         </div>
       </Card>
@@ -184,10 +202,13 @@ export default function InvestmentDetailPage() {
                   ["Plazo", `${inv.term} meses`],
                   ["Vencimiento", fdate(inv.dueDate)],
                   ["Tasa de rendimiento", rateLabel(inv.rate)],
-                  ["Periodicidad", inv.frequency],
+                  ["Frecuencia de pago", frequencyLabel(inv)],
+                  ["Capital vigente", money(s.capital)],
+                  ["Aportaciones · reinversiones · retiros", `${money(s.contributed)} · ${money(s.reinvested)} · ${money(s.withdrawn)}`],
+                  ["Cambios de condiciones", inv.conditions?.length ? `${inv.conditions.length} (ver estado de cuenta)` : "Ninguno"],
                   ["Forma de pago", inv.channel === "efectivo" ? "Efectivo" : "Transferencia"],
                   ["Promotor", promoter ? `${promoter.name} (${promoter.key})` : "—"],
-                  ["Rendimiento periódico (ilustr.)", s.nextYield ? money(s.nextYield.amount) : "—"],
+                  ["Rendimiento mensual vigente", money(s.monthlyYield)],
                 ]}
               />
             </Card>
@@ -207,7 +228,7 @@ export default function InvestmentDetailPage() {
 
         {tab === "cuotas" && (
           <div className="space-y-3">
-            <Notice tone="warn">Rendimientos calculados de forma ilustrativa (capital × tasa × periodo). Fórmula, redondeo y base de cálculo pendientes de conciliación contra Access.</Notice>
+            <Notice tone="info">Rendimiento mensual = capital vigente al inicio del mes × tasa mensual (interés simple). La frecuencia sólo agrupa los meses en su fecha de pago; un mes generado no se marca vencido antes de esa fecha. Los meses migrados conservan el importe de Access.</Notice>
             <Card className="p-3">
               <p className="mb-2 text-[13px] font-semibold">Configuración de rendimientos por concepto</p>
               <div className="overflow-x-auto rounded-lg border border-line">
@@ -227,8 +248,11 @@ export default function InvestmentDetailPage() {
                       <td className="px-2.5 py-1.5">1</td>
                       <td className="px-2.5 py-1.5">Rendimiento</td>
                       <td className="tnum px-2.5 py-1.5">{money(inv.principalCents)}</td>
-                      <td className="tnum px-2.5 py-1.5">{inv.frequency === "Mensual" ? inv.term : inv.frequency === "Trimestral" ? Math.floor(inv.term / 3) : 1}</td>
-                      <td className="px-2.5 py-1.5">{inv.frequency}</td>
+                      <td className="tnum px-2.5 py-1.5">{(() => {
+                        const st = frequencyStep(inv.frequency, inv.term, inv.frequencyMonths);
+                        return st ? Math.ceil(inv.term / st) : "—";
+                      })()}</td>
+                      <td className="px-2.5 py-1.5">{frequencyLabel(inv)}</td>
                       <td className="px-2.5 py-1.5">{fdate(inv.firstPaymentDate)}</td>
                       <td className="px-2.5 py-1.5">{rateLabel(inv.rate)}</td>
                       {profile.taxFieldsEnabled && <td className="px-2.5 py-1.5 text-muted">Opcional · sin %</td>}
@@ -260,32 +284,35 @@ export default function InvestmentDetailPage() {
         {tab === "estado" && (
           <Card className="p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] font-semibold">Estado de cuenta · corte 25 nov 2026</p>
+              <p className="text-[13px] font-semibold">Estado de cuenta · corte {fdate(CUTOFF)}</p>
               <LinkButton size="sm" href={`/documentos/estado-inversion--${inv.id}`} icon={Printer}>
                 Vista de impresión
               </LinkButton>
             </div>
-            <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+            <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-6">
               <Stat label="Aportado" value={money(s.contributed)} />
+              <Stat label="Reinvertido" value={money(s.reinvested)} />
               <Stat label="Retirado" value={money(s.withdrawn)} />
               <Stat label="Capital vigente" value={money(s.capital)} tone="ok" />
               <Stat label="Rendimientos (bruto)" value={money(s.yieldsPaid)} />
               <Stat label="Retenciones" value={money(s.withholdingPaid)} />
             </div>
-            <DataTable
+            <DataTable<InvestmentHistoryRow & { i: number }>
               caption="Estado de cuenta de la inversión"
-              rows={statement}
-              rowKey={(r) => r.m.id}
+              rows={history.map((h, i) => ({ ...h, i }))}
+              rowKey={(r) => `${r.i}`}
               paginate={false}
               maxHeight="440px"
+              rowClassName={(r) => (r.status && r.status !== "Emitido" ? "text-muted line-through" : undefined)}
               columns={[
-                { key: "f", header: "Fecha", render: (r) => fdate(r.m.paidAt) },
-                { key: "fo", header: "Folio", render: (r) => r.m.folio },
-                { key: "t", header: "Movimiento", render: (r) => r.m.type },
-                { key: "in", header: "Capital entra", align: "right", render: (r) => (r.m.type === "Aportación" ? money(r.m.amountCents) : "") },
-                { key: "out", header: "Capital sale", align: "right", render: (r) => (r.m.type.startsWith("Retiro") ? money(r.m.amountCents) : "") },
-                { key: "y", header: "Rendimiento neto", align: "right", render: (r) => (r.m.type === "Rendimiento" ? money(r.m.amountCents) : "") },
-                { key: "a", header: "Capital después", align: "right", render: (r) => <b>{money(r.after)}</b> },
+                { key: "f", header: "Fecha", render: (r) => fdate(r.date) },
+                { key: "k", header: "Movimiento", render: (r) => r.kind },
+                { key: "c", header: "Concepto", render: (r) => <span className="block max-w-[360px] truncate" title={r.concept}>{r.concept}</span> },
+                { key: "fo", header: "Folio", render: (r) => r.ref ?? "" },
+                { key: "cap", header: "Capital ±", align: "right", render: (r) => (r.capitalDelta ? money(r.capitalDelta) : "") },
+                { key: "y", header: "Rendimiento ±", align: "right", render: (r) => (r.yieldDelta ? money(r.yieldDelta) : "") },
+                { key: "a", header: "Capital después", align: "right", render: (r) => <b>{money(r.capitalAfter)}</b> },
+                { key: "p", header: "Rend. pendiente", align: "right", render: (r) => money(r.yieldPendingAfter) },
               ]}
             />
           </Card>
@@ -300,7 +327,8 @@ export default function InvestmentDetailPage() {
               columns={[
                 { key: "fo", header: "Folio", render: (m) => <span className="font-semibold">{m.folio}</span> },
                 { key: "f", header: "Fecha", render: (m) => fdate(m.paidAt) },
-                { key: "t", header: "Tipo", render: (m) => <Badge tone={m.type === "Aportación" ? "primary" : m.type === "Rendimiento" ? "ok" : m.type === "Vencimiento" ? "neutral" : "warn"}>{m.type}</Badge> },
+                { key: "t", header: "Tipo", render: (m) => <Badge tone={m.type === "Aportación" ? "primary" : m.type === "Rendimiento" ? "ok" : m.type === "Reinversión" ? "info" : m.type === "Vencimiento" ? "neutral" : "warn"}>{m.type}</Badge> },
+                { key: "ap", header: "Aplicación", render: (m) => <span className="text-[11.5px] text-ink-2">{m.applications?.length ? `Meses ${m.applications.map((a) => a.n).join(", ")}` : m.capitalAfterCents !== undefined ? `Capital ${money(m.capitalBeforeCents ?? 0)} → ${money(m.capitalAfterCents)}${m.offPeriod ? " (mes siguiente)" : ""}` : "—"}</span> },
                 ...(showTax ? [{ key: "g", header: "Bruto", align: "right" as const, render: (m: InvestmentMovement) => (m.grossCents !== undefined ? money(m.grossCents) : "—") }, { key: "w", header: "Retención", align: "right" as const, render: (m: InvestmentMovement) => (m.withholdingCents ? money(m.withholdingCents) : "—") }] : []),
                 { key: "a", header: "Importe neto", align: "right", render: (m) => money(m.amountCents) },
                 { key: "m", header: "Forma", render: (m) => <ChannelBadge channel={m.method} /> },
@@ -310,7 +338,7 @@ export default function InvestmentDetailPage() {
                   key: "r",
                   header: <span className="sr-only">Recibo</span>,
                   render: (m) =>
-                    m.amountCents > 0 && m.type !== "Aportación" ? (
+                    m.amountCents > 0 && m.type !== "Aportación" && m.type !== "Reinversión" ? (
                       <span className="flex gap-2 text-[11.5px]">
                         <Link className="font-semibold text-primary hover:underline" href={`/documentos/recibo-inversion--${m.id}`}>
                           Recibo
@@ -397,6 +425,7 @@ export default function InvestmentDetailPage() {
       </Modal>
       <InvestmentAdminModal inv={inv} open={editAdmin} onClose={() => setEditAdmin(false)} />
       <InvestmentTermsModal inv={inv} open={editTerms} onClose={() => setEditTerms(false)} />
+      {manage && <InvestmentManageModal inv={inv} kind={manage} open={manageOpen} onClose={() => setManageOpen(false)} canAuthorize={can("Inversiones", "autorizar")} />}
     </div>
   );
 }

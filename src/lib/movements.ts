@@ -61,7 +61,8 @@ export function financialMovements(s: DemoState): FinancialMovement[] {
     const iv = s.investors.find((x) => x.id === inv.investorId);
     const acc = m.method === "efectivo" ? `caja-${m.companyId}` : m.accountId;
     const isIn = m.type === "Aportación";
-    if (m.type === "Vencimiento" || m.type === "Renovación (pendiente)") continue;
+    // La reinversión no mueve dinero (capitaliza rendimientos): no aparece en tesorería, caja ni conciliación.
+    if (m.type === "Vencimiento" || m.type === "Renovación (pendiente)" || m.type === "Reinversión") continue;
     out.push({ id: m.id, companyId: m.companyId, folio: m.folio, date: m.paidAt, time: isIn ? "11:05" : "13:20", dueDate: m.dueDate, type: m.type as FinancialType, concept: `${m.type} · ${inv.key}`, method: m.method, accountId: acc, bank: m.bank ?? bankName(acc), reference: m.reference, party: iv?.name ?? "—", entity: "Inversión", key: inv.key, inCents: isIn ? m.amountCents : 0, outCents: isIn ? 0 : m.amountCents, status: m.status, href: `/inversiones/${inv.id}` });
   }
   for (const c of s.cashMovements) {

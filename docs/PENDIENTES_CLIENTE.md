@@ -23,3 +23,20 @@ También deben confirmarse:
 - la prelación de un pago entre capital, interés, moratorio, gastos e IVA;
 - el tratamiento de comisiones bancarias en la conciliación;
 - la regla de cierre de ASHIR.
+
+## Pendientes de la reunión del 11/12/2026
+
+| # | Pendiente | Para qué se necesita | Mientras tanto |
+|---|---|---|---|
+| 13 | Ejemplos resueltos de Rosalía (crédito con abonos a capital, pagos fijos, inversión con incremento y con retiro) | Validar al centavo el prorrateo y los pagos fijos | Pruebas con los ejemplos de la reunión ($2,640, $2,600, $14,000) |
+| 14 | Criterio de redondeo | Decidir si se imita el redondeo bancario de Access (4 decimales) | Centavos con redondeo «mitad hacia arriba» y un solo redondeo por partida |
+| 15 | Abono a capital después del día 30 en meses de 31 días | Access produce un tramo negativo en ese caso | Se limita a 30 días y la partida queda marcada para revisión |
+| 16 | Cambio de tasa, capital o retiro a mitad de mes en inversiones | Saber si se prorratea por días (Access `ActRendMen2A/2B`) | Rige desde el mes siguiente, sin prorrateo; el movimiento queda marcado «fuera de la fecha mensual» |
+| 17 | Pagos fijos: abono extraordinario | Decidir si reduce el plazo o el pago fijo, y si el IVA forma parte del pago fijo | Se recalcula el interés por tramos; el crédito queda «Pendiente de validar» |
+| 18 | Primer y último periodo de créditos nuevos | APSARA prorratea el mes 0 y el cierre y vence a fin de mes; ASHIR vence el mismo día | Periodos completos; regla pendiente de confirmar |
+| 19 | Reinversión con IVA o retención | Regla fiscal de la contadora | La reinversión se rechaza en esas inversiones |
+| 20 | Inversiones con frecuencia «Por confirmar» (valor de Access sin equivalencia, p. ej. ACTIVO) | Asignar la frecuencia real | Sus rendimientos nunca se marcan exigibles |
+| 21 | Inversiones históricas: ¿se recalculan con el motor nuevo (opción B) o conservan los importes de Access (opción A)? | Decisión de negocio | Opción A: se conservan; sólo se recalculan los meses posteriores a movimientos registrados en el sistema |
+| 22 | Machotes oficiales en Word (contrato, solicitud, pagaré, carátula, addendum) | Plantillas definitivas | Borradores; nunca se inventan cláusulas |
+| 23 | Cotizador de arrendamiento | Implementarlo | **No implementado.** Se necesita: fórmula de la renta (anualidad, valor residual, opción de compra), tasa y su periodicidad, IVA de la renta y de los intereses, depósito en garantía, comisión por apertura, seguro y GPS, plazos permitidos y un ejemplo resuelto |
+| 24 | Personas separadas por la corrección de identidades | Verificar domicilio, contacto y beneficiarios | Marcadas con `identityReview` |

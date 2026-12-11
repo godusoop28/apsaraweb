@@ -25,6 +25,8 @@ interface Draft {
   channel: Channel;
   mode: PlanMode;
   capitalAtMaturity?: boolean;
+  /** Pago fijo mensual contractual (sólo pagos fijos). Vacío = se calcula con la fórmula de anualidad. */
+  fixedPayment?: string;
   creditType: string;
   amount: string;
   start: string;
@@ -128,8 +130,8 @@ export default function NuevoCreditoPage() {
   }, [step, d, principal]);
 
   const preview = useMemo(
-    () => buildSchedule({ creditId: "nuevo", companyId, mode: d.mode, principalCents: principal, term, rate: { value: Number(d.rate) || 0, period: d.ratePeriod }, startDate: d.start, gps: parseMoney(d.gps) ? { label: "GPS", cents: parseMoney(d.gps) } : undefined, capitalAtMaturity: !!d.capitalAtMaturity && d.mode !== "pago_fijo" }),
-    [companyId, d.mode, principal, term, d.rate, d.ratePeriod, d.start, d.gps, d.capitalAtMaturity],
+    () => buildSchedule({ creditId: "nuevo", companyId, mode: d.mode, principalCents: principal, term, rate: { value: Number(d.rate) || 0, period: d.ratePeriod }, startDate: d.start, gps: parseMoney(d.gps) ? { label: "GPS", cents: parseMoney(d.gps) } : undefined, capitalAtMaturity: !!d.capitalAtMaturity && d.mode !== "pago_fijo", fixedPaymentCents: d.mode === "pago_fijo" && parseMoney(d.fixedPayment ?? "") > 0 ? parseMoney(d.fixedPayment ?? "") : undefined }),
+    [companyId, d.mode, principal, term, d.rate, d.ratePeriod, d.start, d.gps, d.capitalAtMaturity, d.fixedPayment],
   );
 
   const next = () => {
@@ -168,6 +170,7 @@ export default function NuevoCreditoPage() {
         disbursementAccountId: d.channel === "transferencia" && d.disbursementAccountId ? d.disbursementAccountId : undefined,
         mode: d.mode,
         capitalAtMaturity: !!d.capitalAtMaturity && d.mode !== "pago_fijo" ? true : undefined,
+        fixedPaymentCents: d.mode === "pago_fijo" && parseMoney(d.fixedPayment ?? "") > 0 ? parseMoney(d.fixedPayment ?? "") : undefined,
         creditType: d.creditType,
         startDate: d.start,
         renewalDate: d.renewal || undefined,
@@ -274,13 +277,16 @@ export default function NuevoCreditoPage() {
                     </option>
                   ))}
                 </SelectField>
+                {d.mode === "pago_fijo" && (
+                  <TextField label="Pago fijo mensual (contrato)" inputMode="decimal" placeholder="Opcional" value={d.fixedPayment ?? ""} onChange={(e) => set({ fixedPayment: e.target.value.replace(/[^0-9.]/g, "") })} hint="Con el pago fijo del contrato el plazo se calcula como en Access (NumPagos). Vacío: anualidad con el plazo capturado." />
+                )}
                 {d.mode !== "pago_fijo" && (
                   <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-ink-2">
                     <input type="checkbox" checked={!!d.capitalAtMaturity} onChange={(e) => set({ capitalAtMaturity: e.target.checked })} />
                     Capital al vencimiento (un solo pago de capital al final, como CAPITAL con NumPagos = 1 en Express)
                   </label>
                 )}
-                <TextField label="Clave del expediente (Express)" placeholder="Ej. P0138 · PREF0058 (opcional)" value={d.legacyKey ?? ""} onChange={(e) => set({ legacyKey: e.target.value.toUpperCase() })} error={d.legacyKey && state.credits.some((c) => c.key.toUpperCase() === d.legacyKey.trim().toUpperCase()) ? "Esa clave ya existe en la empresa." : undefined} hint="Como en Access se captura a mano; si se deja vacía, el sistema asigna una clave interna única." />
+                <TextField label="Clave del expediente (Express)" placeholder="Ej. P0138 · PREF0058 (opcional)" value={d.legacyKey ?? ""} onChange={(e) => set({ legacyKey: e.target.value.toUpperCase() })} error={d.legacyKey && state.credits.some((c) => c.key.toUpperCase() === d.legacyKey.trim().toUpperCase()) ? "Esa clave ya existe en la empresa." : undefined} hint="Si se deja vacía, el sistema asigna la siguiente clave con la nomenclatura de Access de la empresa (mismo prefijo y ceros a la izquierda)." />
                 <SelectField label="Tipo de crédito" value={d.creditType} onChange={(e) => set({ creditType: e.target.value })}>
                   <option>Crédito a medida</option>
                   <option>Crédito simple</option>

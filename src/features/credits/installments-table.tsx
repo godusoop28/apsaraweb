@@ -83,6 +83,14 @@ export function InstallmentsTable({ credit, rows, maxHeight = "460px", showVat =
                 <td className="tnum px-2.5 py-1.5 text-right">{r.n}</td>
                 <td className="whitespace-nowrap px-2.5 py-1.5">
                   {r.concept}
+                  {r.interestCalc && (
+                    <span
+                      className="ml-1.5 rounded bg-info-bg px-1 text-[10px] font-semibold text-info"
+                      title={`Recalculado por abono a capital${r.interestCalc.eventFolio ? ` (${r.interestCalc.eventFolio})` : ""}: antes ${money(r.interestCalc.previousCents)}. ${r.interestCalc.tramos.map((t) => `${money(t.capitalCents)} × ${r.interestCalc!.ratePct}% × ${t.days}/30 = ${money(t.cents)}`).join(" + ")}${r.interestCalc.capped ? " · días del periodo mayores a 30: pendiente de confirmar" : ""}`}
+                    >
+                      prorrateado {r.interestCalc.tramos.map((t) => t.days).join("/")} días
+                    </span>
+                  )}
                   {lockedIds?.has(r.id) && <span className="ml-1.5 rounded bg-warn-bg px-1 text-[10px] font-semibold text-warn">con pagos · no se modifica</span>}
                 </td>
                 <td className="whitespace-nowrap px-2.5 py-1.5">{fdate(r.dueDate)}</td>

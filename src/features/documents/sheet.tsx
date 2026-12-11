@@ -5,7 +5,7 @@ import { CreditStatementTable } from "@/features/credits/statement";
 import { InvestmentScheduleTable } from "@/features/investments/schedule-table";
 import { CUTOFF, cn, fdate, fdateLong, money, rateLabel } from "@/lib/format";
 import { MODE_LABEL } from "@/lib/schedule";
-import { collectionBreakdown, collectionToBalance, collectionToLate, collectionToVat, collectionTotal, dayCashSummary, scopeState, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
+import { collectionBreakdown, collectionToBalance, collectionToLate, collectionToVat, collectionTotal, dayCashSummary, frequencyLabel, scopeState, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
 import type { CompanyId, DemoState, DocType } from "@/lib/types";
 import { accessPosition } from "@/lib/finance";
 
@@ -340,7 +340,7 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
     body = (
       <>
         <H title="Contrato de inversión" folio={`CTI-${inv.key}`} date={inv.startDate} />
-        <Grid items={[["Inversionista", investor.name], ["Clave", investor.key], ["RFC", investor.rfc], ["Tipo de inversión", inv.investmentType], ["Capital", money(inv.principalCents)], ["Plazo", `${inv.term} meses`], ["Tasa de rendimiento", rateLabel(inv.rate)], ["Periodicidad", inv.frequency], ["Apertura", fdate(inv.startDate)], ["Vencimiento", fdate(inv.dueDate)]]} />
+        <Grid items={[["Inversionista", investor.name], ["Clave", investor.key], ["RFC", investor.rfc], ["Tipo de inversión", inv.investmentType], ["Capital", money(inv.principalCents)], ["Plazo", `${inv.term} meses`], ["Tasa de rendimiento", rateLabel(inv.rate)], ["Frecuencia de pago", frequencyLabel(inv)], ["Apertura", fdate(inv.startDate)], ["Vencimiento", fdate(inv.dueDate)]]} />
         <h3 className="mt-5 text-[12px] font-bold uppercase tracking-[0.1em] text-[#087F65]">Beneficiarios</h3>
         <Grid items={investor.beneficiaries.length ? investor.beneficiaries.map((b) => [b.name, `${b.relation} · ${b.pct}%`] as [string, string]) : [["Beneficiarios", "No capturados"]]} />
         <Placeholder lines={6} note="[Espacio para cláusulas del contrato de inversión. Redacción definitiva pendiente de plantilla autorizada.]" />
@@ -375,7 +375,7 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
           <Blocks
             cols={[
               { title: "Datos del inversor", items: [["Clave", investor.key], ["Nombre", investor.name], ["Teléfono", investor.contact.mobile]] },
-              { title: "Datos de la inversión", items: [["Fecha de emisión", fdate(inv.startDate)], ["Monto inicial", money(inv.principalCents)], ["Plazo", `${inv.term} meses`], ["Tasa de rend.", rateLabel(inv.rate)], ["Rend. mensual", sum.nextYield ? money(sum.nextYield.amount) : "—"]] },
+              { title: "Datos de la inversión", items: [["Fecha de emisión", fdate(inv.startDate)], ["Monto inicial", money(inv.principalCents)], ["Plazo", `${inv.term} meses`], ["Tasa de rend.", rateLabel(inv.rate)], ["Rend. mensual", money(sum.monthlyYield)]] },
               { title: "Situación actual", items: [["Fecha del reporte", fdate(CUTOFF)], ["Aumento capital", money(sum.contributed - inv.principalCents)], ["Disminución capital", money(sum.withdrawn)], ["Saldo capital", money(sum.capital)], ["Rend. pagados", money(sum.yieldsPaid)]] },
             ]}
           />
@@ -383,11 +383,11 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
           {(() => {
             let cap = 0;
             const rows = sum.movements.map((m) => {
-              if (m.type === "Aportación") cap += m.amountCents;
+              if (m.type === "Aportación" || m.type === "Reinversión") cap += m.amountCents;
               if (m.type.startsWith("Retiro")) cap -= m.amountCents;
-              return [`${m.folio} · ${m.type}`, fdate(m.paidAt), m.type === "Aportación" ? money(m.amountCents) : "", m.type.startsWith("Retiro") ? money(m.amountCents) : "", m.type === "Rendimiento" ? money(m.amountCents) : "", money(cap)];
+              return [`${m.folio} · ${m.type}`, fdate(m.paidAt), m.type === "Aportación" || m.type === "Reinversión" ? money(m.amountCents) : "", m.type.startsWith("Retiro") ? money(m.amountCents) : "", m.type === "Rendimiento" ? money(m.amountCents) : "", money(cap)];
             });
-            return <><p className="mt-5 text-[10.5px] font-bold text-[#09242B]">Movimientos registrados</p><SimpleTable head={["Movimiento", "Fecha", "Aportación", "Retiro", "Rendimiento", "Saldo de capital"]} rows={rows} foot={["Totales", "", money(sum.contributed), money(sum.withdrawn), money(sum.yieldsPaid), money(sum.capital)]} /></>;
+            return <><p className="mt-5 text-[10.5px] font-bold text-[#09242B]">Movimientos registrados</p><SimpleTable head={["Movimiento", "Fecha", "Aportación", "Retiro", "Rendimiento", "Saldo de capital"]} rows={rows} foot={["Totales", "", money(sum.contributed + sum.reinvested), money(sum.withdrawn), money(sum.yieldsPaid), money(sum.capital)]} /></>;
           })()}
         </>
       );

@@ -9,7 +9,7 @@ import { Badge, EmptyState, Input, PageHeader, SectionCard, Segmented, StatusBad
 import { addDays, addMonths, CUTOFF, monthStart, CUTOFF_LABEL, cn, diffDays, fdate, money, moneyShort, monthShort, pct } from "@/lib/format";
 import { financialMovements } from "@/lib/movements";
 import { MODE_SHORT } from "@/lib/schedule";
-import { balanceOf, cashBalanceAt, collectionBreakdown, investmentSchedule, isVoid, matchContext, portfolioAt, summarizeAll, summarizeInvestment } from "@/lib/selectors";
+import { balanceOf, cashBalanceAt, collectionBreakdown, investmentSchedule, isVoid, matchContext, portfolioAt, summarizeAll, summarizeInvestment, yieldPayments } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import { cashModeOf } from "@/lib/config";
 import type { CompanyId, DemoState } from "@/lib/types";
@@ -101,7 +101,7 @@ export default function DashboardPage() {
       up.push({ key: k, date, label: cr.key, sub: state.clients.find((c) => c.id === cr.clientId)!.name, amount, href: `/creditos/${cid}?tab=cuotas`, kind: "Crédito", cid: cr.companyId });
     }
     for (const inv of state.investments) {
-      for (const r of investmentSchedule(inv, state.investmentMovements)) if (!r.paid && r.date >= CUTOFF && diffDays(r.date, CUTOFF) <= 14) up.push({ key: `${inv.id}-${r.n}`, date: r.date, label: inv.key, sub: state.investors.find((x) => x.id === inv.investorId)!.name, amount: r.amount, href: `/inversiones/${inv.id}?tab=cuotas`, kind: "Inversión", cid: inv.companyId });
+      for (const p of yieldPayments(investmentSchedule(inv, state.investmentMovements))) if (p.pending > 0 && p.date >= CUTOFF && diffDays(p.date, CUTOFF) <= 14) up.push({ key: `${inv.id}-${p.rows[0].n}`, date: p.date, label: inv.key, sub: state.investors.find((x) => x.id === inv.investorId)!.name, amount: p.pending, href: `/inversiones/${inv.id}?tab=cuotas`, kind: "Inversión", cid: inv.companyId });
     }
     up.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
     return { trend, cobranza, invMonthly, flows, dist, up };
