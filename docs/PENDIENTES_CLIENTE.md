@@ -8,9 +8,9 @@ Son insumos que solo APSARA / ASHIR pueden entregar. Mientras no lleguen, el sis
 | 2 | Excel de la contadora | Comparar saldos y reportes; confirmar categorías de gastos administrativos | Reportes con la lógica del sistema y los montos de Access |
 | 3 | Contrato de préstamo | Plantilla oficial | Borrador estructural sin cláusulas; documentos «Prueba sin validez» |
 | 4 | Carátula | Plantilla oficial | Igual que el punto 3 |
-| 5 | Pagaré | Plantilla oficial | Igual que el punto 3 |
-| 6 | Solicitud de préstamo | Plantilla oficial | Igual que el punto 3 |
-| 7 | Contrato de inversión | Plantilla oficial | Igual que el punto 3 |
+| 5 | Pagaré | Plantilla oficial | Resuelto: formato oficial de Word de cada empresa incluido en el sistema (ver DOCUMENTOS_OFICIALES.md) |
+| 6 | Solicitud de préstamo | Plantilla oficial | Resuelto: solicitudes de crédito PF y PM oficiales incluidas en el sistema |
+| 7 | Contrato de inversión | Plantilla oficial | Resuelto: contrato de mutuo y solicitud de inversión oficiales incluidos en el sistema |
 | 8 | Addendum de inversión | Plantilla oficial | Borrador que documenta cambios sin modificar términos financieros |
 | 9 | Access actualizado (APSARA.mdb y ASHIR.mdb a la fecha de arranque) | Importación incremental de registros nuevos | `npm run import:merge` en modo de prueba (dry-run) y luego `--apply`: solo inserta registros nuevos, nunca sobrescribe |
 | 10 | Reglas de prorrateo (interés del mes 0, cierre y recálculo tras abonos a capital) | Validar al 100 % los intereses | Se conservan los importes de Access; ver `VALIDACION_FINANCIERA.md` |

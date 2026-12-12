@@ -71,7 +71,7 @@ export async function downloadGeneratedDoc(d: GeneratedDoc, kind: "docx" | "pdf"
 /* ------------------------------------------------------ Estado ----------------------------------------------------- */
 
 export function templateStatusLabel(t?: DocTemplate): { label: string; tone: "ok" | "warn" | "bad" | "neutral" } {
-  if (!t) return { label: "Formato no incorporado", tone: "neutral" };
+  if (!t) return { label: "Instalando formato…", tone: "neutral" };
   if (t.status === "Oficial") return { label: `Oficial · v${t.version}`, tone: "ok" };
   if (t.issues?.length) return { label: `Con problemas técnicos · v${t.version}`, tone: "bad" };
   return { label: `Pendiente de aprobación · v${t.version}`, tone: "warn" };
@@ -101,6 +101,12 @@ function inputValue(f: ResolvedField): string {
   if (!f.raw) return "";
   if (f.kind === "money") return (Number(f.raw) / 100).toFixed(2);
   return f.raw;
+}
+
+/** Valor que el expediente propone para el campo (antes de cualquier captura manual). */
+function systemValue(f: ResolvedField): string {
+  const raw = f.overridden ? (f.systemRaw ?? "") : f.raw;
+  return inputValue({ ...f, raw });
 }
 
 export interface OfficialDocModalProps {
@@ -183,9 +189,19 @@ export function OfficialDocModal({ type, sources, initialSourceId, preset, conte
 
   const editableInput = (f: ResolvedField) => {
     const v = manual[f.id] ?? inputValue(f);
-    const set = (x: string) => setManual((m) => ({ ...m, [f.id]: x }));
-    return f.kind === "date" ? <Input type="date" value={v} onChange={(e) => set(e.target.value)} /> : <Input value={v} inputMode={f.kind === "money" ? "decimal" : undefined} maxLength={200} onChange={(e) => set(e.target.value)} placeholder={f.kind === "money" ? "0.00" : ""} />;
+    // Si el valor vuelve a ser el del expediente, deja de ser una captura manual.
+    const set = (x: string) =>
+      setManual((m) => {
+        const n = { ...m };
+        if (x === systemValue(f)) delete n[f.id];
+        else n[f.id] = x;
+        return n;
+      });
+    if (f.kind === "date") return <Input type="date" value={v} onChange={(e) => set(e.target.value)} />;
+    const numeric = f.kind === "money" || f.kind === "rate" || f.kind === "percent" || f.kind === "int";
+    return <Input value={v} inputMode={numeric ? "decimal" : undefined} maxLength={200} onChange={(e) => set(e.target.value)} placeholder={f.kind === "money" ? "0.00" : f.kind === "rate" || f.kind === "percent" ? "0.00 (%)" : ""} />;
   };
+  const edited = Object.keys(manual).length;
 
   return (
     <Modal
@@ -216,7 +232,7 @@ export function OfficialDocModal({ type, sources, initialSourceId, preset, conte
           <Badge tone={st.tone}>{st.label}</Badge>
           {tpl?.source && <span>· archivo de la empresa «{tpl.source.name}»</span>}
         </div>
-        {!tpl && r && !r.error && <Notice tone="warn">No existe una plantilla disponible para esta empresa. Un administrador debe incorporar el formato «{fmt.files[r.companyId]}» en Configuración › Plantillas.</Notice>}
+        {!tpl && r && !r.error && <Notice tone="info">El formato oficial se instala automáticamente al iniciar el servidor. Recargue la página en unos segundos.</Notice>}
         {tpl && !official && <Notice tone="warn">El formato está pendiente de aprobación: el documento se genera como prueba sin validez, con una leyenda visible.</Notice>}
 
         {sources.length > 1 && (
@@ -276,6 +292,10 @@ export function OfficialDocModal({ type, sources, initialSourceId, preset, conte
             )}
             {r.warnings.map((w) => <Notice key={w} tone="info">{w}</Notice>)}
 
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[12px] text-muted">Todos los campos se llenan con los datos del expediente y pueden corregirse a mano. Los cambios sólo aplican a este documento; el expediente no se modifica.</p>
+              {edited > 0 && <Button size="sm" variant="ghost" onClick={() => setManual({})}>Restablecer {edited} campo{edited === 1 ? "" : "s"} editado{edited === 1 ? "" : "s"}</Button>}
+            </div>
             {ORIGIN_SECTIONS.map((sec) => {
               const list = r.fields.filter((x) => sec.origins.includes(x.origin));
               if (!list.length) return null;
@@ -283,18 +303,11 @@ export function OfficialDocModal({ type, sources, initialSourceId, preset, conte
                 <Card key={sec.title} className="p-3">
                   <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">{sec.title}</p>
                   <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
-                    {list.map((x) =>
-                      x.editable ? (
-                        <Field key={x.id} label={x.label} required={x.required} hint={x.source}>
-                          {editableInput(x)}
-                        </Field>
-                      ) : (
-                        <div key={x.id} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-0.5" title={`${x.source} · Access: ${x.access}`}>
-                          <span className="text-[12px] text-muted">{x.label}{x.required ? " *" : ""}</span>
-                          <span className={x.missing ? "text-right font-medium text-bad" : "text-right font-medium"}>{x.display || (x.missing ? "Falta" : "—")}</span>
-                        </div>
-                      ),
-                    )}
+                    {list.map((x) => (
+                      <Field key={x.id} label={`${x.label}${x.id in manual ? " · editado" : ""}`} required={x.required} hint={x.missing ? "Falta: captúrelo aquí o en el expediente" : x.source}>
+                        {editableInput(x)}
+                      </Field>
+                    ))}
                   </div>
                 </Card>
               );
