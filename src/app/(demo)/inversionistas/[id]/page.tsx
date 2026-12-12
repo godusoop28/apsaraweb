@@ -18,6 +18,7 @@ import { reportFilterFields, reportInvestorStatement } from "@/features/reports/
 import { PersonEditModal } from "@/features/people/person-edit";
 import { usePerm } from "@/lib/use-perm";
 import { ReportModal } from "@/features/reports/report-modal";
+import { OfficialDocButton } from "@/features/documents/official-docs";
 
 type Tab = "generales" | "domicilio" | "laboral" | "beneficiarios" | "documentacion" | "inversiones" | "movimientos" | "observaciones";
 
@@ -77,6 +78,8 @@ export default function InvestorDetailPage() {
             <Button size="sm" icon={FileDown} onClick={() => setReport(true)}>
               Estado de cuenta
             </Button>
+            <OfficialDocButton type="solicitud-inversion" label="Formato de inversión" context="Inversionista" sources={sums.map((s) => ({ id: s.investment.id, label: `${s.investment.key} · ${money(s.investment.principalCents)} · ${fdate(s.investment.startDate)}` }))} />
+            <OfficialDocButton type="contrato-mutuo" label="Contrato de mutuo" context="Inversionista" sources={sums.map((s) => ({ id: s.investment.id, label: `${s.investment.key} · ${money(s.investment.principalCents)} · ${fdate(s.investment.startDate)}` }))} />
             {canWrite && can("Inversiones", "editar") && (
               <Button size="sm" icon={Pencil} onClick={() => setEdit(true)}>
                 Editar datos

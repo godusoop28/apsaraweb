@@ -9,6 +9,8 @@ import { useDemo } from "@/lib/store";
 import { TEMPLATE_FIELDS, TEMPLATE_LABEL } from "@/lib/templates";
 import type { CompanyId, DocTemplate, TemplateType } from "@/lib/types";
 import { usePerm } from "@/lib/use-perm";
+import { isOfficialType } from "@/lib/officialdocs";
+import { WordTemplatesSection } from "@/features/documents/word-templates";
 
 type Form = { type: TemplateType; companyId: CompanyId | "ambas"; title: string; body: string; requiredFields: string[]; status: "Borrador" | "Oficial" };
 
@@ -20,7 +22,7 @@ export default function PlantillasPage() {
   const [confirmOfficial, setConfirmOfficial] = useState(false);
   const templates = useMemo(() => allTemplates(state), [state]);
   const canEdit = can("Plantillas", "administrar");
-  const types = Object.keys(TEMPLATE_LABEL) as TemplateType[];
+  const types = (Object.keys(TEMPLATE_LABEL) as TemplateType[]).filter((t) => !isOfficialType(t));
   const vars = useMemo(() => Array.from(new Set((form?.body.match(/\{\{\s*([a-z0-9_]+)\s*\}\}/g) ?? []).map((m) => m.replace(/[{}\s]/g, "")))), [form?.body]);
   const unknown = vars.filter((v) => !TEMPLATE_FIELDS[v]);
 
@@ -42,9 +44,10 @@ export default function PlantillasPage() {
 
   return (
     <div className="anim-fade space-y-3">
-      <PageHeader title="Plantillas documentales" subtitle="Solicitud, contrato, carátula y pagaré de crédito; contrato y addendum de inversión · versiones y variables" />
+      <PageHeader title="Plantillas documentales" subtitle="Formatos oficiales de Word de cada empresa · borradores estructurales de texto · versiones" />
+      <WordTemplatesSection />
       <Notice tone="warn">
-        Las plantillas incluidas son borradores estructurales SIN cláusulas legales: generan documentos de prueba sin validez contractual. Para emitir documentos oficiales carga aquí el texto aprobado por la empresa y márcalo como «Oficial».
+        Borradores estructurales de texto (SIN cláusulas legales): generan documentos de prueba sin validez contractual. Se ocultan en los expedientes cuando la empresa tiene incorporado el formato oficial de Word que los reemplaza.
       </Notice>
       <div className="grid gap-3 lg:grid-cols-2">
         {types.map((type) => {

@@ -13,6 +13,7 @@ import { addDays, addMonths, CUTOFF, fdate, monthLabel, monthStart } from "@/lib
 import { useDemo } from "@/lib/store";
 import type { DocType, DocumentRecord } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
+import { OfficialDocsCenter } from "@/features/documents/official-docs";
 
 const ICON: Record<DocType, typeof FileText> = {
   solicitud: ScrollText,
@@ -78,6 +79,9 @@ export default function DocumentosPage() {
       <PageHeader title={cat === "todas" ? "Expedientes y documentos" : CATEGORY_LABEL[cat]} subtitle={`Gestor documental visual por expediente · ${company ? company.shortName : "ambas empresas"} · todos los documentos llevan la marca “${DEMO_MARK}”`} />
       <Tabs value={cat} onChange={(v) => setF({ cat: v, tipo: "" })} tabs={CATS.map((c) => ({ value: c, label: c === "todas" ? "Todas" : CATEGORY_LABEL[c], count: c === "todas" ? state.documents.length : state.documents.filter((d) => DOC_CATEGORY[d.type] === c).length }))} />
 
+      <div className="mt-3">
+        <OfficialDocsCenter />
+      </div>
       <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">

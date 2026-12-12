@@ -153,7 +153,7 @@ export function InvestmentManageModal({ inv, kind, open, onClose, canAuthorize }
       }
     >
       <div className="grid gap-3 text-[13px] sm:grid-cols-2">
-        <Field label="Fecha efectiva" htmlFor="mg-d" hint={boundary ? "Coincide con el inicio de un mes de la inversión." : "No coincide con el inicio de un mes: el cambio rige desde el mes siguiente (sin prorrateo)."}>
+        <Field label="Fecha efectiva" htmlFor="mg-d" hint={boundary ? "Coincide con el inicio de un mes de la inversión." : "No coincide con el inicio de un mes: el sistema lo aplicaría desde el mes siguiente sin prorrateo. Ese criterio no está aprobado: la inversión quedará «Pendiente de validar» hasta que la empresa lo confirme."}>
           <Input id="mg-d" type="date" min={inv.startDate} max={kind === "incremento" || kind === "retiro" || kind === "reinversion" ? CUTOFF : undefined} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value || CUTOFF, selected: [] })} />
         </Field>
         {(kind === "incremento" || kind === "retiro") && (

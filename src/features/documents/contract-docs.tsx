@@ -11,6 +11,9 @@ import { missingFields, pickTemplate, renderTemplate, templateData, TEMPLATE_FIE
 import type { GeneratedDoc, TemplateType } from "@/lib/types";
 import { usePerm } from "@/lib/use-perm";
 import { CONFIDENTIAL } from "@/features/reports/engine";
+import { downloadGeneratedDoc, OfficialDocsPanel, WordDocViewer } from "./official-docs";
+import { OFFICIAL_FORMATS, OFFICIAL_TYPES, pickWordTemplate } from "@/lib/officialdocs";
+import type { CompanyId } from "@/lib/types";
 
 const WATERMARK = "BORRADOR · SIN VALIDEZ CONTRACTUAL";
 
@@ -105,12 +108,13 @@ function Rendered({ text, draft }: { text: string; draft: boolean }) {
  * copia inmutable de datos, vista previa, PDF, impresión e historial. Las plantillas incluidas son
  * borradores estructurales SIN validez contractual hasta cargar los formatos oficiales.
  */
-export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "credit" | "investment"; sourceId: string; types: TemplateType[] }) {
+export function ContractDocs({ sourceType, sourceId, types: allTypes }: { sourceType: "credit" | "investment"; sourceId: string; types: TemplateType[] }) {
   const { state, actions, company } = useDemo();
   const can = usePerm();
   const toast = useToast();
   const [gen, setGen] = useState<TemplateType | null>(null);
   const [view, setView] = useState<GeneratedDoc | null>(null);
+  const [wordView, setWordView] = useState<GeneratedDoc | null>(null);
   const [cancel, setCancel] = useState<GeneratedDoc | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [addendum, setAddendum] = useState({ reason: "", effectiveDate: CUTOFF, changes: "" });
@@ -120,6 +124,8 @@ export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "cre
   const companyName = company?.name ?? state.companies.find((c) => c.id === src?.companyId)?.name ?? "";
   const canCreate = can("Documentos", "crear");
   if (!src) return null;
+  // El borrador estructural se oculta cuando la empresa ya incorporó el formato oficial que lo reemplaza.
+  const types = allTypes.filter((t) => !OFFICIAL_TYPES.some((o) => OFFICIAL_FORMATS[o].supersedes === t && pickWordTemplate(state.templates ?? [], src.companyId as CompanyId, o)));
 
   const tpl = gen ? pickTemplate(templates, src.companyId, gen) : undefined;
   const extra = gen === "addendum-inversion" ? { addendum_motivo: addendum.reason, addendum_vigencia: addendum.effectiveDate ? fdateShort(addendum.effectiveDate) : "", addendum_cambios: addendum.changes } : undefined;
@@ -139,9 +145,11 @@ export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "cre
 
   return (
     <div className="space-y-3">
+      <OfficialDocsPanel sourceType={sourceType} sourceId={sourceId} context={sourceType === "credit" ? "Crédito" : "Inversión"} />
+      {types.length > 0 && (
       <Card className="p-3">
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-[13px] font-semibold">Documentos {sourceType === "credit" ? "del crédito" : "de la inversión"}</p>
+          <p className="text-[13px] font-semibold">Borradores estructurales {sourceType === "credit" ? "del crédito" : "de la inversión"}</p>
           <span className="text-[11.5px] text-muted">Plantilla vigente por tipo · versión y estatus</span>
         </div>
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -164,10 +172,11 @@ export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "cre
         </ul>
         {templates.filter((t) => types.includes(t.type)).every((t) => t.status === "Borrador") && (
           <Notice tone="warn" className="mt-3">
-            Las plantillas disponibles son borradores estructurales: los documentos generados son pruebas SIN validez contractual hasta que la empresa entregue y se carguen los formatos oficiales.
+            Estas plantillas son borradores estructurales sin formato oficial entregado por la empresa: los documentos generados son pruebas SIN validez contractual.
           </Notice>
         )}
       </Card>
+      )}
       <Card className="p-3">
         <p className="mb-2 text-[13px] font-semibold">Historial de documentos generados</p>
         {!history.length ? (
@@ -189,7 +198,7 @@ export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "cre
               {history.map((d) => (
                 <tr key={d.id} className="border-b border-line-soft">
                   <td className="py-1.5 font-medium">{d.folio}</td>
-                  <td>{TEMPLATE_LABEL[d.type]}{d.addendum ? ` · ${d.addendum.reason}` : ""}</td>
+                  <td>{TEMPLATE_LABEL[d.type]}{d.addendum ? ` · ${d.addendum.reason}` : ""}{d.format === "word" ? <span className="ml-1 text-[11px] text-muted">(Word)</span> : null}</td>
                   <td>{d.templateVersion}</td>
                   <td>{d.generatedAt}</td>
                   <td>{d.generatedBy}</td>
@@ -198,15 +207,33 @@ export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "cre
                   </td>
                   <td>
                     <div className="flex justify-end gap-2 text-muted">
-                      <button type="button" title="Vista previa" aria-label="Vista previa" className="hover:text-primary" onClick={() => setView(d)}>
-                        <Eye size={15} />
-                      </button>
-                      <button type="button" title="Imprimir" aria-label="Imprimir" className="hover:text-primary" onClick={() => docPdf(d, textOf(d), companyName, true)}>
-                        <Printer size={15} />
-                      </button>
-                      <button type="button" title="Descargar PDF" aria-label="Descargar PDF" className="hover:text-primary" onClick={() => docPdf(d, textOf(d), companyName, false)}>
-                        <FileDown size={15} />
-                      </button>
+                      {d.format === "word" ? (
+                        <>
+                          <button type="button" title="Ver e imprimir" aria-label="Ver documento" className="hover:text-primary" onClick={() => setWordView(d)}>
+                            <Eye size={15} />
+                          </button>
+                          <button type="button" title="Descargar Word" aria-label="Descargar Word" className="hover:text-primary" onClick={() => downloadGeneratedDoc(d, "docx").catch((e) => toast({ tone: "bad", title: "No se descargó", body: e.message }))}>
+                            <FileDown size={15} />
+                          </button>
+                          {d.files?.pdf && (
+                            <button type="button" title="Descargar PDF" aria-label="Descargar PDF" className="hover:text-primary" onClick={() => downloadGeneratedDoc(d, "pdf").catch((e) => toast({ tone: "bad", title: "No se descargó", body: e.message }))}>
+                              <Printer size={15} />
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" title="Vista previa" aria-label="Vista previa" className="hover:text-primary" onClick={() => setView(d)}>
+                            <Eye size={15} />
+                          </button>
+                          <button type="button" title="Imprimir" aria-label="Imprimir" className="hover:text-primary" onClick={() => docPdf(d, textOf(d), companyName, true)}>
+                            <Printer size={15} />
+                          </button>
+                          <button type="button" title="Descargar PDF" aria-label="Descargar PDF" className="hover:text-primary" onClick={() => docPdf(d, textOf(d), companyName, false)}>
+                            <FileDown size={15} />
+                          </button>
+                        </>
+                      )}
                       {d.status !== "Cancelado" && can("Documentos", "cancelar") && (
                         <button type="button" title="Cancelar" aria-label="Cancelar documento" className="hover:text-bad" onClick={() => { setCancelReason(""); setCancel(d); }}>
                           <Ban size={15} />
@@ -264,6 +291,8 @@ export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "cre
         {view && <Rendered text={textOf(view)} draft={view.templateStatus === "Borrador"} />}
       </Modal>
 
+      {wordView && <WordDocViewer doc={wordView} onClose={() => setWordView(null)} />}
+
       <ConfirmDialog
         open={!!cancel}
         onOpenChange={(o) => !o && setCancel(null)}
@@ -280,7 +309,7 @@ export function ContractDocs({ sourceType, sourceId, types }: { sourceType: "cre
           setCancel(null);
         }}
       >
-        <p>El documento {cancel?.folio} quedará como cancelado; se conserva en el historial.</p>
+        <p>El documento {cancel?.folio} quedará como cancelado; se conserva en el historial. La cancelación es sólo documental: no cancela el crédito, la inversión, cobros ni movimientos.</p>
         <TextArea label="Motivo" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} className="mt-3" />
       </ConfirmDialog>
     </div>

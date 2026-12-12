@@ -16,6 +16,7 @@ import { CUTOFF, fdate, initials, money } from "@/lib/format";
 import { summarizeAll } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
+import { OfficialDocButton } from "@/features/documents/official-docs";
 
 type Tab = "generales" | "domicilio" | "laboral" | "aval" | "documentacion" | "historial" | "gastos";
 
@@ -91,6 +92,7 @@ export default function ClientDetailPage() {
                 Editar datos
               </Button>
             )}
+            <OfficialDocButton type={moral ? "solicitud-credito-pm" : "solicitud-credito-pf"} label="Generar solicitud de crédito" context="Cliente" sources={sums.map((s) => ({ id: s.credit.id, label: `${s.credit.key} · ${money(s.credit.principalCents)} · ${fdate(s.credit.startDate)}` }))} />
             {canWrite && (
               <LinkButton size="sm" href={`/creditos/nuevo?cliente=${client.id}`} variant="primary" icon={Plus} className="self-center">
                 Nuevo crédito

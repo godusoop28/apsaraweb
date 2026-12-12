@@ -58,3 +58,38 @@ Lectura en modo de solo lectura de las consultas guardadas de `APSARA.mdb` y `AS
 | Frecuencias | Tabla `Frecuencias` | MEN 1, BIM 2, TRIM 3, QTM 4, SEM 6, ANUAL 12, UNICA 0 | Mapeo del importador; un valor desconocido queda «Por confirmar» |
 
 **Redondeo en Access:** los importes son Currency (4 decimales) y Jet redondea con redondeo bancario (`CCur(0.00025) = 0.0002`). Las tasas se guardan en precisión simple (`0.035 → 0.0350000001490116`). 875 importes de APSARA y 3,011 de ASHIR tienen más de dos decimales. El sistema usa centavos enteros, tasa exacta y redondeo «mitad hacia arriba». Puede haber una diferencia de 1 centavo por partida en casos de medio centavo exacto: pendiente de confirmar si se debe imitar el redondeo de Access.
+
+## Auditoría previa al despliegue (11/12/2026)
+
+**Redondeo (AnexarIntMesN1, AnexarIntMes0/F, AnexarCapital, AnexarCapital1B/1C, AnexarIntMesNC, ActIntMen1A/1B, ProrrateoIntereses, ActRendMen2A/2B, ConSaldoCapital2).**
+- Las consultas calculan `Monto × Tasa` (y la proporción por días) sobre campos Currency: Jet conserva 4 decimales con redondeo bancario. Las tasas son Single, con un residuo en el 5.º decimal.
+- El sistema calcula con aritmética racional exacta (`money.ts`) y redondea UNA vez por partida a centavos, mitad hacia arriba.
+- Sólo difieren los casos de medio centavo exacto, por 1 centavo (prueba 36: $1,234.25 × 2 % = $24.685).
+- **Pendiente:** que la empresa indique con un caso real si debe imitarse el redondeo de Access. No se modificaron importes históricos.
+
+**Pagos fijos (sigue siendo no oficial; el calendario nace «Pendiente de validar»).**
+- Se rechaza el pago que no cubre el interés del primer mes. Usa la tasa mensual exacta: una tasa anual se divide entre 12. Antes se comparaba contra el porcentaje sin convertir.
+- Se rechaza el pago que produce más de 600 pagos (fórmula de AnexarCapital1C).
+- Con tasa cero el plazo es capital / pago.
+- Si el pago es mayor que el capital, el plazo es de 1 pago, que liquida exactamente el saldo. No quedan residuos: la última partida toma el saldo.
+- El rechazo no devuelve identificador, así que la interfaz no lo interpreta como alta.
+
+**Primer y último periodo (APSARA prorratea a fin de mes, ASHIR vence el mismo día) y tope de 30 días.**
+- No se implementó una regla nueva porque no se pudo probar con un caso de la empresa.
+- Se conserva la marca «Pendiente de validar» y el tope de 30 días queda marcado como `capped`.
+- Los tramos nunca son negativos.
+- Los periodos con pagos, vencidos o cerrados no se recalculan.
+- Una reversión vuelve a calcular sólo los periodos abiertos.
+
+**Inversiones.**
+- Un movimiento de capital, una reinversión o un cambio de condiciones cuya fecha no coincide con el inicio de un mes de la inversión se aplica desde el mes siguiente, sin prorrateo.
+- Ese criterio no está aprobado (Access tenía ActRendMen2A/2B), por eso la inversión pasa a «Pendiente de validar» con la regla anotada y el operador lo ve al capturar la fecha.
+- El historial de condiciones conserva los valores anteriores.
+- La reinversión con IVA o retención sigue rechazada con un mensaje explícito, sin inventar tasas.
+
+**Identidades.**
+- No se fusiona por apellido ni por nombre.
+- Sólo se separan registros con el mismo IdEntidad cuando los nombres son incompatibles; uno contenido en el otro, como «ANA LOPEZ» y «ANA FICTICIA LOPEZ», no se separa.
+- Nunca se cruzan empresas.
+- Se permiten varias inversiones por persona.
+- Simulación en una base PostgreSQL local con datos ficticios: simulación → aplicación → segunda corrida sin cambios (idempotente) → reversión. La huella de las tablas queda idéntica a la carga original.

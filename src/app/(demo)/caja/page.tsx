@@ -17,6 +17,7 @@ import type { CashMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 import { exportCsv } from "@/lib/export";
 import { useToast } from "@/components/overlay";
+import { OfficialDocButton } from "@/features/documents/official-docs";
 
 type Row = CashMovement & { after: number };
 
@@ -202,6 +203,17 @@ export default function CajaPage() {
             { key: "a", header: "Importe", align: "right", sort: (r) => r.amountCents, render: (r) => <Money cents={r.amountCents} dir={r.direction === "entrada" ? "in" : "out"} className="font-semibold" />, footer: <span className="text-[11.5px]">+{money(fIn)} · −{money(fOut)}</span> },
             { key: "s", header: "Saldo posterior", align: "right", render: (r) => money(r.after) },
             { key: "op", header: "Operador", render: (r) => <span className="text-ink-2">{r.operator}</span> },
+            {
+              key: "docs",
+              header: "Documentos",
+              render: (r) =>
+                r.origin === "Desembolso" && r.direction === "salida" && r.sourceType === "credit" && r.sourceId ? (
+                  <span className="flex gap-1">
+                    <OfficialDocButton type="autorizacion-efectivo" label="Autorización" context="Caja" sources={[{ id: r.sourceId, label: r.reference }]} preset={{ operationId: r.id }} />
+                    <OfficialDocButton type="recibo-efectivo" label="Recibo" context="Caja" sources={[{ id: r.sourceId, label: r.reference }]} preset={{ operationId: r.id }} />
+                  </span>
+                ) : null,
+            },
           ]}
         />
         <p className="mt-2 text-[12px] text-muted">Totales filtrados en el pie; el saldo posterior corresponde al saldo global de caja. Las transferencias no se incluyen en caja física.</p>

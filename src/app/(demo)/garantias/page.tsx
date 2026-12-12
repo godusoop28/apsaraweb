@@ -17,6 +17,7 @@ import { KpiCard } from "@/components/ui";
 import { useDemo } from "@/lib/store";
 import type { Guarantee, GuaranteeType, VehicleDetails } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
+import { OfficialDocButton } from "@/features/documents/official-docs";
 
 const ICON: Record<GuaranteeType, typeof Car> = { Vehículo: Car, Inmueble: Home, Maquinaria: Cog, Otro: Package };
 const TYPES: GuaranteeType[] = ["Vehículo", "Inmueble", "Maquinaria", "Otro"];
@@ -293,6 +294,9 @@ export default function GarantiasPage() {
                 >
                   Editar
                 </Button>
+              )}
+              {sel.type === "Vehículo" && sel.creditId && (
+                <OfficialDocButton type="compraventa-vehiculo" label="Contrato de compraventa" size="md" context="Garantías" sources={[{ id: sel.creditId, label: state.credits.find((c) => c.id === sel.creditId)?.key ?? "" }]} preset={{ guaranteeId: sel.id }} />
               )}
               <LinkButton href={`/creditos/${sel.creditId}`} variant="primary">
                 Ver expediente
