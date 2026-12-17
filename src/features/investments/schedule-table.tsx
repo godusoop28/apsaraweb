@@ -16,6 +16,9 @@ const YIELD_TONE: Record<YieldStatus, ["ok" | "bad" | "warn" | "info" | "neutral
   Liquidado: ["ok", CheckCircle2, "Liquidado"],
 };
 
+/** Texto del estatus tal como se muestra en pantalla. */
+export const yieldStatusLabel = (status: YieldStatus): string => YIELD_TONE[status][2];
+
 /** Estatus de un rendimiento mensual: sólo es «Vencido» si pasó su fecha EXIGIBLE de pago sin liquidarse. */
 export function YieldStatusBadge({ status }: { status: YieldStatus }) {
   const [tone, icon, label] = YIELD_TONE[status];

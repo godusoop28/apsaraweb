@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { CalendarClock, Coins, Download, Hourglass, TrendingUp } from "lucide-react";
+import { useMemo, useState } from "react";
+import { CalendarClock, Coins, Download, FileSpreadsheet, Hourglass, Loader2, TrendingUp } from "lucide-react";
 import { CompanyBadge } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { DateRange, FilterBar, MiniSelect, SearchInput } from "@/components/filters";
@@ -10,30 +10,21 @@ import { useToast } from "@/components/overlay";
 import { Button, Card, KpiCard, LinkButton, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { CUTOFF, CUTOFF_LABEL, diffDays, fdate, money } from "@/lib/format";
 import { centsPlain, exportCsv } from "@/lib/export";
-import { investmentSchedule, summarizeInvestment, type YieldStatus } from "@/lib/selectors";
-import { YieldStatusBadge } from "@/features/investments/schedule-table";
+import { investmentSchedule, summarizeInvestment } from "@/lib/selectors";
+import { YieldStatusBadge, yieldStatusLabel } from "@/features/investments/schedule-table";
+import { buildYieldsReport, type YieldListRow as Row } from "@/features/investments/yields-report";
+import { downloadXlsx } from "@/features/reports/engine";
+import { useReportMeta } from "@/features/reports/report-modal";
 import { useDemo } from "@/lib/store";
 import { useQueryState } from "@/lib/use-query-state";
 
-interface Row {
-  key: string;
-  invId: string;
-  invKey: string;
-  investor: string;
-  companyId: "apsara" | "ashir";
-  n: number;
-  date: string;
-  capital: number;
-  amount: number;
-  pending: number;
-  accrual: string;
-  status: YieldStatus;
-  folio?: string;
-}
+const STATUS_OPTIONS = [{ value: "pendientes", label: "Pendientes" }, { value: "", label: "Todos" }, { value: "Vencido", label: "Vencido" }, { value: "Exigible", label: "Exigible" }, { value: "Generado", label: "Generado (no exigible)" }, { value: "Parcial", label: "Parcial" }, { value: "Programado", label: "Programado" }, { value: "Liquidado", label: "Liquidado" }];
 
 export default function RendimientosPage() {
   const { state, canWrite, prefs } = useDemo();
   const toast = useToast();
+  const meta = useReportMeta();
+  const [exporting, setExporting] = useState(false);
   const [f, setF] = useQueryState({ q: "", estatus: "pendientes", desde: "", hasta: `${CUTOFF.slice(0, 4)}-12-31` });
 
   const rows = useMemo<Row[]>(() => {
@@ -59,6 +50,23 @@ export default function RendimientosPage() {
   const overdue = rows.filter((r) => r.status === "Vencido" || (r.status === "Parcial" && r.date < CUTOFF));
   const next30 = rows.filter((r) => r.pending > 0 && r.date >= CUTOFF && diffDays(r.date, CUTOFF) <= 30);
 
+  /** Excel con todos los renglones filtrados (los mismos de la tabla, sin importar la página). */
+  const exportExcel = async () => {
+    if (exporting) return;
+    if (rows.length === 0) return toast({ tone: "info", title: "Sin registros para exportar", body: "No hay registros que coincidan con el rango de fechas y los filtros seleccionados." });
+    setExporting(true);
+    try {
+      const statusFilter = STATUS_OPTIONS.find((x) => x.value === f.estatus)?.label ?? f.estatus;
+      await downloadXlsx(buildYieldsReport(rows, { company: prefs.company, from: f.desde, to: f.hasta, search: f.q, statusFilter, statusLabel: yieldStatusLabel }, meta));
+      toast({ title: "Excel generado", body: `${rows.length} periodos.` });
+    } catch (e) {
+      console.error(e);
+      toast({ tone: "bad", title: "No se pudo generar el Excel", body: e instanceof Error ? e.message : "" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="anim-fade">
       <PageHeader
@@ -75,6 +83,9 @@ export default function RendimientosPage() {
               }}
             >
               Exportar CSV
+            </Button>
+            <Button size="sm" icon={exporting ? Loader2 : FileSpreadsheet} disabled={exporting} onClick={exportExcel}>
+              Exportar a Excel
             </Button>
             {canWrite && (
               <LinkButton size="sm" variant="primary" icon={Coins} href="/inversiones/pagos/nuevo">
@@ -97,7 +108,7 @@ export default function RendimientosPage() {
         <Card className="p-3">
           <FilterBar className="mb-2">
             <SearchInput value={f.q} onChange={(v) => setF({ q: v })} placeholder="Inversión o inversionista…" />
-            <MiniSelect label="Estatus" value={f.estatus} onChange={(v) => setF({ estatus: v })} options={[{ value: "pendientes", label: "Pendientes" }, { value: "", label: "Todos" }, { value: "Vencido", label: "Vencido" }, { value: "Exigible", label: "Exigible" }, { value: "Generado", label: "Generado (no exigible)" }, { value: "Parcial", label: "Parcial" }, { value: "Programado", label: "Programado" }, { value: "Liquidado", label: "Liquidado" }]} />
+            <MiniSelect label="Estatus" value={f.estatus} onChange={(v) => setF({ estatus: v })} options={STATUS_OPTIONS} />
             <DateRange label="Pago exigible" from={f.desde} to={f.hasta} onChange={(a, b) => setF({ desde: a, hasta: b })} />
           </FilterBar>
           <DataTable<Row>
