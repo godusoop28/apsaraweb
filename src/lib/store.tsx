@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { makeActions, type WriteResult } from "./actions";
 import { api, ApiError } from "./api";
 import { baseCatalogs, buildPermissions, COMPANIES } from "./config";
-import { refreshCutoff } from "./format";
+import { CUTOFF, refreshCutoff } from "./format";
 import { scopeState } from "./selectors";
 import type { AuditEvent, CatalogItem, CatalogName, CompanyContext, CompanyId, CompanyProfile, ContextFilter, DemoState, Role } from "./types";
 
@@ -198,10 +198,27 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (session.status !== "authed") return;
     let busy = false;
+    let n = 0;
     const tick = async () => {
       if (busy || document.visibilityState !== "visible" || inflight.current !== 0) return;
       busy = true;
       try {
+        // Cambio de día: los saldos exigibles, vencidos y moratorios se recalculan solos con la nueva fecha.
+        const day = CUTOFF;
+        if (refreshCutoff() !== day) {
+          await loadState();
+          return;
+        }
+        // Nueva versión del sistema publicada: se recarga sola cuando no hay nada abierto ni guardándose.
+        if (n++ % 6 === 0) {
+          const b = await fetch("/build-id", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          const mine = process.env.NEXT_PUBLIC_BUILD_ID;
+          const editing = !!document.querySelector('[role="dialog"]') || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName ?? "");
+          if (b?.build && mine && b.build !== mine && inflight.current === 0 && !editing) {
+            window.location.reload();
+            return;
+          }
+        }
         const v = await api<{ version: number }>("/state/version");
         if (v.version !== serverVersion.current && inflight.current === 0) await loadState();
       } catch (e) {

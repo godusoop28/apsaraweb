@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 /** URL del backend (apsaraapi). En Render se define como variable de entorno API_URL. */
 const API_URL = (process.env.API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 const dev = process.env.NODE_ENV !== "production";
+/** Identificador del despliegue (commit en Render/Vercel); permite que las pestañas abiertas se actualicen solas. */
+const BUILD_ID = (process.env.RENDER_GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now())).slice(0, 12);
 
 const csp = [
   "default-src 'self'",
@@ -19,6 +21,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   // El navegador sólo habla con este dominio; Next reenvía /api/* al backend.
   // Así la cookie de sesión es de primera parte (httpOnly, Secure, SameSite=Strict).
   async rewrites() {
