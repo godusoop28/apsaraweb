@@ -11,6 +11,7 @@ import type { CompanyId, ContextFilter } from "@/lib/types";
 import { NAV_GROUPS, SEGMENT_LABELS, WRITE_ROUTES, type NavItem } from "./nav";
 import { COMPANY_COLOR, COMPANY_LABEL, CompanyBadge, CompanySwitcher, ReadOnlyBlock } from "../company";
 import { Wordmark } from "./logo";
+import { FestiveGarland, FestiveGreeting } from "./festive";
 import { useToast } from "../overlay";
 
 function useActive() {
@@ -522,6 +523,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => setSearch(true)} aria-label="Buscar" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-canvas md:hidden">
             <Search size={18} />
           </button>
+          <FestiveGreeting />
           <span className="hidden items-center gap-1.5 rounded-lg bg-canvas px-2.5 py-1 text-[12px] font-medium text-ink-2 2xl:inline-flex" title="Fecha de operación">
             Hoy: {CUTOFF_LABEL}
           </span>
@@ -529,6 +531,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <Help />
           <UserMenu />
         </header>
+        <FestiveGarland />
         <div className="no-print h-[3px] shrink-0" style={{ background: company ? COMPANY_COLOR[company.id] : "linear-gradient(90deg,#087F65 0 50%,#2F5D8A 50% 100%)" }} aria-hidden />
         {!canWrite && (
           <div role="status" className="no-print flex shrink-0 items-center gap-2 border-b border-[#f0dfb4] bg-[#fffbf0] px-4 py-1.5 text-[12px] text-warn xl:px-6">
