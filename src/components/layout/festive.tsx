@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { todayISO } from "@/lib/format";
+import { cn, todayISO } from "@/lib/format";
 
 /** Decoración de temporada: visible sólo del 18/12/2026 al 01/01/2027 (hora de la Ciudad de México). */
 const FROM = "2026-12-18";
@@ -65,5 +65,43 @@ export function FestiveGreeting() {
       </svg>
       Felices fiestas
     </span>
+  );
+}
+
+/** Barra lateral: guirnalda bajo el logotipo y nieve suave sobre el fondo oscuro. */
+export function FestiveSidebar({ collapsed }: { collapsed?: boolean }) {
+  const on = useSeason();
+  if (!on) return null;
+  const flakes = Array.from({ length: collapsed ? 8 : 18 }, (_, i) => i);
+  const bulbs = Array.from({ length: collapsed ? 5 : 14 }, (_, i) => i);
+  return (
+    <>
+      <style>{`
+        @keyframes apsara-snow { 0% { transform: translateY(-10px); opacity: 0 } 10% { opacity: .8 } 100% { transform: translateY(100vh); opacity: 0 } }
+        @keyframes apsara-twinkle { 0%,100% { opacity: .95; transform: scale(1) } 50% { opacity: .45; transform: scale(.85) } }
+        @media (prefers-reduced-motion: reduce) { .apsara-flake, .apsara-bulb { animation: none !important } .apsara-flake { display: none } }
+      `}</style>
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        {flakes.map((i) => (
+          <span
+            key={i}
+            className="apsara-flake absolute top-0 block rounded-full bg-white"
+            style={{ left: `${(i * 53) % 100}%`, width: 2 + (i % 3), height: 2 + (i % 3), opacity: 0, animation: `apsara-snow ${9 + (i % 6) * 2}s linear ${(i * 1.3) % 9}s infinite` }}
+          />
+        ))}
+      </div>
+      <div className={cn("pointer-events-none relative mb-2 flex h-[12px] shrink-0 justify-around", collapsed ? "mx-2" : "mx-4")} aria-hidden>
+        <svg className="absolute inset-x-0 top-0 h-[12px] w-full" preserveAspectRatio="none" viewBox="0 0 100 12">
+          <path d="M0 1 Q 12.5 9 25 1 T 50 1 T 75 1 T 100 1" fill="none" stroke="#ffffff" strokeOpacity=".25" strokeWidth=".8" />
+        </svg>
+        {bulbs.map((i) => (
+          <span
+            key={i}
+            className="apsara-bulb relative mt-[3px] block h-[6px] w-[4px] rounded-full"
+            style={{ background: COLORS[i % COLORS.length], boxShadow: `0 0 6px ${COLORS[i % COLORS.length]}`, animation: `apsara-twinkle ${1.5 + (i % 4) * 0.4}s ease-in-out ${(i % 5) * 0.25}s infinite` }}
+          />
+        ))}
+      </div>
+    </>
   );
 }

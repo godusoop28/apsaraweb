@@ -11,7 +11,7 @@ import type { CompanyId, ContextFilter } from "@/lib/types";
 import { NAV_GROUPS, SEGMENT_LABELS, WRITE_ROUTES, type NavItem } from "./nav";
 import { COMPANY_COLOR, COMPANY_LABEL, CompanyBadge, CompanySwitcher, ReadOnlyBlock } from "../company";
 import { Wordmark } from "./logo";
-import { FestiveGarland, FestiveGreeting } from "./festive";
+import { FestiveGarland, FestiveGreeting, FestiveSidebar } from "./festive";
 import { useToast } from "../overlay";
 
 function useActive() {
@@ -42,12 +42,13 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
   return (
-    <nav aria-label="Navegación principal" className="sidebar-bg flex h-full flex-col text-white/80">
+    <nav aria-label="Navegación principal" className="sidebar-bg relative flex h-full flex-col text-white/80">
       <div className={cn("flex h-[56px] shrink-0 items-center", collapsed ? "justify-center px-2" : "px-5")}>
         <Link href="/dashboard" aria-label="Panel ejecutivo" onClick={onNavigate}>
           <Wordmark collapsed={collapsed} logoUrl={company?.logoUrl} />
         </Link>
       </div>
+      <FestiveSidebar collapsed={collapsed} />
       {!collapsed && (
         <div className="mx-3 mb-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-white/45">Empresa activa</p>
