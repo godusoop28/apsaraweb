@@ -126,6 +126,16 @@ export default function CreditDetailPage() {
               </Link>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span className="rounded-md border border-line bg-white px-2 py-px text-[12.5px] font-semibold text-ink">{credit.key}</span>
+                <button
+                  type="button"
+                  aria-label="Modificar la clave del crédito"
+                  title={canWrite ? "Modificar la clave (Express)" : "Selecciona APSARA o ASHIR (no la vista consolidada) para modificar la clave"}
+                  disabled={!canWrite || !can("Créditos", "editar")}
+                  onClick={() => setEditCredit(true)}
+                  className="rounded p-0.5 text-muted hover:bg-canvas hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Pencil size={13} />
+                </button>
                 <CompanyBadge id={credit.companyId} />
                 <StatusBadge status={sum.status} />
                 <ChannelBadge channel={credit.channel} />

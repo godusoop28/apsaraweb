@@ -104,6 +104,16 @@ export default function InvestmentDetailPage() {
               </Link>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span className="rounded-md border border-line bg-white px-2 py-px text-[12.5px] font-semibold">{inv.key}</span>
+                <button
+                  type="button"
+                  aria-label="Modificar la clave de la inversión"
+                  title={canWrite ? "Modificar la clave (Express)" : "Selecciona APSARA o ASHIR (no la vista consolidada) para modificar la clave"}
+                  disabled={!canWrite || !can("Inversiones", "editar")}
+                  onClick={() => setEditAdmin(true)}
+                  className="rounded p-0.5 text-muted hover:bg-canvas hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Pencil size={13} />
+                </button>
                 <CompanyBadge id={inv.companyId} />
                 <StatusBadge status={s.status} />
                 <ChannelBadge channel={inv.channel} />
