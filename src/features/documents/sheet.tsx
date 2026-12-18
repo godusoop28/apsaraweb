@@ -5,7 +5,7 @@ import { CreditStatementTable } from "@/features/credits/statement";
 import { InvestmentScheduleTable } from "@/features/investments/schedule-table";
 import { CUTOFF, cn, fdate, fdateLong, money, rateLabel } from "@/lib/format";
 import { MODE_LABEL } from "@/lib/schedule";
-import { collectionBreakdown, collectionToBalance, collectionToLate, collectionToVat, collectionTotal, dayCashSummary, frequencyLabel, scopeState, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
+import { capitalBalanceAround, collectionBreakdown, collectionToBalance, collectionToLate, collectionToVat, collectionTotal, dayCashSummary, frequencyLabel, scopeState, summarizeCredit, summarizeInvestment } from "@/lib/selectors";
 import type { CompanyId, DemoState, DocType } from "@/lib/types";
 import { accessPosition } from "@/lib/finance";
 
@@ -323,7 +323,13 @@ export function DocumentSheet({ state, type, sourceId }: { state: DemoState; typ
         />
         {(() => {
           const b = collectionBreakdown(c, state.installments);
-          return <Grid cols={3} items={[["Capital", money(b.capital)], ["Intereses", money(b.interes)], ["Moratorios", money(b.moratorio)], ["Otros conceptos", money(b.otros)], ["IVA", money(b.iva)], ["Total", money(b.total)]]} />;
+          const cap = capitalBalanceAround(c, credit, state.installments, state.collections);
+          return (
+            <>
+              <Grid cols={3} items={[["Capital", money(b.capital)], ["Intereses", money(b.interes)], ["Moratorios", money(b.moratorio)], ["Otros conceptos", money(b.otros)], ["IVA", money(b.iva)], ["Total", money(b.total)]]} />
+              <Grid cols={3} items={[["Saldo de capital anterior", money(cap.before)], ["Abono a capital", money(b.capital)], ["Nuevo saldo de capital", money(cap.after)]]} />
+            </>
+          );
         })()}
         <div className="mt-6 flex justify-end">
           <div className="rounded-lg bg-[#09242B] px-5 py-3 text-right text-white">

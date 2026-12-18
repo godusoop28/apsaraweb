@@ -9,7 +9,7 @@ import { Modal, useToast } from "@/components/overlay";
 import { Button, Card, ChannelBadge, DefList, Input, LinkButton, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { fdate, money } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/schedule";
-import { collectionBreakdown, collectionTotal } from "@/lib/selectors";
+import { capitalBalanceAround, collectionBreakdown, collectionTotal } from "@/lib/selectors";
 import { useDemo } from "@/lib/store";
 
 export default function CobroDetailPage() {
@@ -24,6 +24,7 @@ export default function CobroDetailPage() {
   const credit = state.credits.find((x) => x.id === c.creditId)!;
   const client = state.clients.find((x) => x.id === credit.clientId)!;
   const b = collectionBreakdown(c, state.installments);
+  const cap = capitalBalanceAround(c, credit, state.installments, state.collections);
   const profile = companyOf(c.companyId);
   const acc = state.accounts.find((a) => a.id === c.accountId);
   const kind = (iid: string, k?: string) => KIND_LABEL[(k ?? state.installments.find((r) => r.id === iid)?.kind ?? "otro") as keyof typeof KIND_LABEL];
@@ -124,6 +125,14 @@ export default function CobroDetailPage() {
               <div key={String(l)} className={`rounded-lg border px-2.5 py-1.5 ${l === "Total recibido" ? "border-primary/30 bg-primary-soft" : "border-line"}`}>
                 <p className="text-[11px] text-muted">{l}</p>
                 <p className="tnum text-[13.5px] font-semibold">{money(Number(v))}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+            {([["Saldo de capital anterior", cap.before], ["Abono a capital", b.capital], ["Nuevo saldo de capital", cap.after]] as [string, number][]).map(([l, v]) => (
+              <div key={l} className={`rounded-lg border px-2.5 py-1.5 ${l === "Nuevo saldo de capital" ? "border-primary/30 bg-primary-soft" : "border-line"}`}>
+                <p className="text-[11px] text-muted">{l}</p>
+                <p className="tnum text-[13.5px] font-semibold">{money(v)}</p>
               </div>
             ))}
           </div>
