@@ -14,7 +14,7 @@ import { correctInvestmentCapture, INVESTMENT_FREQUENCIES, investmentSchedule } 
 export function InvestmentAdminModal({ inv, open, onClose }: { inv: Investment; open: boolean; onClose: () => void }) {
   const { state, actions, companyOf } = useDemo();
   const toast = useToast();
-  const init = () => ({ key: inv.key, channel: inv.channel, promoterId: inv.promoterId ?? "", advisor: inv.advisor ?? "", notes: inv.notes ?? "", notesOps: inv.notesOps ?? "", relatedInvestmentId: inv.relatedInvestmentId ?? "" });
+  const init = () => ({ key: inv.key, channel: inv.channel, promoterId: inv.promoterId ?? "", advisor: inv.advisor ?? "", notes: inv.notes ?? "", notesOps: inv.notesOps ?? "", relatedInvestmentId: inv.relatedInvestmentId ?? "", vat: !!inv.vatApplies, ret: !!inv.withholdingApplies });
   const [f, setF] = useState(init);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
@@ -29,7 +29,7 @@ export function InvestmentAdminModal({ inv, open, onClose }: { inv: Investment; 
   const others = state.investments.filter((x) => x.investorId === inv.investorId && x.id !== inv.id);
   const promoters = state.promoters.filter((p) => p.companyId === inv.companyId);
   const save = () => {
-    const r = actions.updateInvestment(inv.id, { key: f.key, channel: f.channel, promoterId: f.promoterId || undefined, advisor: f.advisor, notes: f.notes, notesOps: f.notesOps, relatedInvestmentId: f.relatedInvestmentId || undefined });
+    const r = actions.updateInvestment(inv.id, { key: f.key, channel: f.channel, promoterId: f.promoterId || undefined, advisor: f.advisor, notes: f.notes, notesOps: f.notesOps, relatedInvestmentId: f.relatedInvestmentId || undefined, vatApplies: f.vat, withholdingApplies: f.ret });
     if (!r.ok) return setError(r.reason);
     toast({ title: "Inversión actualizada", body: "Los cambios quedaron en la bitácora con sus valores anteriores." });
     onClose();
@@ -39,7 +39,7 @@ export function InvestmentAdminModal({ inv, open, onClose }: { inv: Investment; 
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title="Editar datos de la inversión"
-      description={`${inv.key} · datos administrativos; no modifica capital, tasa, plazo ni pagos`}
+      description={`${inv.key} · datos administrativos e impuestos; no modifica capital, tasa, plazo ni pagos ya registrados`}
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
@@ -75,6 +75,14 @@ export function InvestmentAdminModal({ inv, open, onClose }: { inv: Investment; 
               {x.key} · {money(x.principalCents)} · vence {fdate(x.dueDate)}
             </option>
           ))}
+        </SelectField>
+        <SelectField label="IVA sobre rendimientos" value={f.vat ? "1" : "0"} onChange={(e) => setF({ ...f, vat: e.target.value === "1" })}>
+          <option value="0">No aplica</option>
+          <option value="1">Aplica</option>
+        </SelectField>
+        <SelectField label="Retención (ISR)" value={f.ret ? "1" : "0"} onChange={(e) => setF({ ...f, ret: e.target.value === "1" })}>
+          <option value="0">No aplica</option>
+          <option value="1">Aplica</option>
         </SelectField>
         <TextArea label="Observaciones generales" className="sm:col-span-2" rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
         <TextArea label="Observaciones operativas" className="sm:col-span-2" rows={2} value={f.notesOps} onChange={(e) => setF({ ...f, notesOps: e.target.value })} />

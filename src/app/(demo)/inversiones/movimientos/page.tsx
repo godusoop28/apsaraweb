@@ -60,7 +60,7 @@ export default function InvMovimientosPage() {
           <Button
             icon={Download}
             onClick={() => {
-              exportCsv(`movimientos-inversiones-${f.mes || f.desde || "todos"}`, ["Folio", "Fecha registro", "Fecha pago", "Estatus", "Inversor", "Clave", "Inversión", "Plazo", "Concepto", "Importe", "Forma de pago", "Referencia"], rows.map((m) => { const { inv, investor } = info(m); return [m.folio, m.recordedAt, m.paidAt, m.status, investor.name, investor.key, inv.key, `${inv.term} meses`, m.type, centsPlain(m.amountCents), m.method, m.reference ?? ""]; }));
+              exportCsv(`movimientos-inversiones-${f.mes || f.desde || "todos"}`, ["Folio", "Fecha registro", "Fecha pago", "Estatus", "Inversor", "Inversión", "Plazo", "Concepto", "Importe", "Forma de pago", "Referencia"], rows.map((m) => { const { inv, investor } = info(m); return [m.folio, m.recordedAt, m.paidAt, m.status, investor.name, inv.key, `${inv.term} meses`, m.type, centsPlain(m.amountCents), m.method, m.reference ?? ""]; }));
               toast({ title: "Exportación generada", body: `CSV con ${rows.length} movimientos.` });
             }}
           >
@@ -103,7 +103,6 @@ export default function InvMovimientosPage() {
             { key: "fp", header: "Fecha pago", sort: (m) => m.paidAt, render: (m) => fdate(m.paidAt) },
             { key: "st", header: "Estatus", render: (m) => <StatusBadge status={m.status} /> },
             { key: "iv", header: "Inversor", render: (m) => <span className="block max-w-[180px] truncate">{info(m).investor.name}</span> },
-            { key: "k", header: "Clave", render: (m) => info(m).investor.key },
             { key: "inv", header: "Inversión", render: (m) => <Link onClick={(e) => e.stopPropagation()} href={`/inversiones/${m.investmentId}`} className="text-primary hover:underline">{info(m).inv.key}</Link> },
             { key: "pl", header: "Plazo", render: (m) => `${info(m).inv.term} meses` },
             { key: "c", header: "Concepto", render: (m) => <Badge tone={m.type === "Aportación" ? "ok" : m.type.startsWith("Retiro") ? "bad" : m.type === "Vencimiento" ? "neutral" : "info"}>{m.type}</Badge> },

@@ -169,14 +169,13 @@ export default function InversionesPage() {
               {
                 key: "k",
                 header: "Claves Express (inversiones)",
-                title: "En Express la clave (Inversores.Clave) es de cada inversión; la clave interna identifica a la persona en el sistema",
+                title: "En Express la clave (Inversores.Clave) es de cada inversión",
                 sort: (r) => r.keys[0] ?? r.iv.key,
                 render: (r) => (
                   <div>
                     <Link href={`/inversionistas/${r.iv.id}`} onClick={(e) => e.stopPropagation()} className="font-mono font-semibold text-primary hover:underline">
                       {r.keys.length ? r.keys.join(" · ") : "Sin inversiones"}
                     </Link>
-                    <p className="text-[11px] text-muted">interna {r.iv.key}{r.iv.previousKey ? ` (antes ${r.iv.previousKey})` : ""}</p>
                   </div>
                 ),
               },

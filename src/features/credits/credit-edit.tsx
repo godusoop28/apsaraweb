@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Save } from "lucide-react";
 import { ConfirmDialog, Modal, useToast } from "@/components/overlay";
@@ -122,13 +123,17 @@ export function CreditTermsModal({ credit, open, onClose }: { credit: Credit; op
   }, [open, credit.id]);
   const mod = f.kind === "modificacion";
   const patch = useMemo<CreditTermsPatch>(() => {
-    const p: CreditTermsPatch = { rate: { value: Number(f.rate) || 0, period: f.period }, lateRate: { value: Number(f.lateRate) || 0, period: f.latePeriod } };
-    if (!mod) {
-      Object.assign(p, { principalCents: parseMoney(f.principal), term: Number(f.term) || 0, startDate: f.start, firstDueDate: f.first || undefined, mode: f.mode, capitalAtMaturity: f.mode === "pago_fijo" ? undefined : f.atMaturity });
-      if (f.mode === "pago_fijo" && f.fixed) p.fixedPaymentCents = parseMoney(f.fixed);
-    }
+    const p: CreditTermsPatch = {
+      rate: { value: Number(f.rate) || 0, period: f.period },
+      lateRate: { value: Number(f.lateRate) || 0, period: f.latePeriod },
+      term: Number(f.term) || 0,
+      mode: f.mode,
+      capitalAtMaturity: f.mode === "pago_fijo" ? credit.capitalAtMaturity : f.atMaturity,
+    };
+    if (f.mode === "pago_fijo" && f.fixed) p.fixedPaymentCents = parseMoney(f.fixed);
+    if (!mod) Object.assign(p, { principalCents: parseMoney(f.principal), startDate: f.start, firstDueDate: f.first || undefined });
     return p;
-  }, [f, mod]);
+  }, [f, mod, credit.capitalAtMaturity]);
   const profile = companyOf(credit.companyId);
   const plan = useMemo(() => {
     if (!open) return null;
@@ -165,21 +170,34 @@ export function CreditTermsModal({ credit, open, onClose }: { credit: Credit; op
         {error && <Notice tone="warn" className="sm:col-span-3">{error}</Notice>}
         <SelectField label="Tipo de cambio" className="sm:col-span-2" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as "captura" | "modificacion" })}>
           <option value="captura">Corrección de captura (error de registro, desde el inicio)</option>
-          <option value="modificacion">Modificación financiera (cambio de tasa desde una fecha)</option>
+          <option value="modificacion">Modificación financiera (desde una fecha efectiva)</option>
         </SelectField>
         {mod && <TextField label="Fecha efectiva" type="date" value={f.effective} onChange={(e) => setF({ ...f, effective: e.target.value })} />}
         {!mod && <TextField label="Monto original (capital)" inputMode="decimal" value={f.principal} onChange={(e) => setF({ ...f, principal: e.target.value })} hint="Corrección del monto capturado; no es desembolso, abono ni incremento." />}
+        {mod && (
+          <Notice tone="info" className="sm:col-span-3">
+            Para cambiar el capital vigente registra el movimiento real:{" "}
+            <Link className="font-semibold text-primary hover:underline" href={`/cobranza/nuevo?credito=${credit.id}`}>
+              abono a capital en Cobranza
+            </Link>
+            . Los intereses posteriores se recalculan solos con prorrateo por días.
+          </Notice>
+        )}
         <TextField label="Tasa ordinaria (%)" inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} />
         <SelectField label="Periodo de la tasa" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as "mensual" | "anual" })}>
           <option value="mensual">Mensual</option>
           <option value="anual">Anual</option>
         </SelectField>
         <TextField label="Tasa moratoria (%)" inputMode="decimal" value={f.lateRate} onChange={(e) => setF({ ...f, lateRate: e.target.value })} />
+        <TextField label="Plazo / número de pagos" type="number" min={1} value={f.term} onChange={(e) => setF({ ...f, term: e.target.value })} />
         {!mod && (
           <>
-            <TextField label="Plazo / número de pagos" type="number" min={1} value={f.term} onChange={(e) => setF({ ...f, term: e.target.value })} />
             <TextField label="Fecha de inicio" type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} />
             <TextField label="Primer vencimiento" type="date" value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} />
+          </>
+        )}
+        {(
+          <>
             <SelectField label="Modalidad" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value as PlanMode })}>
               {(Object.keys(MODE_LABEL) as PlanMode[]).map((m) => (
                 <option key={m} value={m}>
@@ -204,8 +222,8 @@ export function CreditTermsModal({ credit, open, onClose }: { credit: Credit; op
         {plan && !plan.error && (
           <div className="sm:col-span-3">
             <p className="mb-1 text-[12px] font-semibold">
-              Vista previa: {plan.regenerated ? "se regenera el calendario (sin pagos registrados)" : `${plan.changes.length} partida(s) de interés sin pagos se ajustan`}
-              {plan.headerOnly.length ? ` · se corrige el encabezado (${plan.headerOnly.join(", ")}) conservando el calendario histórico y los pagos` : ""}
+              Vista previa: {plan.regenerated ? `se reprograman las partidas pendientes (${plan.changes.length} cambios); las partidas con pagos y anteriores se conservan` : `${plan.changes.length} partida(s) de interés sin pagos se ajustan`}
+              {plan.headerOnly.length ? ` · se corrige el encabezado (${plan.headerOnly.join(", ")}): ya coincide con el calendario, que se conserva` : ""}
             </p>
             {plan.changes.length > 0 && (
               <div className="max-h-[220px] overflow-auto rounded-lg border border-line">
@@ -234,7 +252,7 @@ export function CreditTermsModal({ credit, open, onClose }: { credit: Credit; op
       </div>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title={mod ? "¿Aplicar la modificación financiera?" : "¿Aplicar la corrección de captura?"} confirmLabel="Sí, aplicar" onConfirm={() => { setConfirm(false); save(); }}>
         <p className="text-[13px]">
-          {credit.key}: {plan?.regenerated ? "se regenerará el calendario" : `se ajustarán ${plan?.changes.length ?? 0} partida(s)`}{mod ? ` a partir del ${fdate(f.effective)}` : ""}. Los pagos realizados no se modifican y el cambio queda en la bitácora con sus valores anteriores. Motivo: «{f.reason.trim()}».
+          {credit.key}: {plan?.regenerated ? "se reprogramarán las partidas pendientes" : `se ajustarán ${plan?.changes.length ?? 0} partida(s)`}{mod ? ` a partir del ${fdate(f.effective)}` : ""}. Los pagos realizados no se modifican y el cambio queda en la bitácora con sus valores anteriores. Motivo: «{f.reason.trim()}».
         </p>
       </ConfirmDialog>
     </Modal>

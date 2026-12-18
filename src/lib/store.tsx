@@ -127,6 +127,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const userRef = useRef<SessionUser | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const inflight = useRef(0);
+  const serverVersion = useRef(-1);
 
   const show = useCallback((s: DemoState) => {
     ref.current = s;
@@ -159,6 +160,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const loadState = useCallback(async () => {
     refreshCutoff();
     const r = await api<{ version: number; state: DemoState }>("/state");
+    serverVersion.current = r.version;
     base.current = { ...emptyState(), ...r.state };
     if (inflight.current === 0) show(r.state);
     setHydrated(true);
@@ -191,13 +193,24 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     boot();
   }, [boot]);
 
-  // Sincroniza los cambios de otros usuarios al volver a la pestaña y cada 2 minutos.
+  // Tiempo real: cada 5 s se consulta sólo la versión del estado; si otro usuario guardó algo, se recarga solo.
+  // Al volver a la pestaña también se verifica. Sin botones de «actualizar».
   useEffect(() => {
     if (session.status !== "authed") return;
-    const tick = () => {
-      if (document.visibilityState === "visible" && inflight.current === 0) loadState().catch(handleAuthError);
+    let busy = false;
+    const tick = async () => {
+      if (busy || document.visibilityState !== "visible" || inflight.current !== 0) return;
+      busy = true;
+      try {
+        const v = await api<{ version: number }>("/state/version");
+        if (v.version !== serverVersion.current && inflight.current === 0) await loadState();
+      } catch (e) {
+        handleAuthError(e);
+      } finally {
+        busy = false;
+      }
     };
-    const iv = window.setInterval(tick, 120_000);
+    const iv = window.setInterval(tick, 5_000);
     const onVis = () => document.visibilityState === "visible" && tick();
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -234,8 +247,10 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         setPending((n) => n + 1);
         const send = async () => {
           try {
-            const r = await api<{ result: unknown; patch: Patch }>(`/actions/${name}`, { body: { company, args } });
+            const r = await api<{ result: unknown; patch: Patch; version?: number }>(`/actions/${name}`, { body: { company, args } });
             base.current = applyPatch(base.current, r.patch);
+            // Sólo se adopta la versión si es la siguiente a la conocida; si otro usuario guardó en medio, el sondeo recarga.
+            if (typeof r.version === "number" && r.version === serverVersion.current + 1) serverVersion.current = r.version;
             const res = r.result as WriteResult | null;
             if (res && typeof res === "object" && "ok" in res && !res.ok) setSyncError({ id: Date.now(), message: res.reason });
           } catch (e) {

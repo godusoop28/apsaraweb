@@ -101,8 +101,8 @@ export default function ClientesPage() {
                     <Link href={`/clientes/${r.client.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-ink hover:text-primary hover:underline">
                       {r.client.name}
                     </Link>
-                    <p className="text-[11.5px] text-muted" title="Claves de expediente de Express (una por crédito) · clave interna de la persona en el sistema">
-                      {r.keys.length ? <b className="font-mono text-ink-2">{r.keys.join(" · ")}</b> : "Sin expedientes"} <span className="text-muted">· interna {r.client.key}</span>
+                    <p className="text-[11.5px] text-muted" title="Claves de expediente de Express (una por crédito)">
+                      {r.keys.length ? <b className="font-mono text-ink-2">{r.keys.join(" · ")}</b> : "Sin expedientes"}
                     </p>
                   </div>
                 </div>

@@ -126,7 +126,7 @@ export function InvestmentScheduleTable({ inv, movements, compact, showTax, link
                             <td className="tnum pr-3 text-right">{money(t.capitalCents)}</td>
                             <td className="tnum pr-3 text-right">{t.days}</td>
                             <td className="tnum pr-3 text-right">{t.ratePct}%</td>
-                            <td className="tnum text-right">{money(t.cents)}</td>
+                            <td className="tnum text-right" title={t.rounding ? `Incluye ${t.rounding > 0 ? "+" : ""}${t.rounding} centavo(s) de redondeo para cuadrar con el total` : undefined}>{money(t.cents)}{t.rounding ? " *" : ""}</td>
                           </tr>
                         ))}
                         <tr className="font-semibold">
@@ -147,7 +147,7 @@ export function InvestmentScheduleTable({ inv, movements, compact, showTax, link
         <tfoot className="sticky bottom-0 bg-[#eef3f2] font-semibold">
           <tr>
             <td className={td} colSpan={5}>
-              Total ({rows.length} meses)
+              Total · {new Set(rows.map((r) => r.date).filter(Boolean)).size} pago(s) exigible(s) · {rows.length} mes(es) de generación
             </td>
             <td className={cn(td, "tnum text-right")}>{money(tot.amt)}</td>
             <td className={cn(td, "tnum text-right")}>{money(tot.paid)}</td>

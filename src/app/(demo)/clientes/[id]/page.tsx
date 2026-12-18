@@ -60,7 +60,6 @@ export default function ClientDetailPage() {
               <h1 className="truncate font-serif text-[22px] font-semibold leading-tight text-ink">{client.name}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
                 {sums.length > 0 && <span className="rounded-md border border-primary/30 bg-primary-soft px-2 py-px font-mono font-semibold text-primary" title="Claves de expediente de Express (Clientes.Clave), una por crédito">{sums.map((s) => s.credit.key).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).join(" · ")}</span>}
-                <span className="rounded-md border border-line bg-white px-2 py-px font-semibold text-ink" title="Clave interna de la persona en el sistema">interna {client.key}</span>
                 {client.previousKey && <span className="text-muted" title="La clave generada en la migración coincidía con la de otra persona; se corrigió sin fusionar registros">antes {client.previousKey}</span>}
                 <CompanyBadge id={client.companyId} />
                 <Badge tone={client.status === "Activo" ? "ok" : "warn"}>{client.status}</Badge>
@@ -123,7 +122,6 @@ export default function ClientDetailPage() {
               <DefList
                 items={[
                   ["Claves de expediente (Express)", sums.map((s) => s.credit.key).join(" · ") || "—"],
-                  ["Clave interna", client.key],
                   ["Tipo de persona", client.personType],
                   [moral ? "Razón social" : "Nombre completo", client.name],
                   ["RFC", client.rfc],

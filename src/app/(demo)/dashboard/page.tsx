@@ -61,7 +61,9 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<Period>("mes");
   const [custom, setCustom] = useState({ from: monthStart(), to: CUTOFF });
   const range = period === "mes" ? { from: monthStart(), to: CUTOFF } : period === "6m" ? { from: addMonths(monthStart(), -5), to: CUTOFF } : custom;
-  const periodLabel = period === "mes" ? "noviembre 2026" : period === "6m" ? "jun – nov 2026" : `${fdate(range.from)} – ${fdate(range.to)}`;
+  // Etiqueta calculada del rango real (antes estaba fija y mostraba un mes distinto al seleccionado).
+  const monthName = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("es-MX", { timeZone: "UTC", ...opts });
+  const periodLabel = period === "mes" ? monthName(range.from, { month: "long", year: "numeric" }) : period === "6m" ? `${monthName(range.from, { month: "short" })} – ${monthName(range.to, { month: "short", year: "numeric" })}` : `${fdate(range.from)} – ${fdate(range.to)}`;
 
   const m = useMemo(() => metrics(state, ctx, range.from, range.to), [state, ctx, range.from, range.to]);
 
@@ -143,7 +145,7 @@ export default function DashboardPage() {
         <Kpi label="Capital colocado" value={money(m.placed)} def="Suma del monto original de todos los créditos (incluye liquidados)." href="/reportes/cartera" />
         <Kpi label="Cartera vigente (al corriente)" value={money(m.vigente)} def="Saldo de capital de créditos activos sin saldo vencido." href="/reportes/cartera-vigente" tone="ok" />
         <Kpi label="Saldo de capital pendiente" value={money(m.capital)} def="Capital por cobrar de créditos activos y en mora. No incluye intereses." href="/creditos?estatus=vigentes" />
-        <Kpi label="Cartera vencida" value={money(m.vencida)} def="Partidas vencidas no pagadas (capital, interés y otros) al corte." href="/reportes/vencidos" tone={m.vencida ? "bad" : undefined} />
+        <Kpi label="Cartera vencida" value={money(m.vencida)} def="Partidas con vencimiento anterior a hoy no pagadas (capital, interés y otros). El «saldo vencido» de Access del expediente aplica la tolerancia de cada empresa: APSARA 10 días, ASHIR desde el día siguiente." href="/reportes/vencidos" tone={m.vencida ? "bad" : undefined} />
         <Kpi label="Intereses pendientes" value={money(m.intPend)} def="Interés ordinario programado aún no cobrado. Excluye moratorios y GPS." href="/reportes/intereses" />
         <Kpi label="Moratorios pendientes" value={money(m.morPend)} def="Moratorios registrados y no pagados. No incluye moratorios calculados ni estimados." href="/reportes/moratorios" tone={m.morPend ? "warn" : undefined} />
         <Kpi label="Capital recibido de inversionistas" value={money(m.invRecv)} def="Suma histórica de aportaciones de capital." href="/reportes/inversiones" />

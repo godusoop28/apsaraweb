@@ -202,11 +202,11 @@ function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }
     // En Express la clave pertenece al expediente: la persona se encuentra también por las claves de sus créditos/inversiones.
     for (const c of state.clients) {
       const ks = state.credits.filter((x) => x.clientId === c.id).map((x) => x.key);
-      if (hit(c.key, c.name, c.rfc, c.previousKey, ...ks)) out.push({ kind: "Cliente", title: c.name, sub: `${ks.length ? `Express ${ks.join(" · ")} · ` : ""}interna ${c.key} · ${c.personType}`, href: `/clientes/${c.id}`, companyId: c.companyId });
+      if (hit(c.key, c.name, c.rfc, c.previousKey, ...ks)) out.push({ kind: "Cliente", title: c.name, sub: `${ks.length ? `Express ${ks.join(" · ")} · ` : ""}${c.personType}`, href: `/clientes/${c.id}`, companyId: c.companyId });
     }
     for (const v of state.investors) {
       const ks = state.investments.filter((x) => x.investorId === v.id).map((x) => x.key);
-      if (hit(v.key, v.name, v.previousKey, ...ks)) out.push({ kind: "Inversionista", title: v.name, sub: `${ks.length ? `Express ${ks.join(" · ")} · ` : ""}interna ${v.key}`, href: `/inversionistas/${v.id}`, companyId: v.companyId });
+      if (hit(v.key, v.name, v.previousKey, ...ks)) out.push({ kind: "Inversionista", title: v.name, sub: ks.length ? `Express ${ks.join(" · ")}` : "Sin inversiones", href: `/inversionistas/${v.id}`, companyId: v.companyId });
     }
     for (const i of state.investments) {
       const iv = state.investors.find((x) => x.id === i.investorId)!;

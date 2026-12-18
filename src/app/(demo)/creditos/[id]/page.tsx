@@ -4,10 +4,10 @@ import { ScheduleReviewNotice } from "@/features/credits/schedule-review";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, History, Layers, ListChecks, MessageSquareText, Pencil, Printer, RefreshCw, Repeat, ScrollText, ShieldCheck, UserCheck, Users, Wallet, Files, ReceiptText } from "lucide-react";
+import { ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, ClipboardList, FileSignature, FileText, History, Layers, ListChecks, MessageSquareText, Pencil, Printer, Repeat, ScrollText, ShieldCheck, UserCheck, Users, Wallet, Files, ReceiptText } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
 import { DataTable } from "@/components/data-table";
-import { Modal, useToast } from "@/components/overlay";
+import { Modal } from "@/components/overlay";
 import { Badge, Button, Card, ChannelBadge, DefList, EmptyState, LinkButton, Notice, StatusBadge, Tabs } from "@/components/ui";
 import { CuotasPanel } from "@/features/credits/cuotas-panel";
 import { ChronoStatement } from "@/features/credits/chrono-statement";
@@ -53,8 +53,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "ba
 export default function CreditDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const toast = useToast();
-  const { state, canWrite, companyOf, reload } = useDemo();
+  const { state, canWrite, companyOf } = useDemo();
   const [q, setQ] = useQueryState({ tab: "registro" });
   const [modal, setModal] = useState<"renovacion" | "docs" | null>(null);
   const [editCredit, setEditCredit] = useState(false);
@@ -179,9 +178,7 @@ export default function CreditDetailPage() {
               Condiciones financieras
             </Button>
           )}
-          <Button size="sm" icon={RefreshCw} onClick={() => reload().then(() => toast({ title: "Expediente actualizado", body: "Datos vueltos a leer del servidor.", tone: "info" }))}>
-            Actualizar
-          </Button>
+          
           {sum.status !== "Liquidado" && canWrite && (
             <LinkButton size="sm" href={`/cobranza/nuevo?credito=${credit.id}`} variant="primary" icon={Wallet}>
               Registrar cobro

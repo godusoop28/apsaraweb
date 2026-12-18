@@ -51,7 +51,6 @@ export default function InvestorDetailPage() {
               <h1 className="truncate font-serif text-[22px] font-semibold leading-tight text-ink">{iv.name}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
                 {sums.length > 0 && <span className="rounded-md border border-primary/30 bg-primary-soft px-2 py-px font-mono font-semibold text-primary" title="Claves de Express de sus inversiones (Inversores.Clave)">{sums.map((s) => s.investment.key).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).join(" · ")}</span>}
-                <span className="rounded-md border border-line bg-white px-2 py-px font-semibold" title="Clave interna de la persona en el sistema">interna {iv.key}</span>
                 {iv.previousKey && <span className="text-muted" title="La clave generada en la migración coincidía con la de otra persona; se corrigió sin fusionar registros">antes {iv.previousKey}</span>}
                 <CompanyBadge id={iv.companyId} />
                 <Badge tone="neutral">{iv.personType}</Badge>
@@ -97,7 +96,7 @@ export default function InvestorDetailPage() {
         open={report}
         onOpenChange={setReport}
         title="Estado de cuenta del inversionista"
-        description={`${iv.key} · ${iv.name} · el rango filtra los movimientos`}
+        description={`${iv.name} · el rango filtra los movimientos`}
         range
         statuses={[{ value: "todos", label: "Todos" }, { value: "Vigente", label: "Vigente" }, { value: "Vencida", label: "Vencida" }, { value: "Liquidada", label: "Liquidada" }]}
         fields={[
@@ -125,7 +124,7 @@ export default function InvestorDetailPage() {
         {tab === "generales" && (
           <div className="grid gap-3 lg:grid-cols-3">
             <Panel title="Identificación">
-              <DefList items={[["Clave", iv.key], ["Tipo de persona", iv.personType], [moral ? "Razón social" : "Nombre", iv.name], ["RFC", iv.rfc], ["CURP", iv.curp], ["Fecha de registro", fdate(iv.createdAt)]]} />
+              <DefList items={[["Tipo de persona", iv.personType], [moral ? "Razón social" : "Nombre", iv.name], ["RFC", iv.rfc], ["CURP", iv.curp], ["Fecha de registro", fdate(iv.createdAt)]]} />
             </Panel>
             <Panel title={moral ? "Persona moral" : "Persona física"}>
               <DefList
