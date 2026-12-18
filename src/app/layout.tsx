@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { DemoProvider } from "@/lib/store";
-import { ToastProvider } from "@/components/overlay";
+import { ConfirmProvider, ToastProvider } from "@/components/overlay";
 
 // Fuentes incluidas en el proyecto (licencia OFL): el build no depende de descargar Google Fonts.
 const inter = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", weight: "100 900", variable: "--font-inter", display: "swap" });
@@ -26,7 +26,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="es-MX" className={`${inter.variable} ${lora.variable}`}>
       <body>
         <DemoProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <ConfirmProvider>{children}</ConfirmProvider>
+          </ToastProvider>
         </DemoProvider>
       </body>
     </html>

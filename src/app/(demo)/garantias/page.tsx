@@ -6,7 +6,7 @@ import { Camera, Car, Cog, FileDown, Home, MapPinned, Package, Pencil, Plus, Shi
 import { CompanyBadge, ConsolidatedNotice } from "@/components/company";
 import { DataTable } from "@/components/data-table";
 import { FilterBar, MiniSelect, SearchInput } from "@/components/filters";
-import { Drawer, useToast } from "@/components/overlay";
+import { Drawer, useConfirm, useToast } from "@/components/overlay";
 import { Badge, Button, Card, DefList, LinkButton, Notice, PageHeader, Segmented, SelectField, StatusBadge, TextArea, TextField } from "@/components/ui";
 import { centsToInput, CUTOFF, fdateShort, integer, money, parseMoney } from "@/lib/format";
 import { summarizeCredit } from "@/lib/selectors";
@@ -42,6 +42,7 @@ export default function GarantiasPage() {
   const days = company?.alertDays?.length ? company.alertDays : DEFAULT_ALERT_DAYS;
   const [report, setReport] = useState(false);
   const toast = useToast();
+  const ask = useConfirm();
   const [f, setF] = useQueryState({ q: "", tipo: "", rango: "", credito: "", vista: "tabla", seguro: "", gps: "" });
   const [sel, setSel] = useState<Guarantee | null>(null);
   const [form, setForm] = useState<Form | null>(null);
@@ -87,7 +88,7 @@ export default function GarantiasPage() {
   const openEdit = (g: Guarantee) =>
     setForm({ id: g.id, creditId: g.creditId, type: g.type, description: g.description, identifier: g.identifier, value: centsToInput(g.valueCents), ref: g.documentRef, notes: g.notes, photos: String(g.photos), status: g.status, v: g.vehicle ? { ...g.vehicle } : { ...emptyVeh }, insPolicy: g.insurance?.policy ?? "", insInsurer: g.insurance?.insurer ?? "", insStart: g.insurance?.startDate ?? "", insExpires: g.insurance?.expiresAt ?? "", gpsProvider: g.gps?.provider ?? "", gpsDevice: g.gps?.device ?? "", gpsStart: g.gps?.startDate ?? "", gpsExpires: g.gps?.expiresAt ?? "" });
 
-  const save = () => {
+  const save = async () => {
     if (!form) return;
     setTried(true);
     if (!form.creditId || !form.description.trim() || parseMoney(form.value) <= 0) return;
@@ -111,6 +112,7 @@ export default function GarantiasPage() {
       toast({ tone: "bad", title: "Revisa las vigencias", body: "La fecha de vencimiento es anterior a la de inicio." });
       return;
     }
+    if (!(await ask({ title: form.id ? "¿Guardar los cambios de la garantía?" : "¿Agregar la garantía?", body: form.description }))) return;
     if (form.id) actions.updateGuarantee(form.id, payload);
     else actions.addGuarantee(payload);
     toast({ title: form.id ? "Garantía actualizada" : "Garantía agregada", body: form.description });

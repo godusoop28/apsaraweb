@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Settings2 } from "lucide-react";
-import { Modal, useToast } from "@/components/overlay";
+import { Modal, useConfirm, useToast } from "@/components/overlay";
 import { Button, Field, Input, Notice, Segmented, Select, SelectField, TextArea, TextField } from "@/components/ui";
 import { cashModeOf } from "@/lib/config";
 import { addMonths, CUTOFF, fdate, money, parseMoney, rateLabel } from "@/lib/format";
@@ -31,6 +31,7 @@ const newRequestId = () => `rq-${Date.now().toString(36)}-${Math.random().toStri
 export function InvestmentManageModal({ inv, kind, open, onClose, canAuthorize }: { inv: Investment; kind: ManageKind; open: boolean; onClose: () => void; canAuthorize: boolean }) {
   const { state, actions, companyOf } = useDemo();
   const toast = useToast();
+  const ask = useConfirm();
   const profile = companyOf(inv.companyId);
   const accounts = state.accounts.filter((a) => a.companyId === inv.companyId && a.status !== "Inactiva");
   const init = () => ({
@@ -91,8 +92,9 @@ export function InvestmentManageModal({ inv, kind, open, onClose, canAuthorize }
     (kind === "tasa" || kind === "plazo" || kind === "frecuencia") && !canAuthorize && "Requiere permiso de autorizar en Inversiones.",
   ].filter(Boolean) as string[];
 
-  const submit = () => {
+  const submit = async () => {
     if (problems.length || busy) return;
+    if (!(await ask({ title: `¿Aplicar: ${MANAGE_LABEL[kind]}?`, body: `${inv.key} · fecha efectiva ${f.date}. Los rendimientos del periodo afectado y posteriores se recalcularán; los pagos realizados no cambian.` }))) return;
     setBusy(true);
     let r: { ok: boolean; reason?: string } = { ok: false };
     if (kind === "incremento" || kind === "retiro") {
@@ -153,7 +155,7 @@ export function InvestmentManageModal({ inv, kind, open, onClose, canAuthorize }
       }
     >
       <div className="grid gap-3 text-[13px] sm:grid-cols-2">
-        <Field label="Fecha efectiva" htmlFor="mg-d" hint={boundary ? "Coincide con el inicio de un mes de la inversión." : "No coincide con el inicio de un mes: el sistema lo aplicaría desde el mes siguiente sin prorrateo. Ese criterio no está aprobado: la inversión quedará «Pendiente de validar» hasta que la empresa lo confirme."}>
+        <Field label="Fecha efectiva" htmlFor="mg-d" hint={boundary ? "Coincide con el inicio de un mes de la inversión." : "No coincide con el inicio de un mes: el rendimiento de ese mes se prorratea por días (capital/tasa anterior y nuevo, base 30). Un cambio de plazo o frecuencia rige desde el mes siguiente."}>
           <Input id="mg-d" type="date" min={inv.startDate} max={kind === "incremento" || kind === "retiro" || kind === "reinversion" ? CUTOFF : undefined} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value || CUTOFF, selected: [] })} />
         </Field>
         {(kind === "incremento" || kind === "retiro") && (

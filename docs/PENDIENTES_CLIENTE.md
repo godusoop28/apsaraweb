@@ -31,7 +31,7 @@ También deben confirmarse:
 | 13 | Ejemplos resueltos de Rosalía (crédito con abonos a capital, pagos fijos, inversión con incremento y con retiro) | Validar al centavo el prorrateo y los pagos fijos | Pruebas con los ejemplos de la reunión ($2,640, $2,600, $14,000) |
 | 14 | Criterio de redondeo | Decidir si se imita el redondeo bancario de Access (4 decimales) | Centavos con redondeo «mitad hacia arriba» y un solo redondeo por partida |
 | 15 | Abono a capital después del día 30 en meses de 31 días | Access produce un tramo negativo en ese caso | Se limita a 30 días y la partida queda marcada para revisión |
-| 16 | Cambio de tasa, capital o retiro a mitad de mes en inversiones | Saber si se prorratea por días (Access `ActRendMen2A/2B`) | Rige desde el mes siguiente, sin prorrateo; el movimiento queda marcado «fuera de la fecha mensual» |
+| 16 | Cambio de tasa, capital o retiro a mitad de mes en inversiones | Saber si se prorratea por días (Access `ActRendMen2A/2B`) | Resuelto (12/2026): capital y tasa se prorratean por tramos de días (base 30); plazo y frecuencia rigen desde el mes siguiente |
 | 17 | Pagos fijos: abono extraordinario | Decidir si reduce el plazo o el pago fijo, y si el IVA forma parte del pago fijo | Se recalcula el interés por tramos; el crédito queda «Pendiente de validar» |
 | 18 | Primer y último periodo de créditos nuevos | APSARA prorratea el mes 0 y el cierre y vence a fin de mes; ASHIR vence el mismo día | Periodos completos; regla pendiente de confirmar |
 | 19 | Reinversión con IVA o retención | Regla fiscal de la contadora | La reinversión se rechaza en esas inversiones |

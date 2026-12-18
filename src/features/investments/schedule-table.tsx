@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment, useState } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, Clock, Hourglass, MinusCircle } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { cn, fdate, money } from "@/lib/format";
@@ -35,6 +36,8 @@ export function YieldStatusBadge({ status }: { status: YieldStatus }) {
  */
 export function InvestmentScheduleTable({ inv, movements, compact, showTax, linkPay }: { inv: Investment; movements: InvestmentMovement[]; capital?: number; compact?: boolean; showTax?: boolean; linkPay?: boolean }) {
   const rows = investmentSchedule(inv, movements);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const toggle = (n: number) => setOpen((p) => { const x = new Set(p); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   const byId = new Map(movements.map((m) => [m.id, m]));
   const td = compact ? "px-2 py-1" : "px-2.5 py-1.5";
   const tot = rows.reduce((a, r) => ({ amt: a.amt + r.amount, paid: a.paid + r.paidCents, reinv: a.reinv + r.reinvestedCents, pend: a.pend + r.pending }), { amt: 0, paid: 0, reinv: 0, pend: 0 });
@@ -58,7 +61,8 @@ export function InvestmentScheduleTable({ inv, movements, compact, showTax, link
           {rows.map((r) => {
             const moves = r.movementIds.map((id) => byId.get(id)).filter(Boolean) as InvestmentMovement[];
             return (
-              <tr key={r.n} className={cn("border-b border-line-soft last:border-0", r.status === "Vencido" && "bg-bad-bg/60 text-bad", r.status === "Liquidado" && "text-ok", r.status === "Programado" && "text-future", r.status === "Exigible" && "font-semibold")}>
+              <Fragment key={r.n}>
+              <tr className={cn("border-b border-line-soft last:border-0", r.status === "Vencido" && "bg-bad-bg/60 text-bad", r.status === "Liquidado" && "text-ok", r.status === "Programado" && "text-future", r.status === "Exigible" && "font-semibold")}>
                 <td className={td} title={r.concept ?? undefined}>
                   {r.n}
                   {r.months > 1 ? ` (${r.months} m)` : ""}
@@ -72,6 +76,11 @@ export function InvestmentScheduleTable({ inv, movements, compact, showTax, link
                 <td className={cn(td, "tnum text-right")}>{r.ratePct}%</td>
                 <td className={cn(td, "tnum text-right")} title={r.source === "access" ? "Importe histórico de Access" : r.source === "recalculado" ? "Recalculado por un movimiento o cambio de condiciones posterior a la migración" : "Capital vigente al inicio del mes × tasa mensual"}>
                   {money(r.amount)}
+                  {r.tramos && (
+                    <button type="button" onClick={() => toggle(r.n)} aria-expanded={open.has(r.n)} className="ml-1 text-[10.5px] font-semibold text-primary hover:underline">
+                      {open.has(r.n) ? "ocultar" : "prorrateo"}
+                    </button>
+                  )}
                 </td>
                 <td className={cn(td, "tnum text-right")}>{r.paidCents ? money(r.paidCents) : "—"}</td>
                 <td className={cn(td, "tnum text-right")}>{r.reinvestedCents ? money(r.reinvestedCents) : "—"}</td>
@@ -92,6 +101,46 @@ export function InvestmentScheduleTable({ inv, movements, compact, showTax, link
                   </td>
                 )}
               </tr>
+              {r.tramos && open.has(r.n) && (
+                <tr className="border-b border-line-soft bg-[#f8faf9] text-ink-2">
+                  <td className={td} colSpan={heads.length}>
+                    <div className="py-1 text-[11px] font-semibold">Prorrateo del periodo {fdate(r.from)} – {fdate(r.accrualDate)} (capital × tasa × días / 30)</div>
+                    <table className="w-full text-[11px]">
+                      <thead>
+                        <tr className="text-left">
+                          <th className="pr-3 font-semibold">Tramo</th>
+                          <th className="pr-3 font-semibold">Movimiento</th>
+                          <th className="pr-3 text-right font-semibold">Capital anterior</th>
+                          <th className="pr-3 text-right font-semibold">Capital aplicado</th>
+                          <th className="pr-3 text-right font-semibold">Días</th>
+                          <th className="pr-3 text-right font-semibold">Tasa</th>
+                          <th className="text-right font-semibold">Rendimiento</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {r.tramos.map((t, i) => (
+                          <tr key={i}>
+                            <td className="pr-3 whitespace-nowrap">{fdate(t.from)} – {fdate(t.to)}</td>
+                            <td className="pr-3">{t.move ? `${t.move.type} ${t.move.folio} (${fdate(t.move.date)})` : "Capital al inicio del periodo"}</td>
+                            <td className="tnum pr-3 text-right">{t.move ? money(t.move.beforeCents) : "—"}</td>
+                            <td className="tnum pr-3 text-right">{money(t.capitalCents)}</td>
+                            <td className="tnum pr-3 text-right">{t.days}</td>
+                            <td className="tnum pr-3 text-right">{t.ratePct}%</td>
+                            <td className="tnum text-right">{money(t.cents)}</td>
+                          </tr>
+                        ))}
+                        <tr className="font-semibold">
+                          <td colSpan={4} className="pr-3">Rendimiento total del periodo</td>
+                          <td className="tnum pr-3 text-right">{r.tramos.reduce((x, t) => x + t.days, 0)}</td>
+                          <td />
+                          <td className="tnum text-right">{money(r.amount)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>

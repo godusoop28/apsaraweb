@@ -20,7 +20,7 @@ import { collectionBreakdown, collectionTotal, isVoid, summarizeCredit } from "@
 import { accessAforo, accessPosition } from "@/lib/finance";
 import { useDemo } from "@/lib/store";
 import { usePerm } from "@/lib/use-perm";
-import { CreditAdminModal } from "@/features/credits/credit-edit";
+import { CreditAdminModal, CreditTermsModal } from "@/features/credits/credit-edit";
 import { useQueryState } from "@/lib/use-query-state";
 import type { Collection } from "@/lib/types";
 
@@ -58,6 +58,7 @@ export default function CreditDetailPage() {
   const [q, setQ] = useQueryState({ tab: "registro" });
   const [modal, setModal] = useState<"renovacion" | "docs" | null>(null);
   const [editCredit, setEditCredit] = useState(false);
+  const [editTerms, setEditTerms] = useState(false);
   const can = usePerm();
   const [navList, setNavList] = useState<string[] | null>(null);
   const tab = q.tab as Tab;
@@ -173,6 +174,11 @@ export default function CreditDetailPage() {
           <Button size="sm" icon={Pencil} disabled={!canWrite || !can("Créditos", "editar")} onClick={() => setEditCredit(true)}>
             Editar
           </Button>
+          {can("Créditos", "autorizar") && !credit.closedStatus && (
+            <Button size="sm" icon={Pencil} disabled={!canWrite} onClick={() => setEditTerms(true)}>
+              Condiciones financieras
+            </Button>
+          )}
           <Button size="sm" icon={RefreshCw} onClick={() => reload().then(() => toast({ title: "Expediente actualizado", body: "Datos vueltos a leer del servidor.", tone: "info" }))}>
             Actualizar
           </Button>
@@ -449,6 +455,7 @@ export default function CreditDetailPage() {
         </ul>
       </Modal>
       <CreditAdminModal credit={credit} open={editCredit} onClose={() => setEditCredit(false)} />
+      <CreditTermsModal credit={credit} open={editTerms} onClose={() => setEditTerms(false)} />
     </div>
   );
 }

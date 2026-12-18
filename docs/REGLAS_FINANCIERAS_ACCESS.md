@@ -54,7 +54,7 @@ Lectura en modo de solo lectura de las consultas guardadas de `APSARA.mdb` y `AS
 | Saldo de crédito | `SaldoCliente` | Monto − Σ PagoSaldo de CAPITAL con estatus EMITIDO | `capitalEvents` (sólo cobros emitidos) |
 | Rendimiento | `AnexarIntMesN2` / `N2B` | Monto × TasaRend (× 2 en REND BIM) | `monthlyInterestCents` (interés simple mensual) |
 | Capital de inversión | `ConSaldoCapital2` | Monto − Σ PagoSaldo de CAPITAL; los negativos son **aumentos** y los positivos **disminuciones** | Importador y `correcciones-reunion.ts`: negativo → «Aportación» |
-| Prorrateo de inversiones | `ActRendMen2A` / `2B` | Prorrateo por días tras un cambio de capital (2A usa /30 aun en BIM: inconsistente) | **No se aplica**: el cambio rige desde el mes siguiente. Pendiente de confirmar |
+| Prorrateo de inversiones | `ActRendMen2A` / `2B` | Prorrateo por días tras un cambio de capital (2A usa /30 aun en BIM: inconsistente) | **Aplicado (solicitud del cliente, 12/2026)**: tramos capital × tasa × días / 30; desglose visible en Cuotas y vencimientos |
 | Frecuencias | Tabla `Frecuencias` | MEN 1, BIM 2, TRIM 3, QTM 4, SEM 6, ANUAL 12, UNICA 0 | Mapeo del importador; un valor desconocido queda «Por confirmar» |
 
 **Redondeo en Access:** los importes son Currency (4 decimales) y Jet redondea con redondeo bancario (`CCur(0.00025) = 0.0002`). Las tasas se guardan en precisión simple (`0.035 → 0.0350000001490116`). 875 importes de APSARA y 3,011 de ASHIR tienen más de dos decimales. El sistema usa centavos enteros, tasa exacta y redondeo «mitad hacia arriba». Puede haber una diferencia de 1 centavo por partida en casos de medio centavo exacto: pendiente de confirmar si se debe imitar el redondeo de Access.

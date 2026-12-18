@@ -1,7 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
 import { CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/lib/format";
 import { Button } from "./ui";
@@ -87,6 +87,44 @@ export function ConfirmDialog({ open, onOpenChange, title, children, confirmLabe
     </Modal>
   );
 }
+
+/* ---------- Confirmación previa a una acción ---------- */
+export interface ConfirmRequest {
+  title: string;
+  body: React.ReactNode;
+  confirmLabel?: string;
+  danger?: boolean;
+}
+const ConfirmCtx = createContext<(r: ConfirmRequest) => Promise<boolean>>(() => Promise.resolve(true));
+
+/** Pantalla de confirmación reutilizable: `if (!(await ask({ title, body }))) return;` antes de ejecutar la acción. */
+export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const [req, setReq] = useState<ConfirmRequest | null>(null);
+  const resolver = useRef<((ok: boolean) => void) | null>(null);
+  const ask = useCallback(
+    (r: ConfirmRequest) =>
+      new Promise<boolean>((resolve) => {
+        resolver.current?.(false);
+        resolver.current = resolve;
+        setReq(r);
+      }),
+    [],
+  );
+  const close = (ok: boolean) => {
+    resolver.current?.(ok);
+    resolver.current = null;
+    setReq(null);
+  };
+  return (
+    <ConfirmCtx.Provider value={ask}>
+      {children}
+      <ConfirmDialog open={!!req} onOpenChange={(o) => !o && close(false)} title={req?.title ?? ""} confirmLabel={req?.confirmLabel ?? "Sí, continuar"} danger={req?.danger} onConfirm={() => close(true)}>
+        {req?.body}
+      </ConfirmDialog>
+    </ConfirmCtx.Provider>
+  );
+}
+export const useConfirm = () => useContext(ConfirmCtx);
 
 /* ---------- Toasts ---------- */
 interface ToastItem {

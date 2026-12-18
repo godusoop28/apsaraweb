@@ -9,7 +9,7 @@ import { INVESTMENT_TEMPLATES } from "@/lib/templates";
 import { Pencil, SlidersHorizontal, ArrowDownCircle, ArrowLeft, CalendarClock, ClipboardList, Coins, FileSignature, FileText, ListChecks, Printer, ScrollText } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
 import { DataTable } from "@/components/data-table";
-import { Modal, useToast } from "@/components/overlay";
+import { Modal, useConfirm, useToast } from "@/components/overlay";
 import { Badge, Button, Card, ChannelBadge, DefList, Field, Input, LinkButton, Notice, Segmented, Select, StatusBadge, Tabs } from "@/components/ui";
 import { InvestmentScheduleTable } from "@/features/investments/schedule-table";
 import { CUTOFF, fdate, initials, money, parseMoney, rateLabel } from "@/lib/format";
@@ -38,6 +38,7 @@ export default function InvestmentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
+  const ask = useConfirm();
   const { state, actions, canWrite, companyOf } = useDemo();
   const [q, setQ] = useQueryState({ tab: "registro" });
   const [modal, setModal] = useState<WKind | null>(null);
@@ -67,8 +68,9 @@ export default function InvestmentDetailPage() {
     setError("");
     setForm({ date: CUTOFF, amount: k === "Retiro total" ? (s.capital / 100).toFixed(2) : "", method: cashModeOf(profile) !== "ninguno" ? inv.channel : "transferencia", accountId: accounts.find((a) => a.alias.startsWith("Inversi"))?.id ?? accounts[0]?.id ?? "", reference: "", notes: "" });
   };
-  const confirm = () => {
+  const confirm = async () => {
     if (!modal) return;
+    if (!(await ask({ title: `¿Registrar ${modal.toLowerCase()}?`, body: `${inv.key} · ${money(amount)} con fecha ${fdate(form.date)}. Se recalcularán los rendimientos posteriores (prorrateo por días si es a mitad de mes).`, danger: true }))) return;
     const r = actions.registerInvestmentMovement({ investmentId: inv.id, type: modal, paidAt: form.date, amountCents: amount, method: form.method, accountId: form.method === "transferencia" ? form.accountId : undefined, reference: form.reference || undefined, notes: form.notes });
     if (!r.ok) {
       setError(r.reason);

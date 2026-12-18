@@ -5,7 +5,7 @@ import { Download, Eye, FileDown, FilePlus2, Printer } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { useDemo } from "@/lib/store";
 import { usePerm } from "@/lib/use-perm";
-import { Modal, useToast } from "@/components/overlay";
+import { Modal, useConfirm, useToast } from "@/components/overlay";
 import { Badge, Button, Card, Field, Input, Notice, Select } from "@/components/ui";
 import { OFFICIAL_FORMATS, OFFICIAL_TYPES, officialAvailable, pickWordTemplate, resolveOfficialDoc, type OfficialContext, type OfficialDocType, type ResolvedField } from "@/lib/officialdocs";
 import type { CompanyId, DocTemplate, GeneratedDoc } from "@/lib/types";
@@ -427,6 +427,7 @@ export function OfficialDocsCenter() {
   const { state, prefs, actions } = useDemo();
   const can = usePerm();
   const toast = useToast();
+  const ask = useConfirm();
   const cid = prefs.company === "consolidado" ? null : (prefs.company as CompanyId);
   const [type, setType] = useState<OfficialDocType | "">("");
   const [open, setOpen] = useState(false);
@@ -457,8 +458,9 @@ export function OfficialDocsCenter() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.generatedDocs, cid, filter]);
 
-  const doCancel = () => {
+  const doCancel = async () => {
     if (!cancel) return;
+    if (!(await ask({ title: "¿Cancelar el documento?", body: "El documento quedará cancelado (se conserva en el historial).", confirmLabel: "Sí, cancelar documento", danger: true }))) return;
     const r = actions.cancelGeneratedDoc(cancel.id, reason.trim());
     if (r.ok) {
       toast({ title: "Documento cancelado", body: "Sólo se canceló el documento; el expediente, cobros y movimientos no cambian." });

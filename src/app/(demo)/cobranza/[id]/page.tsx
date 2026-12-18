@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, Printer, Undo2 } from "lucide-react";
 import { CompanyBadge, NotInCompany } from "@/components/company";
-import { Modal, useToast } from "@/components/overlay";
+import { Modal, useConfirm, useToast } from "@/components/overlay";
 import { Button, Card, ChannelBadge, DefList, Input, LinkButton, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { fdate, money } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/schedule";
@@ -16,6 +16,7 @@ export default function CobroDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
+  const ask = useConfirm();
   const { state, actions, canWrite, companyOf } = useDemo();
   const [rev, setRev] = useState(false);
   const [note, setNote] = useState("");
@@ -176,7 +177,8 @@ export default function CobroDetailPage() {
             <Button
               variant="danger"
               disabled={note.trim().length < 4}
-              onClick={() => {
+              onClick={async () => {
+                if (!(await ask({ title: "¿Revertir este cobro?", body: `El cobro ${c.folio} quedará como Revertido y sus importes regresarán a las partidas. Motivo: «${note.trim()}».`, confirmLabel: "Sí, revertir", danger: true }))) return;
                 const r = actions.reverseCollection(c.id, note.trim());
                 setRev(false);
                 toast(r.ok ? { title: "Reversión registrada", body: "El cobro se conserva en el historial con estatus Revertido." } : { title: "No se revirtió", body: r.reason, tone: "info" });

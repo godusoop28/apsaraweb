@@ -43,16 +43,18 @@ export function ChronoStatement({ credit }: { credit: Credit }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
         {[
-          ["Capital pendiente", debt.capital],
-          ["Interés exigible", debt.interest],
-          ["Moratorios", debt.late],
-          ["Gastos pendientes", debt.expenses],
-          ["IVA pendiente", debt.vat],
-          ["Adeudo total", debt.total],
-        ].map(([l, v]) => (
-          <div key={String(l)} className={cn("rounded-lg border border-line bg-white px-3 py-2", l === "Adeudo total" && "border-primary/40 bg-primary-soft")}>
+          ["Capital pendiente total", debt.capital, "Todo el capital no pagado (incluye el capital vencido)"],
+          ["Capital vencido", debt.capitalOverdue, "Amortizaciones de capital exigibles no pagadas (ya incluidas en el capital pendiente total)"],
+          ["Intereses exigibles", debt.interest, "Intereses ordinarios con vencimiento hasta hoy, no pagados"],
+          ["Intereses vencidos", debt.interestOverdue, "Intereses exigibles cuya fecha ya pasó (incluidos en exigibles)"],
+          ["Moratorios", debt.late, undefined],
+          ...(debt.expenses || debt.vat ? [["Gastos e IVA pendientes", debt.expenses + debt.vat, undefined]] : []),
+          ["Adeudo vencido total", debt.overdueTotal, "Capital vencido + intereses exigibles + moratorios + gastos + IVA"],
+          ["Adeudo total", debt.total, "Capital pendiente total + intereses exigibles + moratorios + gastos + IVA (el capital vencido no se suma dos veces)"],
+        ].map(([l, v, t]) => (
+          <div key={String(l)} title={t ? String(t) : undefined} className={cn("rounded-lg border border-line bg-white px-3 py-2", (l === "Adeudo total" || l === "Adeudo vencido total") && "border-primary/40 bg-primary-soft")}>
             <p className="text-[11px] text-muted">{l}</p>
             <p className="tnum text-[15px] font-semibold">{money(Number(v))}</p>
           </div>

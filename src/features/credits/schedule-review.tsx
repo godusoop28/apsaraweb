@@ -2,7 +2,7 @@
 
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { useToast } from "@/components/overlay";
+import { useConfirm, useToast } from "@/components/overlay";
 import { Button, Notice, TextArea } from "@/components/ui";
 import { fdate } from "@/lib/format";
 import { useDemo } from "@/lib/store";
@@ -18,6 +18,7 @@ export function ScheduleReviewNotice({ kind, id, review }: { kind: "credit" | "i
   const { actions } = useDemo();
   const can = usePerm();
   const toast = useToast();
+  const ask = useConfirm();
   const [notes, setNotes] = useState("");
   const [open, setOpen] = useState(false);
   if (!review) return null;
@@ -31,7 +32,8 @@ export function ScheduleReviewNotice({ kind, id, review }: { kind: "credit" | "i
         por {review.authorizedBy} el {fdate(review.authorizedAt?.slice(0, 10))}. {review.notes}
       </Notice>
     );
-  const authorize = () => {
+  const authorize = async () => {
+    if (!(await ask({ title: "¿Autorizar el calendario?", body: "El calendario quedará como autorizado con tu usuario y la fecha de hoy." }))) return;
     const r = kind === "credit" ? actions.authorizeCreditSchedule(id, notes.trim()) : actions.authorizeInvestmentSchedule(id, notes.trim());
     if (r.ok) toast({ title: "Calendario autorizado" });
     else toast({ tone: "bad", title: "No se pudo autorizar", body: r.reason });

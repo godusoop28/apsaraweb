@@ -16,7 +16,7 @@ import { cashModeOf } from "@/lib/config";
 import type { CashMovement } from "@/lib/types";
 import { useQueryState } from "@/lib/use-query-state";
 import { exportCsv } from "@/lib/export";
-import { useToast } from "@/components/overlay";
+import { useConfirm, useToast } from "@/components/overlay";
 import { OfficialDocButton } from "@/features/documents/official-docs";
 
 type Row = CashMovement & { after: number };
@@ -27,6 +27,7 @@ export default function CajaPage() {
   const [sel, setSel] = useState<Row | null>(null);
   const [op, setOp] = useState<{ direction: "entrada" | "salida"; concept: string; party: string; reference: string; amount: string; time: string } | null>(null);
   const toast = useToast();
+  const ask = useConfirm();
   const effRango = f.vista === "dia" && !f.q ? "hoy" : f.q ? "historico" : f.rango;
 
   const range = useMemo(() => {
@@ -233,7 +234,8 @@ export default function CajaPage() {
               <Button
                 variant="primary"
                 disabled={parseMoney(op.amount) <= 0 || op.concept.trim().length < 3}
-                onClick={() => {
+                onClick={async () => {
+                  if (!(await ask({ title: "¿Registrar la operación de caja?", body: `${op.direction === "entrada" ? "Entrada" : "Salida"} de ${money(parseMoney(op.amount))} · ${op.concept.trim()}` }))) return;
                   const r = actions.addCashOperation({ direction: op.direction, concept: op.concept.trim(), party: op.party, reference: op.reference || `${company?.folioPrefix}-OP-${Date.now() % 10000}`, amountCents: parseMoney(op.amount), time: op.time });
                   setOp(null);
                   toast(r.ok ? { title: "Operación registrada", body: "Se agregó al día en curso de la caja." } : { title: "No se registró", body: r.reason, tone: "info" });
